@@ -30,13 +30,23 @@ class PromptCatalogTests(unittest.TestCase):
     def test_rejects_invalid_schema_and_oversized_keywords(self):
         for value in [None,{}, {'sections':'oops'}, {'sections':[None]}]:
             with self.assertRaises(ValueError):validate_prompt_catalog(value)
-        value=self.library();value['sections'][0]['fields'][0]['options'][0]['keywords']='x'*1501
+        value=self.library();value['sections'][0]['fields'][0]['options'][0]['keywords']='x'*12001
         with self.assertRaises(ValueError):validate_prompt_catalog(value)
     def test_rejects_reserved_identifiers_and_unknown_control_types(self):
         value=self.library();value['sections'][0]['key']='constructor'
         with self.assertRaises(ValueError):validate_prompt_catalog(value)
         value=self.library();value['sections'][0]['fields'][0]['type']='executable'
         with self.assertRaises(ValueError):validate_prompt_catalog(value)
+    def test_full_scene_prompt_mode_and_long_wildcards_survive_validation(self):
+        value=self.library()
+        option=value['sections'][0]['fields'][0]['options'][0]
+        option['keywords']='{amber|blue|green} (editorial portrait:1.2), '+'x'*2500
+        option['prompt_mode']='replace'
+        self.assertEqual(validate_prompt_catalog(value),value)
+        option['prompt_mode']='execute'
+        with self.assertRaisesRegex(ValueError,'Invalid prompt mode'):
+            validate_prompt_catalog(value)
+
     def test_labels_and_keywords_are_text_not_code(self):
         value=self.library();value['sections'][0]['fields'][0]['options'][0]['keywords']='<script>example</script>'
         self.assertEqual(validate_prompt_catalog(value),value)
