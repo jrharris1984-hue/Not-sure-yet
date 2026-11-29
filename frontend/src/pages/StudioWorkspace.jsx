@@ -16,6 +16,7 @@ import {applyWorkspaceRelationship, editWorkspaceRelationshipFeature} from '@/li
 import {useWorkspaceGeneration} from '@/hooks/useWorkspaceGeneration';
 import RandomizerSuites from '@/components/RandomizerSuites';
 import UniversalLoraPicker from '@/components/UniversalLoraPicker';
+import CreativeInspirationPanel from '@/components/CreativeInspirationPanel';
 import './StudioWorkspace.css';
 
 const characterSections = STUDIO_CHARACTER_SECTIONS;
@@ -171,9 +172,11 @@ export default function StudioWorkspace() {
         {mode==='image' && <label className="cs-upload"><ImagePlus size={24}/><strong>{file?.name || 'Choose a starting image'}</strong><span>JPG, PNG or WebP · up to 20 MB</span>{initialDraft?.mode==='image' && !file && <span>Choose the file again after refreshing.</span>}<input aria-label="Starting image" type="file" accept="image/jpeg,image/png,image/webp" onChange={upload}/></label>}
         {mode==='image' && <label className="cs-preserve-toggle"><input type="checkbox" checked={preserveFace} onChange={event=>setPreserveFace(event.target.checked)}/><span><strong>Keep face and identity consistent</strong><small>Ultra Studio adds this instruction to your edit. Results depend on the selected model.</small></span></label>}
         <label className="cs-label">{mode==='image'?'What should change?':'Your image idea'}<textarea aria-label="Image description" rows={7} value={mode==='image'?instruction:description} onChange={event=>mode==='image'?setInstruction(event.target.value):setDescription(event.target.value)} placeholder={mode==='image'?'Change the jacket to navy. Keep everything else.':'A relaxed portrait in a bright studio, soft daylight…'}/></label>
+        <CreativeInspirationPanel mode={mode==='image'?'edit':'image'} value={mode==='image'?instruction:description} disabled={locked} onChange={value=>mode==='image'?setInstruction(value):setDescription(value)}/>
         <p className="cs-note">{mode==='image'?'Describe exactly what should change. For body or wardrobe edits, name the feature and preserve pose and framing. Face consistency varies by workflow.':'Your words go to the selected workflow. Scene choices can add a coordinated setting.'}</p>
       </>}
       {(panel==='character' || panel==='scene') && <>
+        {panel==='scene' && mode==='character' && <CreativeInspirationPanel mode="character" value={description} disabled={locked} onChange={setDescription}/>}
         <button type="button" className="cs-category-browser" onClick={()=>open({type:'categories',title:'All character and scene categories'})}>Browse all categories <span>{directory.length} categories →</span></button>
         {category==='scenario' && <section className="cs-casting-summary"><h3>People & casting</h3><p className="cs-note">{people.length} {people.length===1?'person':'people'} in this photo. Use Add or Remove above to change the cast. Each person has separate appearance controls.</p>{people.length===1 && <p className="cs-note">Add a second person to use relationship and cast appearance choices.</p>}</section>}
         {mode==='describe' && <p className="cs-note">Only details you change here are added to your prompt. {Object.keys(sceneOverrides).length>0 && <button type="button" className="cs-text-button" onClick={()=>setSceneOverrides({})}>Use prompt only</button>}</p>}
