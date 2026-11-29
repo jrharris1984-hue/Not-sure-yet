@@ -134,7 +134,13 @@ catch {
     exit 1
 }
 
-$customNodesPath = Join-Path $ComfyRoot 'custom_nodes'
+# comfy-cli --here treats ComfyRoot as the workspace and installs into its ComfyUI child.
+# Support direct ComfyUI roots too, where main.py is in ComfyRoot itself.
+$comfyWorkspacePath = Join-Path $ComfyRoot 'ComfyUI'
+if (Test-Path -LiteralPath (Join-Path $ComfyRoot 'main.py') -PathType Leaf) {
+    $comfyWorkspacePath = $ComfyRoot
+}
+$customNodesPath = Join-Path $comfyWorkspacePath 'custom_nodes'
 $missingList = New-Object System.Collections.Generic.List[object]
 foreach ($node in $workflowNodes) {
     if ($knownUiOnlyNodes -contains $node.Name) { continue }
