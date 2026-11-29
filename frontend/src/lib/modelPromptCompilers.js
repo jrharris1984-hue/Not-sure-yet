@@ -13,7 +13,7 @@ import { heritagePrompt } from "./heritageProfiles";
 import { ageAppearancePrompt } from './ageAppearance';
 import { buildCompactNarrative } from './compactNarrative';
 import { resolveWardrobeMode } from "./wardrobeMode";
-import { catalogSections, catalogDna, catalogSelection, catalogControl, customCatalogPrompt, getPromptCatalog, applyCatalogRules } from "./promptCatalog";
+import { catalogSections, catalogDna, catalogSelection, catalogControl, customCatalogPrompt, customCatalogRecipe, getPromptCatalog, applyCatalogRules } from "./promptCatalog";
 import { applyPhotographicGuidance } from "./photographicGuidance";
 import { resolveBuilderControls, sliderPromptSignature } from "./builderControlResolution";
 import { footVisibility } from './footVisibility';
@@ -1218,6 +1218,18 @@ function compileModelPromptsRaw({
 export function compileModelPrompts(options = {}) {
   const auditSources = options.subjects?.length > 1 ? options.subjects : [{dna:options.dna || options.subjects?.[0]?.dna || {}}];
   const promptCatalog = options.promptCatalog || getPromptCatalog();
+  const promptSourceDna = options.dna || options.subjects?.[0]?.dna || {};
+  const fullSceneRecipe = options.subjects?.length > 1 ? null : customCatalogRecipe(promptSourceDna, promptCatalog);
+  if (fullSceneRecipe) {
+    const fullPrompt = fullSceneRecipe.prompt;
+    return applyCatalogRules({
+      positive: fullPrompt, negative: '', profile: 'full-scene-recipe',
+      promptMode: 'replace', promptRecipe: fullSceneRecipe.label,
+      priorityPlan: emptyPromptPriorityPlan(), droppedClauses: [], promptBudget: null,
+      promptWords: clean(fullPrompt).split(/\s+/).filter(Boolean).length,
+      omittedClauseCount: 0, guardAdjustments: [], negativeStrategy: 'text',
+    }, options.workflowKind || 'image', promptCatalog);
+  }
   if (['flux2_klein_edit','qwen_reference'].includes(options.promptStyle)) {
     return applyCatalogRules({positive:clean(options.editInstruction),negative:'',profile:'reference-edit-instructions',
       negativeStrategy:options.promptStyle === 'flux2_klein_edit' ? 'zeroed' : 'text'}, options.workflowKind || 'edit', promptCatalog);
