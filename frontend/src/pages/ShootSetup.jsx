@@ -621,6 +621,7 @@ export default function ShootSetup() {
             <GroupedChips groups={EXPRESSION_GROUPS} value={expressions} onChange={setExpressions} multi testIdPrefix="shoot-expression" />
           </fieldset>
           </>}
+          </div>
           <div hidden={shootStep !== "character" || identityMode === "reference"}><LoraPanel workflowId={workflowId} workflow={shootWorkflow} dna={character?.subjects?.[0]?.dna || character?.dna || {}} values={loraOverrides} onChange={setLoraOverrides} /></div>
           <section hidden={shootStep !== "set"} className="pane p-4 space-y-4" data-testid="shoot-set-panel">
             <h2 className="section-label">Set, lighting & camera · shared across the shoot</h2>
