@@ -43,6 +43,14 @@ const EXPRESSION_GROUPS = EXPRESSION_FIELD?.groups || (EXPRESSION_FIELD?.options
   ? [{ name: "Expressions", options: EXPRESSION_FIELD.options }]
   : []);
 
+const SHOOT_STEP_DESCRIPTIONS = {
+  character: 'Choose the subject, workflow, and shoot plan.',
+  shots: 'Edit poses and camera choices for each image.',
+  wardrobe: 'Choose the outfit and plan any coverage changes.',
+  set: 'Set the shared backdrop, lighting, and camera direction.',
+  review: 'Check the final shot list before adding it to the queue.',
+};
+
 const CONTINUITY_PRESETS = [
   { key: "maximum", label: "Maximum match", hint: "Reuse the source seed and location; text-only renders can still change faces.", seedMode: "same", lockScenario: true },
   { key: "balanced", label: "Consistent variety", hint: "Recommended: locked location with a small seed offset for each pose.", seedMode: "character_pose", lockScenario: true },
@@ -79,7 +87,7 @@ export default function ShootSetup() {
   });
   const [shootStep, setShootStep] = useState("character");
   const [studio3Plan,setStudio3Plan]=useState(null);
-  const [quickMode,setQuickMode]=useState(()=>new URLSearchParams(window.location.search).get('quick')==='1');
+  const [planBuilder,setPlanBuilder]=useState(()=>new URLSearchParams(window.location.search).get('quick')==='1'?'quick':'editorial');
   const [quickStyle,setQuickStyle]=useState('editorial');
   const [adultEditorialTemplateKey,setAdultEditorialTemplateKey]=useState('editorial-arc');
   const [adultEditorialCount,setAdultEditorialCount]=useState(40);
@@ -279,7 +287,7 @@ export default function ShootSetup() {
     setSeedMode(quickVariation==='creative'?'fresh':quickVariation==='subtle'?'same':'character_pose');
     setLockScenario(quickVariation!=='creative');
     setName(`${character?.name||'Character'} · ${SHOOT_TEMPLATES.find(t=>t.id===selectedTemplate)?.name||chosen.name} · ${manualCount} photos`);
-    goShootStep('review');
+    goShootStep('shots');
   };
 
   const applyContinuity = (preset) => {
@@ -309,7 +317,7 @@ export default function ShootSetup() {
         <div>
           <div className="section-label flex items-center gap-2"><Camera className="h-3 w-3" /> Photo Shoot</div>
           <h1 className="font-display font-extrabold text-2xl sm:text-3xl mt-1">{character.name || "Untitled"}</h1>
-          <p className="text-sm text-zinc-400">Batch render this character across varied poses and outfits — one seed to the next, sequentially.</p>
+          <p className="text-sm text-zinc-400">Choose a planning path, then review the shots before they enter the queue.</p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <Link to={`/character/${characterId}/s/identity`} className="chip">Edit this character</Link>
             {characterChoices.length > 1 && <label className="text-xs text-zinc-400">Switch character<select aria-label="Photoshoot character" value={characterId} onChange={event=>switchShootCharacter(event.target.value)} className="ml-2 min-h-10 rounded-lg border border-zinc-700 bg-zinc-900 px-2 text-sm text-white"><option value="" disabled>Select a character</option>{characterChoices.map(item=><option key={item.id} value={item.id}>{item.name||"Untitled"}</option>)}</select></label>}
@@ -317,44 +325,45 @@ export default function ShootSetup() {
         </div>
       </div>
 
-      <section className="pane p-4 sm:p-6 space-y-4" aria-label="Quick photoshoot director" data-testid="quick-shoot-director">
-        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-display text-xl font-bold">Quick Photoshoot Director</h2><p className="text-sm text-zinc-400">Choose a style, number of photos and variation. Advanced controls remain available below.</p></div><button type="button" className="chip" onClick={()=>setQuickMode(v=>!v)} aria-expanded={quickMode}>{quickMode?'Hide quick director':'Open quick director'}</button></div>
-        {quickMode&&<div className="space-y-4">
-          <div><h3 className="font-semibold mb-2">1. Choose your style</h3><div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">{QUICK_SHOOT_STYLES.map(item=><button type="button" key={item.key} aria-pressed={quickStyle===item.key} onClick={()=>setQuickStyle(item.key)} className={`min-h-20 rounded-xl border p-3 text-left ${quickStyle===item.key?'border-amber-400 bg-amber-500/10':'border-zinc-700'}`}><span className="block text-sm font-semibold">{item.name}</span><span className="block text-xs text-zinc-400 mt-1">{item.hint}</span></button>)}</div></div>
-          <div className="rounded-xl border border-zinc-700 p-3 sm:p-4 space-y-3" data-testid="shoot-template-library">
-            <div><h3 className="font-semibold">Complete photoshoot templates</h3><p className="text-xs text-zinc-400">Optional: apply a coordinated scene, outfit, lighting and camera setup. Your character identity stays unchanged.</p></div>
-            <div className="flex gap-2 overflow-x-auto pb-1">{SHOOT_TEMPLATE_CATEGORIES.map(category=><button type="button" key={category} aria-pressed={templateCategory===category} onClick={()=>setTemplateCategory(category)} className={`chip shrink-0 ${templateCategory===category?'active':''}`}>{category}</button>)}</div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">{SHOOT_TEMPLATES.filter(t=>templateCategory==='All'||t.category===templateCategory).map(template=><button type="button" key={template.id} aria-pressed={selectedTemplate===template.id} onClick={()=>applyTemplate(template)} className={`overflow-hidden rounded-xl border text-left ${selectedTemplate===template.id?'border-amber-400 bg-amber-500/10':'border-zinc-700'}`}>
-              <div className="h-16 bg-gradient-to-br from-zinc-800 via-zinc-900 to-amber-950 flex items-center justify-center text-xs uppercase tracking-widest text-amber-200/80">{template.category} · {template.scene.environment}</div>
-              <div className="p-3"><span className="block font-semibold text-sm">{template.name}</span><span className="block text-xs text-zinc-400 mt-1">{template.outfit} · {template.lighting.style} · {template.camera.lens}</span><span className="block mt-2 text-xs text-amber-300">{selectedTemplate===template.id?'Selected · applied':'Apply template'}</span></div>
-            </button>)}</div>
-            {selectedTemplate&&<p className="text-xs text-amber-200">Template applied. Review or adjust its wardrobe, scene and lighting in the advanced editor before rendering.</p>}
-          </div>
-          <div><h3 className="font-semibold mb-2">2. How many photos?</h3><div className="flex flex-wrap gap-2">{QUICK_SHOOT_COUNTS.map(n=><button key={n} type="button" aria-pressed={manualCount===n} onClick={()=>setCount(n)} className={`chip ${manualCount===n?'active':''}`}>{n} photos</button>)}</div></div>
-          <div><h3 className="font-semibold mb-2">3. How much variety?</h3><div className="grid grid-cols-1 sm:grid-cols-3 gap-2">{[['subtle','Subtle','Keep the same seed and setting'],['balanced','Balanced','Vary seeds while keeping the setting'],['creative','Creative','Fresh seeds and flexible settings']].map(([key,label,hint])=><button key={key} type="button" aria-pressed={quickVariation===key} onClick={()=>setQuickVariation(key)} className={`min-h-16 rounded-lg border p-3 text-left ${quickVariation===key?'border-amber-400 bg-amber-500/10':'border-zinc-700'}`}><span className="block font-medium">{label}</span><span className="block text-xs text-zinc-400">{hint}</span></button>)}</div></div>
-          <button type="button" className="w-full sm:w-auto min-h-12 rounded-xl bg-amber-500 px-5 py-3 font-semibold text-black hover:bg-amber-400" onClick={applyQuickShoot}>Build my shot list → Review & queue</button>
-          <details className="rounded-xl border border-zinc-700 p-3" data-testid="quick-shot-storyboard"><summary className="cursor-pointer font-semibold">Shot storyboard · {count} planned frames</summary><p className="mt-1 text-xs text-zinc-400">Planning preview only, not generated images. Open Review & queue for the full prompt preview.</p><div className="mt-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">{previewFrames.map((frame,i)=><div key={i} className="rounded-lg border border-zinc-700 bg-zinc-900 p-3"><div className="text-xs font-semibold text-amber-200">Shot {i+1}</div><div className="mt-1 text-xs text-zinc-300">{frame.pose_action||'Pose from character'}</div><div className="mt-1 text-xs text-zinc-500">{frame.outfit_overrides?.outfit_preset||outfits[i%Math.max(outfits.length,1)]||'Character outfit'}</div></div>)}</div></details>
-          <p className="text-xs text-zinc-500">Templates use existing outfit, scene and lighting settings. The storyboard shows planned shots; generated image previews appear after rendering.</p>
-        </div>}
-      </section>
-      <section className="pane p-4 space-y-3" data-testid="studio3-entry">
-        <div><h2 className="font-semibold">Ultra Studio 3.0 · Shot Director</h2><p className="text-xs text-zinc-400">Choose a reusable adult editorial template, build 20–120 planned frames, then review the shoot by chapter before queueing.</p></div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_10rem_auto] sm:items-end">
-          <label className="block text-xs text-zinc-300">Editorial template<select aria-label="Adult editorial template" value={adultEditorialTemplateKey} onChange={event=>setAdultEditorialTemplateKey(event.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-zinc-700 bg-zinc-900 p-2 text-sm text-white">{ADULT_EDITORIAL_TEMPLATES.map(template=><option key={template.key} value={template.key}>{template.label}</option>)}</select><span className="mt-1 block text-[11px] text-zinc-500">{ADULT_EDITORIAL_TEMPLATES.find(template=>template.key===adultEditorialTemplateKey)?.description}</span></label>
-          <label className="block text-xs text-zinc-300">Images<select aria-label="Adult editorial image count" value={adultEditorialCount} onChange={event=>setAdultEditorialCount(Number(event.target.value))} className="mt-1 min-h-11 w-full rounded-lg border border-zinc-700 bg-zinc-900 p-2 text-sm text-white">{[20,40,80,120].map(total=><option key={total} value={total}>{total} images</option>)}</select></label>
-          <button type="button" className="chip active min-h-11" data-testid="build-adult-editorial" onClick={()=>{setOrderedSetsEnabled(false);setSequenceEnabled(false);setAiFrames(null);setManualPoses([]);setPoseMode('random');setCount(adultEditorialCount);setSeedMode('same');setContinuity('maximum');setStudio3Plan(createAdultEditorialPlan({characterId,count:adultEditorialCount,templateKey:adultEditorialTemplateKey}));setName(`${character?.name||'Character'} · ${adultEditorialCount}-shot ${ADULT_EDITORIAL_TEMPLATES.find(template=>template.key===adultEditorialTemplateKey)?.label||'adult editorial'}`);goShootStep('shots');}}>Build {adultEditorialCount}-shot editorial</button>
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-[11px] text-zinc-500">Eight coverage stages progress from the selected outfit to non-explicit fine-art nude. Each template supplies wardrobe direction, four set chapters and changing lighting. You can edit every shot before queueing.</p><button type="button" className="chip" onClick={()=>{if(studio3Plan){setStudio3Plan(null);return;}const template=SHOOT_TEMPLATES.find(t=>t.id===selectedTemplate);setOrderedSetsEnabled(false);setSequenceEnabled(false);setAiFrames(null);setStudio3Plan(createShotPlan({template,count:manualCount,characterId}));}}>{studio3Plan?'Exit 3.0 director':'New custom shot plan'}</button></div>
-      </section>
-      {studio3Plan&&<Studio3DirectorAssistant characterId={characterId} workflow={shootWorkflow} plan={studio3Plan} lockScenario={lockScenario} outfitOptions={OUTFIT_GROUPS.flatMap(group=>group.options)} onApply={setStudio3Plan}/>}
-      {studio3Plan&&<ShotStoryboard3 plan={studio3Plan} onChange={setStudio3Plan} outfitOptions={OUTFIT_GROUPS.flatMap(group=>group.options)}/>}
-      {studio3Plan&&<section className="pane p-3 space-y-2" aria-label="Studio 3 preflight"><div className="flex flex-wrap items-center justify-between gap-2"><span className="font-semibold text-sm">3.0 Preflight · {studio3Frames.length} enabled frames</span><button type="button" className="chip" onClick={()=>{if(window.confirm('Discard the saved 3.0 shot plan for this character?')){setStudio3Plan(null);window.localStorage.removeItem(studio3StorageKey);}}}>Discard saved plan</button></div>{studio3Warnings.length? <div role="status" className="text-xs text-amber-300 space-y-1">{studio3Warnings.map((warning,i)=><p key={i}>{warning}</p>)}</div>:<p className="text-xs text-emerald-300">Frame count and selected camera overrides passed preflight checks. Model output still requires visual verification.</p>}</section>}
       <section ref={shootNavigation} className="pane scroll-mt-24 p-3 sm:p-4 space-y-3" aria-label="Shoot plan">
         <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-300"><span className="chip">{identityMode === "reference" ? "Saved photo reference" : "Text-based identity"}</span><span>{count} shots</span><span>·</span><span>{shootWorkflow?.name || "Choose workflow"}</span></div>
         <nav className="flex gap-2 overflow-x-auto pb-1" aria-label="Shoot setup sections">
           {[['character','Character'],['shots','Shot list'],['wardrobe','Wardrobe'],['set','Set & lighting'],['review','Review & queue']].map(([key,label],index) => <button key={key} type="button" aria-pressed={shootStep === key} onClick={() => goShootStep(key)} className={`chip shrink-0 ${shootStep === key ? 'active' : ''}`}>{index + 1}. {label}</button>)}
         </nav>
+        <p className="text-xs text-zinc-400">{SHOOT_STEP_DESCRIPTIONS[shootStep]}</p>
       </section>
+      {shootStep === "character" && <section className="pane p-4 sm:p-5 space-y-3" aria-label="Choose a shoot planning path" data-testid="shoot-plan-method">
+        <div><div className="section-label">Start your shoot</div><h2 className="mt-1 text-lg font-bold">How do you want to plan it?</h2><p className="text-sm text-zinc-400">Choose one path. Shared settings apply to the whole shoot; individual shot changes live in Shot list.</p></div>
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
+          {[
+            {key:"editorial",title:"Guided editorial sequence",description:"Build 20–120 images with a planned coverage arc, then edit each shot."},
+            {key:"quick",title:"Quick style shoot",description:"Pick a shoot style, outfit template, photo count, and amount of variation."},
+            {key:"custom",title:"Custom storyboard",description:"Choose a starting look and count, then set up each shot yourself."},
+          ].map(method=><button type="button" key={method.key} data-testid={"plan-method-"+method.key} aria-pressed={planBuilder===method.key} onClick={()=>setPlanBuilder(method.key)} className={"min-h-24 rounded-xl border p-3 text-left transition-colors "+(planBuilder===method.key?"border-amber-400 bg-amber-500/10":"border-zinc-700 hover:bg-white/5")}><span className="block text-sm font-semibold">{method.title}</span><span className="mt-1 block text-xs text-zinc-400">{method.description}</span></button>)}
+        </div>
+      </section>}
+      {shootStep === "character" && planBuilder === "quick" && <section className="pane p-4 sm:p-6 space-y-4" aria-label="Quick photoshoot director" data-testid="quick-shoot-director">
+        <div><h2 className="font-display text-xl font-bold">Quick style shoot</h2><p className="text-sm text-zinc-400">Use a coordinated preset. The selected style and template set the shared direction; poses and expressions rotate across images.</p></div>
+        <div><h3 className="font-semibold mb-2">Choose a shoot style</h3><div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">{QUICK_SHOOT_STYLES.map(item=><button type="button" key={item.key} aria-pressed={quickStyle===item.key} onClick={()=>setQuickStyle(item.key)} className={"min-h-20 rounded-xl border p-3 text-left "+(quickStyle===item.key?"border-amber-400 bg-amber-500/10":"border-zinc-700")}><span className="block text-sm font-semibold">{item.name}</span><span className="block text-xs text-zinc-400 mt-1">{item.hint}</span></button>)}</div></div>
+        <div className="rounded-xl border border-zinc-700 p-3 sm:p-4 space-y-3" data-testid="shoot-template-library"><div><h3 className="font-semibold">Optional: apply a complete template</h3><p className="text-xs text-zinc-400">A template changes the shared outfit, scene, lighting, and camera starting point. You can edit those later.</p></div><div className="flex gap-2 overflow-x-auto pb-1">{SHOOT_TEMPLATE_CATEGORIES.map(category=><button type="button" key={category} aria-pressed={templateCategory===category} onClick={()=>setTemplateCategory(category)} className={"chip shrink-0 "+(templateCategory===category?"active":"")}>{category}</button>)}</div><div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">{SHOOT_TEMPLATES.filter(t=>templateCategory==='All'||t.category===templateCategory).map(template=><button type="button" key={template.id} aria-pressed={selectedTemplate===template.id} onClick={()=>applyTemplate(template)} className={"overflow-hidden rounded-xl border text-left "+(selectedTemplate===template.id?"border-amber-400 bg-amber-500/10":"border-zinc-700")}><div className="h-16 bg-gradient-to-br from-zinc-800 via-zinc-900 to-amber-950 flex items-center justify-center text-xs uppercase tracking-widest text-amber-200/80">{template.category} · {template.scene.environment}</div><div className="p-3"><span className="block font-semibold text-sm">{template.name}</span><span className="block text-xs text-zinc-400 mt-1">{template.outfit} · {template.lighting.style} · {template.camera.lens}</span><span className="block mt-2 text-xs text-amber-300">{selectedTemplate===template.id?'Selected · applied':'Apply template'}</span></div></button>)}</div>{selectedTemplate&&<p className="text-xs text-amber-200">Template applied. Its shared wardrobe, scene and lighting can be refined in later steps.</p>}</div>
+        <div><h3 className="font-semibold mb-2">Photo count</h3><div className="flex flex-wrap gap-2">{QUICK_SHOOT_COUNTS.map(n=><button key={n} type="button" aria-pressed={manualCount===n} onClick={()=>setCount(n)} className={"chip "+(manualCount===n?"active":"")}>{n} photos</button>)}</div></div>
+        <div><h3 className="font-semibold mb-2">Variation between images</h3><div className="grid grid-cols-1 sm:grid-cols-3 gap-2">{[['subtle','Subtle','Keep the same seed and setting'],['balanced','Balanced','Vary seeds while keeping the setting'],['creative','Creative','Fresh seeds and flexible settings']].map(([key,label,hint])=><button key={key} type="button" aria-pressed={quickVariation===key} onClick={()=>setQuickVariation(key)} className={"min-h-16 rounded-lg border p-3 text-left "+(quickVariation===key?"border-amber-400 bg-amber-500/10":"border-zinc-700")}><span className="block font-medium">{label}</span><span className="block text-xs text-zinc-400">{hint}</span></button>)}</div></div>
+        <button type="button" className="w-full sm:w-auto min-h-12 rounded-xl bg-amber-500 px-5 py-3 font-semibold text-black hover:bg-amber-400" onClick={applyQuickShoot}>Build quick shot list · edit shots next</button>
+        <details className="rounded-xl border border-zinc-700 p-3" data-testid="quick-shot-storyboard"><summary className="cursor-pointer font-semibold">Planning preview · {count} images</summary><p className="mt-1 text-xs text-zinc-400">This is a text plan, not generated images. Review and edit each shot before queueing.</p><div className="mt-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">{previewFrames.map((frame,i)=><div key={i} className="rounded-lg border border-zinc-700 bg-zinc-900 p-3"><div className="text-xs font-semibold text-amber-200">Shot {i+1}</div><div className="mt-1 text-xs text-zinc-300">{frame.pose_action||'Pose from character'}</div><div className="mt-1 text-xs text-zinc-500">{frame.outfit_overrides?.outfit_preset||outfits[i%Math.max(outfits.length,1)]||'Character outfit'}</div></div>)}</div></details>
+      </section>}
+      {shootStep === "character" && planBuilder === "editorial" && <section className="pane p-4 sm:p-5 space-y-4" data-testid="studio3-entry">
+        <div><div className="section-label">Guided sequence</div><h2 className="font-display text-xl font-bold">Build an editorial story</h2><p className="text-sm text-zinc-400">Studio creates staged chapters and a shot list. You can change pose, view, framing, lens, outfit, coverage, backdrop, and lighting for every frame before queueing.</p></div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_10rem_auto] sm:items-end">
+          <label className="block text-xs text-zinc-300">Shoot template<select aria-label="Adult editorial template" value={adultEditorialTemplateKey} onChange={event=>setAdultEditorialTemplateKey(event.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-zinc-700 bg-zinc-900 p-2 text-sm text-white">{ADULT_EDITORIAL_TEMPLATES.map(template=><option key={template.key} value={template.key}>{template.label}</option>)}</select><span className="mt-1 block text-[11px] text-zinc-500">{ADULT_EDITORIAL_TEMPLATES.find(template=>template.key===adultEditorialTemplateKey)?.description}</span></label>
+          <label className="block text-xs text-zinc-300">Image count<select aria-label="Adult editorial image count" value={adultEditorialCount} onChange={event=>setAdultEditorialCount(Number(event.target.value))} className="mt-1 min-h-11 w-full rounded-lg border border-zinc-700 bg-zinc-900 p-2 text-sm text-white">{[20,40,80,120].map(total=><option key={total} value={total}>{total} images</option>)}</select></label>
+          <button type="button" className="chip active min-h-11" data-testid="build-adult-editorial" onClick={()=>{setOrderedSetsEnabled(false);setSequenceEnabled(false);setAiFrames(null);setManualPoses([]);setPoseMode('random');setCount(adultEditorialCount);setSeedMode('same');setContinuity('maximum');setStudio3Plan(createAdultEditorialPlan({characterId,count:adultEditorialCount,templateKey:adultEditorialTemplateKey}));setName((character?.name||'Character')+' · '+adultEditorialCount+'-shot '+(ADULT_EDITORIAL_TEMPLATES.find(template=>template.key===adultEditorialTemplateKey)?.label||'adult editorial'));goShootStep('shots');}}>Create {adultEditorialCount}-image sequence</button>
+        </div>
+      </section>}
+      {shootStep === "character" && planBuilder === "custom" && <section className="pane p-4 sm:p-5 space-y-4" data-testid="custom-storyboard-entry">
+        <div><div className="section-label">Custom storyboard</div><h2 className="font-display text-xl font-bold">Set up each shot yourself</h2><p className="text-sm text-zinc-400">In Shot list, each card has its own pose, camera, lens, framing, and look. Backdrop and lighting can be shared or adjusted per frame.</p></div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><label className="block text-xs text-zinc-300">Starting template<select aria-label="Custom storyboard template" value={selectedTemplate} onChange={event=>setSelectedTemplate(event.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-zinc-700 bg-zinc-900 p-2 text-sm text-white"><option value="">Blank starting point</option>{SHOOT_TEMPLATES.map(template=><option key={template.id} value={template.id}>{template.category} · {template.name}</option>)}</select></label><label className="block text-xs text-zinc-300">Number of shots<select aria-label="Custom storyboard shot count" value={manualCount} onChange={event=>setCount(Number(event.target.value))} className="mt-1 min-h-11 w-full rounded-lg border border-zinc-700 bg-zinc-900 p-2 text-sm text-white">{[4,8,12,20,40,80,120].map(total=><option key={total} value={total}>{total} shots</option>)}</select></label></div>
+        <button type="button" className="chip active min-h-11" data-testid="build-custom-storyboard" onClick={()=>{const template=SHOOT_TEMPLATES.find(item=>item.id===selectedTemplate);setOrderedSetsEnabled(false);setSequenceEnabled(false);setAiFrames(null);setStudio3Plan(createShotPlan({template,count:manualCount,characterId}));setName((character?.name||'Character')+' · custom '+manualCount+'-shot storyboard');goShootStep('shots');}}>Create {manualCount}-shot storyboard</button>
+      </section>}
       {contextError && <div role="alert" className="pane p-4 text-sm text-amber-200">Could not load the character's shoot reference.<button type="button" className="chip ml-2" onClick={() => refetchContext()}>Try again</button></div>}
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-4">
         {/* Left column - config */}
@@ -421,6 +430,13 @@ export default function ShootSetup() {
           </section>
 
           <div hidden={shootStep !== "shots"} className="space-y-4">
+          {studio3Plan && <div className="space-y-4" data-testid="shoot-director-tools">
+            <div className="pane p-3"><h2 className="font-semibold">Shot list tools</h2><p className="text-xs text-zinc-400">Review each planned frame, ask the AI director for suggestions, or edit the shot cards below. Nothing renders until you queue the shoot.</p></div>
+            <Studio3DirectorAssistant characterId={characterId} workflow={shootWorkflow} plan={studio3Plan} lockScenario={lockScenario} outfitOptions={OUTFIT_GROUPS.flatMap(group=>group.options)} onApply={setStudio3Plan}/>
+            <ShotStoryboard3 plan={studio3Plan} onChange={setStudio3Plan} outfitOptions={OUTFIT_GROUPS.flatMap(group=>group.options)}/>
+            <section className="pane p-3 space-y-2" aria-label="Studio 3 preflight"><div className="flex flex-wrap items-center justify-between gap-2"><span className="font-semibold text-sm">Preflight · {studio3Frames.length} enabled frames</span><button type="button" className="chip" onClick={()=>{if(window.confirm('Discard the saved 3.0 shot plan for this character?')){setStudio3Plan(null);window.localStorage.removeItem(studio3StorageKey);}}}>Discard shot plan</button></div>{studio3Warnings.length? <div role="status" className="text-xs text-amber-300 space-y-1">{studio3Warnings.map((warning,i)=><p key={i}>{warning}</p>)}</div>:<p className="text-xs text-emerald-300">Frame count and selected camera overrides passed preflight checks. Model output still requires visual verification.</p>}</section>
+          </div>}
+          {!studio3Plan && <>
           <section className="pane p-4 space-y-3" aria-label="Shot planning mode">
             <div className="section-label">Shot planning</div>
             <div className="flex flex-wrap gap-2">
@@ -432,7 +448,7 @@ export default function ShootSetup() {
           {!orderedSetsEnabled && !sequenceEnabled && count <= 20 && <ShootPlanner characterId={characterId} workflow={shootWorkflow} count={count} lockScenario={lockScenario}
             appliedFrames={aiFrames} onApply={setAiFrames} />}
           {aiFrames && <div className="pane p-4 text-sm text-cyan-200">AI shot plan applied. Pose, outfit and expression rotations below are replaced by the shot cards.
-            <button type="button" className="chip ml-2" onClick={() => setAiFrames(null)}>Return to manual rotation</button></div>}</div>
+            <button type="button" className="chip ml-2" onClick={() => setAiFrames(null)}>Return to manual rotation</button></div>}
           {/* Pose source */}
           <fieldset disabled={!!aiFrames || orderedSetsEnabled} className="pane p-4 sm:p-6 space-y-4 disabled:opacity-40" data-testid="shoot-pose-panel" hidden={shootStep !== "shots" || orderedSetsEnabled}>
             {shotScript.length > 0 && <div className="rounded-lg border border-cyan-400/30 bg-cyan-400/5 p-3 text-xs text-cyan-100" data-testid="shoot-scenario-script">
@@ -604,6 +620,7 @@ export default function ShootSetup() {
             </div>
             <GroupedChips groups={EXPRESSION_GROUPS} value={expressions} onChange={setExpressions} multi testIdPrefix="shoot-expression" />
           </fieldset>
+          </>}
           <div hidden={shootStep !== "character" || identityMode === "reference"}><LoraPanel workflowId={workflowId} workflow={shootWorkflow} dna={character?.subjects?.[0]?.dna || character?.dna || {}} values={loraOverrides} onChange={setLoraOverrides} /></div>
           <section hidden={shootStep !== "set"} className="pane p-4 space-y-4" data-testid="shoot-set-panel">
             <h2 className="section-label">Set, lighting & camera · shared across the shoot</h2>
