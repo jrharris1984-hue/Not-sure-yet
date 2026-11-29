@@ -10,6 +10,16 @@ import {
 } from "./modelPromptCompilers";
 
 describe("model-specific prompt compilers", () => {
+  it('uses a full-scene catalog recipe verbatim and preserves wildcard syntax', () => {
+    const prompt = 'moss_beauty_style, {brown|green|blue} eyes, (natural skin texture:1.2), full scene';
+    const dna = JSON.parse(JSON.stringify(DEFAULT_DNA));
+    dna.custom_scene_recipes = {moss_beauty_v2:'moss_beauty_v2_wildcard'};
+    const promptCatalog = {sections:[{key:'custom_scene_recipes',title:'Full-scene prompt recipes',exact_fields:true,fields:[{key:'moss_beauty_v2',label:'MOSS Beauty V2',type:'chips',options:[{value:'moss_beauty_v2_wildcard',label:'MOSS Beauty V2 · full wildcard scene',keywords:prompt,prompt_mode:'replace'}]}]}]};
+    const result = compileModelPrompts({promptStyle:'moss_image',workflowKind:'image',dna,promptCatalog});
+    expect(result.positive).toBe(prompt);
+    expect(result.profile).toBe('full-scene-recipe');
+    expect(result.positive).not.toContain('30-year-old adult');
+  });
   it.each(['chroma','zimage','krea2','sdxl','pony'])('includes expanded identity and physique details for %s', promptStyle => {
     const dna = JSON.parse(JSON.stringify(DEFAULT_DNA));
     dna.identity = {...dna.identity, gender:'non-binary', presentation:'androgynous-presenting', archetype:'quietly confident', identity_details:'signature silver glasses'};
