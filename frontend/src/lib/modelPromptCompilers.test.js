@@ -15,7 +15,7 @@ describe("model-specific prompt compilers", () => {
     const dna = JSON.parse(JSON.stringify(DEFAULT_DNA));
     dna.custom_scene_recipes = {moss_beauty_v2:'moss_beauty_v2_wildcard'};
     const promptCatalog = {sections:[{key:'custom_scene_recipes',title:'Full-scene prompt recipes',exact_fields:true,fields:[{key:'moss_beauty_v2',label:'MOSS Beauty V2',type:'chips',options:[{value:'moss_beauty_v2_wildcard',label:'MOSS Beauty V2 · full wildcard scene',keywords:prompt,prompt_mode:'replace'}]}]}]};
-    const result = compileModelPrompts({promptStyle:'moss_image',workflowKind:'image',dna,promptCatalog});
+    const result = compileModelPrompts({promptStyle:'moss_image',workflowKind:'image',workflowName:'MOSS Image · Beauty V2 · Full Scene Wildcard (User-tested)',dna,promptCatalog});
     expect(result.positive).toBe(prompt);
     expect(result.profile).toBe('full-scene-recipe');
     expect(result.positive).not.toContain('30-year-old adult');
