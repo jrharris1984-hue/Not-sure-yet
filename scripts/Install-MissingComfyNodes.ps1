@@ -152,7 +152,7 @@ foreach ($node in $workflowNodes) {
         $missingList.Add($node)
     }
 }
-$missingNodes = @($missingList)
+$missingNodes = $missingList.ToArray()
 if ($missingNodes.Count -eq 0) {
     Write-Host 'All executable node classes in this workflow are available in the connected ComfyUI.' -ForegroundColor Green
     Write-Host 'This does not check models, LoRAs, VAE/text-encoder files, or custom frontend-only buttons.'
