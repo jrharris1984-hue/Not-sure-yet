@@ -307,6 +307,18 @@ export function catalogDna(dna = {}, config = catalog, preserveSelections = fals
   }
   return result;
 }
+export function customCatalogRecipe(dna = {}, config = catalog) {
+  for(const section of config.sections) for(const field of section.fields) {
+    if (section.key==='kink') continue;
+    if (!section.key.startsWith('custom_') && !field.key.startsWith('custom_')) continue;
+    const selected=dna[section.key]?.[field.key];
+    for(const value of (Array.isArray(selected) ? selected : [selected])) {
+      const option=field.options?.find(item => item.value===value);
+      if(option?.prompt_mode==='replace') return {prompt:option.keywords.trim() || option.label, label:option.label || 'Full-scene prompt'};
+    }
+  }
+  return null;
+}
 export function customCatalogPrompt(dna = {}, config = catalog) {
   const phrases=[];
   for(const section of config.sections) for(const field of section.fields) {
@@ -315,7 +327,7 @@ export function customCatalogPrompt(dna = {}, config = catalog) {
     const selected=dna[section.key]?.[field.key];
     for(const value of (Array.isArray(selected) ? selected : [selected])) {
       const option=field.options?.find(item => item.value===value);
-      if(option) phrases.push(option.keywords.trim() || option.label);
+      if(option && option.prompt_mode!=='replace') phrases.push(option.keywords.trim() || option.label);
     }
   }
   return [...new Set(phrases)].join('; ');
@@ -341,7 +353,7 @@ export function validateCatalogDraft(value) {
     if(!validKey(section?.key) || !validText(section.title) || !Array.isArray(section.fields) || section.fields.length>120 || !unique(section.fields.map(field => field?.key)))throw new Error('Enter valid category and subcategory names.');
     for(const field of section.fields) {
       if(!validKey(field?.key) || !validText(field.label) || !['chips','chips_multi','pose_chips','slider','text'].includes(field.type) || !Array.isArray(field.options) || field.options.length>300 || !unique(field.options.map(option => option?.value)))throw new Error('Invalid subcategory or duplicate choices.');
-      if(field.options.some(option => !validText(option?.value) || !validText(option.label) || !validText(option.keywords,true,1500) || !validText(option.group || '',true) || !validText(option.reference_url === undefined ? '' : option.reference_url,true,1000) || (option.reference_url && !/^https:\/\/\S+$/.test(option.reference_url)) || !validText(option.reference_media_id === undefined ? '' : option.reference_media_id,true,200) || (option.reference_media_id && !/^[A-Za-z0-9_-]+$/.test(option.reference_media_id)) || !validText(option.notes === undefined ? '' : option.notes,true,1000) || !validText(option.short === undefined ? '' : option.short,true,500) || !validText(option.short_tags === undefined ? '' : option.short_tags,true,500) || (option.coverage_mode !== undefined && (section.key!=='wardrobe' || field.key!=='exposure_mode' || !COVERAGE_BEHAVIORS.includes(option.coverage_mode)))))throw new Error('Enter valid choice names, groups and keywords; compact wording allows 500 characters.');
+      if(field.options.some(option => !validText(option?.value) || !validText(option.label) || !validText(option.keywords,true,12000) || !validText(option.group || '',true) || !validText(option.reference_url === undefined ? '' : option.reference_url,true,1000) || (option.reference_url && !/^https:\/\/\S+$/.test(option.reference_url)) || !validText(option.reference_media_id === undefined ? '' : option.reference_media_id,true,200) || (option.reference_media_id && !/^[A-Za-z0-9_-]+$/.test(option.reference_media_id)) || !validText(option.notes === undefined ? '' : option.notes,true,1000) || !validText(option.short === undefined ? '' : option.short,true,500) || !validText(option.short_tags === undefined ? '' : option.short_tags,true,500) || (option.prompt_mode !== undefined && !['append','replace'].includes(option.prompt_mode)) || (option.coverage_mode !== undefined && (section.key!=='wardrobe' || field.key!=='exposure_mode' || !COVERAGE_BEHAVIORS.includes(option.coverage_mode)))))throw new Error('Enter valid choice names, groups and keywords; compact wording allows 500 characters.');
     }
   }
   const rules=value.rules || [];
