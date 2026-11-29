@@ -167,6 +167,7 @@ class WorkflowTemplate(BaseModel):
     prompt_style: str = "venice"  # venice | sdxl | zimage | chroma | krea2 | flux2_klein | flux | pony | qwen_edit | wan_i2v | wan_t2v
     json_str: str = ""
     positive_node_id: str = ""
+    positive_input_key: str = ""
     negative_node_id: str = ""
     notes: str = ""
     edit_variant: Literal["", "pose", "camera"] = ""
@@ -204,6 +205,7 @@ class Settings(BaseModel):
 # Helpers
 # ============================================================
 SEED_DIR = ROOT_DIR / "seed_workflows"
+MOSS_BEAUTY_V2_FULL_SCENE_PROMPT = "moss_beauty_style,\nprofessional photo of an IGMODEL woman with rlskn (detailed  skin:1.2), (tanned skin:2), \n young adult, r1skn, 1girl, \n{brown|green|blue|gray|Amber} eye color,\n\n{red|orange|black|brunette|blond|platinum_blond|brown|black|blond|silver} hair_color,\n{elegant short pixie cut|elegant long hair|short Buzz Cut|Buzz Cut|Bob hair cut|long Bob hair cut}, \n(freckles:1.2), updo, \n\n\n{long dangling  necklace|long dangling pearl necklace|long dangling jade necklace|long dangling rubin necklace|long dangling diamond necklace|chocker}, \n\ncocktail dress {red|orange|black|Amber|green|blue|yellow|violet|black|white|cyan|pink|imola_red|royal_blue} fabric, \n\nsee-through silhouette, simple background, dark background, rim light , {red|orange|black|green|Amber|blue|yellow|violet|black|white|cyan|pink|imola_red|royal_blue} colored dress, \n\n{breast and nipples covered with see-through fabric|breast and nipples covered with fabric|breast and nipples are visible}, \nstanding, she is standing, turning to camera, {one hand on table|holding a prosecco glass|smoking|waving|smiling|kissing|drinking|touching her breasts|pointing to camera and smiling|winking|lol}  \n\n({very small|small|petite} {perky|saggy} breasts behind fabric, cleavage focus:1.3),   sexy pose, dynamic pose, smug, raise eyebrow,  glance at viewer.\n\nnightclub, busy background, dynamic composition, large dynamic range, light and shadow, dramatic lighting, high contrast, saturated colors, bright colors, glossy highlights, volumetric lighting, motion blur, distortion, edge out-of-focus, sharp focus center, depth of field, texture brushstrokes, texture filter, translucent effects, shine through, mystical atmosphere, haze, foggy atmosphere, sense of space, otherworldly mood, celestial tone, vantablack accents, splash of color, movie perspective, fashion photography style, impactful composition, visually striking, poster-like impact, high-end textureaze"
 
 
 def _detect_prompt_nodes(wf: Dict[str, Any]) -> Dict[str, str]:
@@ -264,7 +266,22 @@ def _detect_prompt_nodes(wf: Dict[str, Any]) -> Dict[str, str]:
         pos = candidates[0][0]
     if not neg and len(candidates) > 1:
         neg = next((c[0] for c in candidates if c[0] != pos), "")
-    return {"positive_node_id": pos, "negative_node_id": neg}
+    positive_input_key = ""
+    # ImpactWildcardProcessor sits upstream of CLIPTextEncode. Treat its
+    # wildcard_text as the editable positive prompt so dispatch preserves
+    # wildcard expansion instead of replacing the downstream link.
+    positive_node = wf.get(str(pos), {}) if pos else {}
+    positive_inputs = positive_node.get("inputs", {}) if isinstance(positive_node, dict) else {}
+    positive_text_ref = positive_inputs.get("text", positive_inputs.get("prompt"))
+    if isinstance(positive_text_ref, list) and positive_text_ref:
+        upstream_id = str(positive_text_ref[0])
+        upstream = wf.get(upstream_id, {})
+        upstream_inputs = upstream.get("inputs", {}) if isinstance(upstream, dict) else {}
+        upstream_type = str(upstream.get("class_type", "")) if isinstance(upstream, dict) else ""
+        if "WildcardProcessor" in upstream_type and "wildcard_text" in upstream_inputs:
+            pos = upstream_id
+            positive_input_key = "wildcard_text"
+    return {"positive_node_id": pos, "positive_input_key": positive_input_key, "negative_node_id": neg}
 
 
 SEED_WORKFLOWS = [
@@ -288,6 +305,7 @@ SEED_WORKFLOWS = [
     {"file": "moss_nsfw_lora_experimental.json", "name": "MOSS Image · NSFW Uncensored LoRA (Experimental)", "kind": "image", "prompt_style": "moss_image", "notes": "Isolated test workflow based on the existing MOSS FinalCut Universal FP8 graph, with MOSS\\MOSS-Image-NSFW-Uncensored-LoRA-ComfyUI.safetensors at model strength 0.8 and CLIP strength 0.0. Adds moss_xvstyle trigger. LoRA was authored for MOSS-Image SFT; compatibility with FinalCut FP8 is unverified. Keep existing workflows unchanged. 6 steps, CFG 2.5, Euler/simple are inherited from FinalCut, not the LoRA creator recipe."},
     {"file": "moss_finalcut_universal.json", "name": "MOSS Image · FinalCut Universal FP8 (6 Step)", "kind": "image", "prompt_style": "moss_image", "notes": "Universal FP8 diffusion model with Qwen3.5 9B W4A8 encoder and FLUX.2 small VAE. Creator baseline: 6 Euler steps, CFG 2.5. Simple scheduler is an initial choice. Native MOSS support in ComfyUI is required. No Turbo LoRA; optional adapters must be trained for MOSS. Starts at 768x1024 for local testing."},
     {"file": "dirty_moss_v2_photographic_realism.json", "name": "MOSS Image · Dirty-Moss V2 · Photographic Realism", "kind": "image", "prompt_style": "moss_image", "notes": "Standalone profile for the installed Dirty-MossV2.safetensors checkpoint. Creator-supplied starting settings: 1152x1440, 25 steps, CFG 2.5, ER-SDE / simple, shift 5. The creator describes BF16 and CONVROT8 variants, but the supplied screenshot confirms only this filename and does not identify its precision. Uses the existing MOSS Qwen3.5 9B encoder and FLUX.2 small VAE; confirm both are installed. Explicit ModelSamplingSD3 shift node requires live compatibility validation. Hires.fix Lanczos 8 steps / 0.15 denoise / 1.5x / CFG 2 is documented as optional but is not included in this base graph."},
+    {"file": "moss_beauty_v2_wildcard_editorial.json", "name": "MOSS Image · Beauty V2 · Full Scene Wildcard (User-tested)", "kind": "image", "prompt_style": "moss_image", "notes": "Exact user-supplied and locally tested MOSS Image workflow. Uses Dirty-MossV2.safetensors, qwen3.5_9b_w4a8_gptq.safetensors (moss_image), flux2-vae_small.safetensors, and the graph's MOSS-Image Beauty LoRA at its saved strengths. Positive prompt is routed through ImpactWildcardProcessor; Studio maps into wildcard_text to preserve wildcard expansion. The graph is preserved as supplied. Confirm these exact local model files and custom nodes in ComfyUI."},
     {"file": "zimage_base.json", "name": "Z-Image Turbo · Base (No LoRA)", "kind": "image", "prompt_style": "zimage", "notes": "Plain Z-Image Turbo using the installed standard Qwen 3 4B encoder and ae VAE. No required LoRA, face detector, or upscaler."},
     {"file": "flux2_klein_edit.json", "name": "FLUX.2 Klein 4B · Reference Image Edit", "kind": "edit", "prompt_style": "flux2_klein_edit", "notes": "Native distilled Klein editing with 1–3 ordered reference images. Uses the installed standard Qwen 3 4B encoder, FLUX.2 VAE, 4 steps and CFG 1. Open from Tools."},
     {"file": "qwen_reference_composer.json", "name": "Qwen 2511 · Reference Image Composer", "kind": "edit", "prompt_style": "qwen_reference", "notes": "Compose 2–3 reference images with native Qwen Edit 2511. Reuses installed encoder/VAE; no additional task LoRA. 40-step baseline. Open from Tools."},
@@ -382,6 +400,7 @@ def _load_seed_workflows() -> List[WorkflowTemplate]:
                 notes=spec.get("notes", ""),
                 json_str=raw,
                 positive_node_id=nodes["positive_node_id"],
+                positive_input_key=nodes.get("positive_input_key", ""),
                 negative_node_id=nodes["negative_node_id"],
             ))
         except Exception as e:
@@ -448,6 +467,31 @@ async def get_settings() -> Settings:
     if doc.get("character_vibe_version", 0) < 1:
         catalog = upgrade_character_vibes(doc.get("prompt_catalog"))
         await db.settings.update_one({"id": "singleton", "$or": [{"character_vibe_version": {"$exists": False}}, {"character_vibe_version": {"$lt": 1}}]}, {"$set": {"prompt_catalog": catalog, "character_vibe_version": 1}})
+        doc = await db.settings.find_one({"id": "singleton"}, {"_id": 0})
+    # Add the full-scene MOSS recipe without replacing any prompt-library edits.
+    catalog = doc.get("prompt_catalog") or {"sections": []}
+    sections = catalog.get("sections") if isinstance(catalog, dict) else None
+    if isinstance(sections, list) and not any(section.get("key") == "custom_scene_recipes" for section in sections if isinstance(section, dict)):
+        catalog = dict(catalog)
+        catalog["sections"] = [*sections, {
+            "key": "custom_scene_recipes",
+            "title": "Full-scene prompt recipes",
+            "exact_fields": True,
+            "fields": [{
+                "key": "moss_beauty_v2",
+                "label": "MOSS Beauty V2",
+                "type": "chips",
+                "options": [{
+                    "value": "moss_beauty_v2_wildcard",
+                    "label": "MOSS Beauty V2 · full wildcard scene",
+                    "keywords": MOSS_BEAUTY_V2_FULL_SCENE_PROMPT,
+                    "group": "MOSS Image",
+                    "prompt_mode": "replace",
+                    "notes": "Complete prompt template copied from the user-tested ImpactWildcardProcessor graph. Wildcard alternatives and emphasis syntax are preserved as authored.",
+                }],
+            }],
+        }]
+        await db.settings.update_one({"id": "singleton"}, {"$set": {"prompt_catalog": catalog, "updated_at": now_iso()}})
         doc = await db.settings.find_one({"id": "singleton"}, {"_id": 0})
     # Older installs could save Qwen3-VL as the general text assistant. Clear
     # that legacy pairing so text auto-detection can choose a lightweight
@@ -2699,7 +2743,8 @@ async def _perform_dispatch(body: "DispatchBody", queue_id: Optional[str] = None
     mapped = {"positive": False, "negative": False}
     if pos_id and pos_id in workflow and "inputs" in workflow[pos_id]:
         inputs = workflow[pos_id]["inputs"]
-        key = "text" if "text" in inputs else "prompt" if "prompt" in inputs else None
+        preferred_key = wf_template.positive_input_key if wf_template else ""
+        key = preferred_key if preferred_key in inputs else "text" if "text" in inputs else "prompt" if "prompt" in inputs else None
         if key:
             inputs[key] = positive_text
             mapped["positive"] = True
