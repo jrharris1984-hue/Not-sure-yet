@@ -208,6 +208,27 @@ SEED_DIR = ROOT_DIR / "seed_workflows"
 MOSS_BEAUTY_V2_FULL_SCENE_PROMPT = "moss_beauty_style,\nprofessional photo of an IGMODEL woman with rlskn (detailed  skin:1.2), (tanned skin:2), \n young adult, r1skn, 1girl, \n{brown|green|blue|gray|Amber} eye color,\n\n{red|orange|black|brunette|blond|platinum_blond|brown|black|blond|silver} hair_color,\n{elegant short pixie cut|elegant long hair|short Buzz Cut|Buzz Cut|Bob hair cut|long Bob hair cut}, \n(freckles:1.2), updo, \n\n\n{long dangling  necklace|long dangling pearl necklace|long dangling jade necklace|long dangling rubin necklace|long dangling diamond necklace|chocker}, \n\ncocktail dress {red|orange|black|Amber|green|blue|yellow|violet|black|white|cyan|pink|imola_red|royal_blue} fabric, \n\nsee-through silhouette, simple background, dark background, rim light , {red|orange|black|green|Amber|blue|yellow|violet|black|white|cyan|pink|imola_red|royal_blue} colored dress, \n\n{breast and nipples covered with see-through fabric|breast and nipples covered with fabric|breast and nipples are visible}, \nstanding, she is standing, turning to camera, {one hand on table|holding a prosecco glass|smoking|waving|smiling|kissing|drinking|touching her breasts|pointing to camera and smiling|winking|lol}  \n\n({very small|small|petite} {perky|saggy} breasts behind fabric, cleavage focus:1.3),   sexy pose, dynamic pose, smug, raise eyebrow,  glance at viewer.\n\nnightclub, busy background, dynamic composition, large dynamic range, light and shadow, dramatic lighting, high contrast, saturated colors, bright colors, glossy highlights, volumetric lighting, motion blur, distortion, edge out-of-focus, sharp focus center, depth of field, texture brushstrokes, texture filter, translucent effects, shine through, mystical atmosphere, haze, foggy atmosphere, sense of space, otherworldly mood, celestial tone, vantablack accents, splash of color, movie perspective, fashion photography style, impactful composition, visually striking, poster-like impact, high-end textureaze"
 
 
+def _moss_beauty_v2_prompt_section() -> Dict[str, Any]:
+    return {
+        "key": "custom_scene_recipes",
+        "title": "Full-scene prompt recipes",
+        "exact_fields": True,
+        "fields": [{
+            "key": "moss_beauty_v2",
+            "label": "MOSS Beauty V2",
+            "type": "chips",
+            "options": [{
+                "value": "moss_beauty_v2_wildcard",
+                "label": "MOSS Beauty V2 · full wildcard scene",
+                "keywords": MOSS_BEAUTY_V2_FULL_SCENE_PROMPT,
+                "group": "MOSS Image",
+                "prompt_mode": "replace",
+                "notes": "Complete prompt template copied from the user-tested ImpactWildcardProcessor graph. Wildcard alternatives and emphasis syntax are preserved as authored.",
+            }],
+        }],
+    }
+
+
 def _detect_prompt_nodes(wf: Dict[str, Any]) -> Dict[str, str]:
     """Best-effort: find positive/negative text-encode nodes.
     Preference: 1) node title/meta explicitly says 'positive'/'negative';
@@ -411,7 +432,7 @@ def _load_seed_workflows() -> List[WorkflowTemplate]:
 async def get_settings() -> Settings:
     doc = await db.settings.find_one({"id": "singleton"}, {"_id": 0})
     if not doc:
-        s = Settings(workflows=_load_seed_workflows())
+        s = Settings(workflows=_load_seed_workflows(), prompt_catalog={"sections": [_moss_beauty_v2_prompt_section()]})
         if s.workflows:
             s.default_workflow_id = s.workflows[0].id
         await db.settings.insert_one(s.model_dump())
@@ -473,24 +494,7 @@ async def get_settings() -> Settings:
     sections = catalog.get("sections") if isinstance(catalog, dict) else None
     if isinstance(sections, list) and not any(section.get("key") == "custom_scene_recipes" for section in sections if isinstance(section, dict)):
         catalog = dict(catalog)
-        catalog["sections"] = [*sections, {
-            "key": "custom_scene_recipes",
-            "title": "Full-scene prompt recipes",
-            "exact_fields": True,
-            "fields": [{
-                "key": "moss_beauty_v2",
-                "label": "MOSS Beauty V2",
-                "type": "chips",
-                "options": [{
-                    "value": "moss_beauty_v2_wildcard",
-                    "label": "MOSS Beauty V2 · full wildcard scene",
-                    "keywords": MOSS_BEAUTY_V2_FULL_SCENE_PROMPT,
-                    "group": "MOSS Image",
-                    "prompt_mode": "replace",
-                    "notes": "Complete prompt template copied from the user-tested ImpactWildcardProcessor graph. Wildcard alternatives and emphasis syntax are preserved as authored.",
-                }],
-            }],
-        }]
+        catalog["sections"] = [*sections, _moss_beauty_v2_prompt_section()]
         await db.settings.update_one({"id": "singleton"}, {"$set": {"prompt_catalog": catalog, "updated_at": now_iso()}})
         doc = await db.settings.find_one({"id": "singleton"}, {"_id": 0})
     # Older installs could save Qwen3-VL as the general text assistant. Clear
