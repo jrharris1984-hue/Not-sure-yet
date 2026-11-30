@@ -1,7 +1,7 @@
 # Ultra Studio · Character DNA Builder
 
 Adult XXX character generator that dispatches to your local ComfyUI.
-FastAPI + React + MongoDB. Character data and renders are stored locally; optional AI Assist sends prompts to OpenRouter.
+FastAPI + React + MongoDB. Character data and renders are stored locally; AI Assist can use Venice or a local Ollama server.
 
 Windows desktop packaging is in progress. See [the desktop milestones and data
 migration instructions](docs/windows-desktop.md). Docker uses MongoDB by default.
@@ -39,7 +39,7 @@ On first boot the backend seeds the bundled workflows, including Krea 2 Turbo. S
 
 1. Set **ComfyUI Server URL** to `http://host.docker.internal:8188` on macOS/Windows Docker Desktop, or `http://172.17.0.1:8188` on Linux — this is how a container reaches ComfyUI running on the host.
    - If you want to skip that, run ComfyUI in host-network mode or set `network_mode: host` on the backend service (Linux only).
-2. Add your **OpenRouter API key** (optional — enables AI Assist).
+2. In **Settings**, choose Venice or Ollama and configure the provider. Venice requires an API key; Ollama uses the local server URL and models you configure.
 
 Stop:
 ```bash
@@ -193,9 +193,9 @@ resume, and files are organized under `models\loras\Z-Image\Curated`.
 By default, character data and renders stay on your machine:
 
 - **Character DNA + renders** — Mongo + local disk (`./backend/renders`).
-- **AI Assist prompts** — sent to OpenRouter only if you add a key; the model you configure is uncensored/NSFW-permissive.
+- **AI prompts** — sent to the provider selected in Settings. Venice is an external service; Ollama runs at the server URL you configure.
 - **Render dispatch** — goes to *your* ComfyUI URL, nothing else.
-- **No authentication.** This is a single-user tool. The Compose ports are published on all interfaces by default; use host firewall rules or bind ports to `127.0.0.1` if other devices should not reach them. Do not expose MongoDB or the backend directly to the internet. The API settings response includes the configured OpenRouter key.
+- **No authentication.** This is a single-user tool. The Compose ports are published on all interfaces by default; use host firewall rules or bind ports to `127.0.0.1` if other devices should not reach them. Do not expose MongoDB or the backend directly to the internet. The settings API returns the saved provider key to the local app, so keep the backend on trusted networks.
 
 # Install Ultra Studio on Android
 
