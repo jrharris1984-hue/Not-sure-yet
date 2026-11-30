@@ -1,0 +1,33 @@
+name: Backend static checks
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - ".flake8"
+      - ".github/workflows/backend.yml"
+  pull_request:
+    paths:
+      - "backend/**"
+      - ".flake8"
+      - ".github/workflows/backend.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  static-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install linter
+        run: python -m pip install flake8
+      - name: Check backend syntax and critical static errors
+        run: |
+          python -m compileall -q backend
+          flake8 backend --count --show-source --statistics
