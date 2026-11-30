@@ -29,6 +29,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 import os
+from config import cors_middleware_options
 import logging
 import uuid
 import json
@@ -5747,11 +5748,7 @@ app.include_router(media_library_router)
 app.add_middleware(AssistantResearchMiddleware)
 app.add_middleware(
     CORSMiddleware,
-    allow_credentials=True,
-    allow_origins=os.environ.get("CORS_ORIGINS", "*").split(","),
-    allow_methods=["*"],
-    allow_headers=["*"],
-    expose_headers=["X-Ultra-Research-Result"],
+    **cors_middleware_options(),
 )
 
 
