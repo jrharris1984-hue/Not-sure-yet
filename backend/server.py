@@ -1,4 +1,5 @@
 from lora_library import file_key, record_id, metadata_profile, hash_profile, validate_profile, validate_hash_import, signed_strength
+    {"file":"poonavision_v1_bf16.json","name":"MOSS Image · Fucktoy Poonavision V1 BF16 · Panavision Glamour","kind":"image","prompt_style":"moss_image","notes":"Community BF16 MOSS-Image fine-tune. Uses the locally confirmed diffusion checkpoint Fucktoy Poonavision V1_BF16.safetensors, plus Qwen3.5 9B W4A8 (moss_image) and FLUX.2 small VAE. Starts at 1024x1024, 50 steps, CFG 3, Euler / sgm_uniform, shift 5, following the official MOSS-Image base guidance; the fine-tune creator did not supply a separate sampler recipe. BF16 weights plus the text encoder may require model offloading on a 12 GB GPU. Test and tune locally."},
 from randomizer_presets import validate_randomizer
 from render_setup import graph_setup, correct_qwen_lightning, workflow_comparison_recipe, COMPARABLE_STYLES
 from learning_comparisons import ComparisonCreate, ComparisonPreference, comparison_recipe, comparison_output, supported_canvas, pair_error, comparison_summary
@@ -463,6 +464,16 @@ async def get_settings() -> Settings:
         if seed:
             await db.settings.update_one(
                 {"id": "singleton", "workflows.name": {"$ne": dirty_moss_name}},
+                {"$push": {"workflows": seed.model_dump()}}
+            )
+            doc = await db.settings.find_one({"id": "singleton"}, {"_id": 0})
+    # Add Poonavision to existing installs without requiring a workflow file upload.
+    poonavision_name = "MOSS Image · Fucktoy Poonavision V1 BF16 · Panavision Glamour"
+    if not any(w.get("name") == poonavision_name for w in doc.get("workflows", [])):
+        seed = next((w for w in _load_seed_workflows() if w.name == poonavision_name), None)
+        if seed:
+            await db.settings.update_one(
+                {"id": "singleton", "workflows.name": {"$ne": poonavision_name}},
                 {"$push": {"workflows": seed.model_dump()}}
             )
             doc = await db.settings.find_one({"id": "singleton"}, {"_id": 0})
