@@ -326,8 +326,8 @@ SEED_WORKFLOWS = [
     {"file": "krea2_realistic_photography.json", "name": "Krea 2 · Realistic Photography (Baseline)", "kind": "image", "prompt_style": "krea2_test", "notes": "Assumes realisticPhotography_krea2Turbo.safetensors is a full diffusion model in diffusion_models. Reuses Qwen3-VL 4B and Qwen Image VAE. Adjustable 8-step Euler / simple / CFG 1 baseline; creator recipe and file tensor format were not independently verified. If this download is a LoRA instead, use it through the Krea2 LoRA picker rather than this workflow."},
     {"file": "moss_nsfw_lora_experimental.json", "name": "MOSS Image · NSFW Uncensored LoRA (Experimental)", "kind": "image", "prompt_style": "moss_image", "notes": "Isolated test workflow based on the existing MOSS FinalCut Universal FP8 graph, with MOSS\\MOSS-Image-NSFW-Uncensored-LoRA-ComfyUI.safetensors at model strength 0.8 and CLIP strength 0.0. Adds moss_xvstyle trigger. LoRA was authored for MOSS-Image SFT; compatibility with FinalCut FP8 is unverified. Keep existing workflows unchanged. 6 steps, CFG 2.5, Euler/simple are inherited from FinalCut, not the LoRA creator recipe."},
     {"file": "moss_finalcut_universal.json", "name": "MOSS Image · FinalCut Universal FP8 (6 Step)", "kind": "image", "prompt_style": "moss_image", "notes": "Universal FP8 diffusion model with Qwen3.5 9B W4A8 encoder and FLUX.2 small VAE. Creator baseline: 6 Euler steps, CFG 2.5. Simple scheduler is an initial choice. Native MOSS support in ComfyUI is required. No Turbo LoRA; optional adapters must be trained for MOSS. Starts at 768x1024 for local testing."},
-    {"file": "dirty_moss_v2_photographic_realism.json", "name": "MOSS Image · Dirty-Moss V2 · Photographic Realism", "kind": "image", "prompt_style": "moss_image", "notes": "Standalone profile for the installed Dirty-MossV2.safetensors checkpoint. Creator-supplied starting settings: 1152x1440, 25 steps, CFG 2.5, ER-SDE / simple, shift 5. The creator describes BF16 and CONVROT8 variants, but the supplied screenshot confirms only this filename and does not identify its precision. Uses the existing MOSS Qwen3.5 9B encoder and FLUX.2 small VAE; confirm both are installed. Explicit ModelSamplingSD3 shift node requires live compatibility validation. Hires.fix Lanczos 8 steps / 0.15 denoise / 1.5x / CFG 2 is documented as optional but is not included in this base graph."},
-    {"file":"poonavision_v1_bf16.json","name":"MOSS Image · Fucktoy Poonavision V1 BF16 · Panavision Glamour","kind":"image","prompt_style":"moss_image","notes":"Community BF16 MOSS-Image fine-tune. Uses the locally confirmed diffusion checkpoint Fucktoy Poonavision V1_BF16.safetensors, plus Qwen3.5 9B W4A8 (moss_image) and FLUX.2 small VAE. Starts at 1024x1024, 50 steps, CFG 3, Euler / sgm_uniform, shift 5, following the official MOSS-Image base guidance; the fine-tune creator did not supply a separate sampler recipe. BF16 weights plus the text encoder may require model offloading on a 12 GB GPU. Test and tune locally."},
+    {"file": "dirty_moss_v2_photographic_realism.json", "name": "MOSS Image · Dirty-Moss V2 · Photographic Realism", "kind": "image", "prompt_style": "moss_image", "notes": "Standalone profile for Dirty-MossV2.safetensors. Uses Qwen3.5 9B W4A8 (moss_image), FLUX.2 small VAE, FLUX.2 latent, and native MOSS AuraFlow sampling at shift 5. Starting recipe: 1152x1440, 25 steps, CFG 2.5, ER-SDE / simple, denoise 1. Hires.fix is not included."},
+    {"file": "poonavision_v1_bf16.json", "name": "MOSS Image · Fucktoy Poonavision V1 BF16 · Panavision Glamour", "kind": "image", "prompt_style": "moss_image", "notes": "Uses the locally confirmed Fucktoy Poonavision V1_BF16.safetensors checkpoint with Qwen3.5 9B W4A8 (moss_image), FLUX.2 small VAE and latent, and native MOSS AuraFlow sampling at shift 5. Starting recipe: 1152x1440, 25 steps, CFG 2.5, ER-SDE / simple, denoise 1. Prompt begins with the recommended 1960s Panavision glamour style."},
     {"file": "moss_beauty_v2_wildcard_editorial.json", "name": "MOSS Image · Beauty V2 · Full Scene Wildcard (User-tested)", "kind": "image", "prompt_style": "moss_image", "notes": "Exact user-supplied and locally tested MOSS Image workflow. Uses Dirty-MossV2.safetensors, qwen3.5_9b_w4a8_gptq.safetensors (moss_image), flux2-vae_small.safetensors, and the graph's MOSS-Image Beauty LoRA at its saved strengths. Positive prompt is routed through ImpactWildcardProcessor; Studio maps into wildcard_text to preserve wildcard expansion. The graph is preserved as supplied. Confirm these exact local model files and custom nodes in ComfyUI."},
     {"file": "zimage_base.json", "name": "Z-Image Turbo · Base (No LoRA)", "kind": "image", "prompt_style": "zimage", "notes": "Plain Z-Image Turbo using the installed standard Qwen 3 4B encoder and ae VAE. No required LoRA, face detector, or upscaler."},
     {"file": "flux2_klein_edit.json", "name": "FLUX.2 Klein 4B · Reference Image Edit", "kind": "edit", "prompt_style": "flux2_klein_edit", "notes": "Native distilled Klein editing with 1–3 ordered reference images. Uses the installed standard Qwen 3 4B encoder, FLUX.2 VAE, 4 steps and CFG 1. Open from Tools."},
@@ -477,6 +477,41 @@ async def get_settings() -> Settings:
                 {"$push": {"workflows": seed.model_dump()}}
             )
             doc = await db.settings.find_one({"id": "singleton"}, {"_id": 0})
+    # Refresh both managed MOSS graphs and replace any older Poonavision copies.
+    managed_names = {dirty_moss_name, poonavision_name}
+    managed_seeds = {w.name: w for w in _load_seed_workflows() if w.name in managed_names}
+    refreshed = []
+    changed = False
+    kept_poonavision_id = None
+    duplicate_ids = {}
+    poonavision_seed = managed_seeds.get(poonavision_name)
+    for saved in doc.get("workflows", []):
+        name = saved.get("name")
+        is_poonavision = "poonavision" in str(name or "").lower()
+        if is_poonavision:
+            if kept_poonavision_id is not None:
+                duplicate_ids[saved.get("id")] = kept_poonavision_id
+                changed = True
+                continue
+            kept_poonavision_id = saved.get("id")
+            if name != poonavision_name:
+                changed = True
+        seed = poonavision_seed if is_poonavision else managed_seeds.get(name)
+        if seed:
+            replacement = seed.model_dump()
+            replacement["id"] = saved.get("id") or replacement["id"]
+            refreshed.append(replacement)
+            if saved.get("json_str") != replacement.get("json_str") or saved.get("notes") != replacement.get("notes"):
+                changed = True
+        else:
+            refreshed.append(saved)
+    if changed:
+        updates = {"workflows": refreshed, "updated_at": now_iso()}
+        default_id = doc.get("default_workflow_id")
+        if default_id in duplicate_ids:
+            updates["default_workflow_id"] = duplicate_ids[default_id]
+        await db.settings.update_one({"id": "singleton"}, {"$set": updates})
+        doc = await db.settings.find_one({"id": "singleton"}, {"_id": 0})
     # Add the creator-recommended shift-5 wrapper only to the exact legacy
     # Dirty-Moss V2 graph. Seed installation above never replaces saved workflows.
     dirty_moss_migrated = False
@@ -1100,19 +1135,37 @@ async def reorder_workflows(body: Dict[str, List[str]] = Body(...)):
 async def seed_workflows():
     """Add missing bundled workflows and refresh existing bundled copies by name.
 
-    Existing workflow IDs and the user's default selection are preserved, so app
-    upgrades can ship corrected workflow JSON without creating duplicates.
+    Existing workflow IDs and the default selection are preserved, and older
+    or duplicate Poonavision entries are consolidated into the working graph.
     """
     s = await get_settings()
     bundled = _load_seed_workflows()
     bundled_by_name = {w.name: w for w in bundled}
     workflows = []
     updated = 0
+    removed_poonavision_duplicates = 0
+    poonavision_name = "MOSS Image · Fucktoy Poonavision V1 BF16 · Panavision Glamour"
+    poonavision_seed = bundled_by_name.get(poonavision_name)
+    kept_poonavision_id = None
+    duplicate_ids = {}
+    refresh_notes = {"MOSS Image · Dirty-Moss V2 · Photographic Realism", poonavision_name}
     for existing in s.workflows:
-        replacement = bundled_by_name.pop(existing.name, None)
+        is_poonavision = "poonavision" in existing.name.lower()
+        if is_poonavision:
+            if kept_poonavision_id is not None:
+                duplicate_ids[existing.id] = kept_poonavision_id
+                removed_poonavision_duplicates += 1
+                continue
+            kept_poonavision_id = existing.id
+        replacement = poonavision_seed if is_poonavision else bundled_by_name.get(existing.name)
+        if is_poonavision and existing.name != poonavision_name:
+            bundled_by_name.pop(poonavision_name, None)
+        else:
+            bundled_by_name.pop(existing.name, None)
         if replacement:
             replacement.id = existing.id
-            replacement.notes = existing.notes
+            if existing.name not in refresh_notes and not is_poonavision:
+                replacement.notes = existing.notes
             workflows.append(replacement)
             updated += 1
         else:
@@ -1122,8 +1175,10 @@ async def seed_workflows():
     doc = {"workflows": [w.model_dump() for w in workflows], "updated_at": now_iso()}
     if not s.default_workflow_id and workflows:
         doc["default_workflow_id"] = workflows[0].id
+    elif s.default_workflow_id in duplicate_ids:
+        doc["default_workflow_id"] = duplicate_ids[s.default_workflow_id]
     await db.settings.update_one({"id": "singleton"}, {"$set": doc}, upsert=True)
-    return {"added": len(new), "updated": updated, "total": len(workflows)}
+    return {"added": len(new), "updated": updated, "removed_duplicates": removed_poonavision_duplicates, "total": len(workflows)}
 
 
 # ============================================================
