@@ -3,6 +3,14 @@ import { expandPrompt } from './promptMap';
 import { withCoveragePrompt, COVERAGE_BEHAVIORS } from './wardrobeNudity';
 import {setCoverageCatalog} from './coverageCatalog';
 import {SIMPLE_COVERAGE_OPTIONS} from './simpleCoverage';
+import {EXTRA_SUBJECT_VIEWS,SPHERICAL_SUBJECT_VIEWS} from './cameraViewChoices';
+
+// Camera orbit selections are core framing controls, independent of an imported library's exact prompt vocabulary.
+const BUILTIN_SUBJECT_VIEWS = new Set([
+  'front', '3/4', 'profile', 'back', 'over-shoulder', 'from above', 'from below', 'pov',
+  ...Object.keys(EXTRA_SUBJECT_VIEWS),
+  ...Object.keys(SPHERICAL_SUBJECT_VIEWS),
+]);
 
 export const PROMPT_LIBRARY_FILE_LIMIT = 2000000;
 export function parsePromptLibraryBackup(text, bytes) {
@@ -277,6 +285,7 @@ export function catalogDna(dna = {}, config = catalog, preserveSelections = fals
     if (preserveSelections) result._catalogSelections[section.key] = {...dna[section.key]};
     if (section.exact_fields) {
       const allowed = new Set(section.fields.map(field => field.key));
+      if (section.key === 'pose') allowed.add('angle');
       for (const key of Object.keys(result[section.key])) if (!allowed.has(key)) {
         delete result[section.key][key];
         if (preserveSelections) delete result._catalogSelections[section.key][key];
@@ -284,6 +293,7 @@ export function catalogDna(dna = {}, config = catalog, preserveSelections = fals
     }
     for (const field of section.fields) {
       const translate = value => {
+        if (section.key === 'pose' && field.key === 'angle' && typeof value === 'string' && BUILTIN_SUBJECT_VIEWS.has(value)) return value;
         const option = field.options?.find(item => item.value === value);
         const keywords = option?.keywords.trim();
         const phrase = section.key === 'physique' && keywords ? physiqueKeywords(keywords, field.key, dna) : keywords;
@@ -300,7 +310,9 @@ export function catalogDna(dna = {}, config = catalog, preserveSelections = fals
         result[section.key][field.key] = Array.isArray(value) ? value.map(translate).filter(Boolean) : translate(value);
         if (section.exact_fields && preserveSelections) {
           const allowed = new Set(field.options.map(option => option.value));
-          result._catalogSelections[section.key][field.key] = Array.isArray(value) ? value.filter(item => allowed.has(item)) : allowed.has(value) ? value : '';
+          result._catalogSelections[section.key][field.key] = section.key === 'pose' && field.key === 'angle' && typeof value === 'string' && BUILTIN_SUBJECT_VIEWS.has(value)
+            ? value
+            : Array.isArray(value) ? value.filter(item => allowed.has(item)) : allowed.has(value) ? value : '';
         }
       }
     }
