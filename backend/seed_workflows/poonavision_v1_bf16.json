@@ -6,7 +6,7 @@
       "weight_dtype": "default"
     },
     "_meta": {
-      "title": "Poonavision V1 BF16"
+      "title": "Load Poonavision V1 BF16 · MOSS Image"
     }
   },
   "2": {
@@ -16,7 +16,7 @@
       "type": "moss_image"
     },
     "_meta": {
-      "title": "Qwen 3.5 9B · MOSS Image"
+      "title": "Load Qwen 3.5 9B · MOSS Image"
     }
   },
   "3": {
@@ -25,13 +25,13 @@
       "vae_name": "flux2-vae_small.safetensors"
     },
     "_meta": {
-      "title": "FLUX.2 Small VAE"
+      "title": "Load FLUX.2 Small VAE"
     }
   },
   "4": {
     "class_type": "CLIPTextEncode",
     "inputs": {
-      "text": "1960's Panavision movie style glamour shot, colorful. Photographic editorial portrait of one fictional adult woman, classic Hollywood evening glamour, elegant satin evening gown, sculpted 1960s hairstyle, refined cat-eye makeup, confident relaxed expression, rich jewel-tone set, dramatic warm key light and subtle cool rim light, cinematic color, crisp photographic detail, subtle 35mm film grain, sophisticated composition.",
+      "text": "1960's Panavision movie style glamour shot, colorful. Photographic adult editorial portrait of one adult woman, classic Hollywood evening glamour, elegant satin evening gown, sculpted 1960s hairstyle, refined cat-eye makeup, confident relaxed expression, rich jewel-tone set, dramatic warm key light and subtle cool rim light, cinematic color, crisp photographic detail, subtle 35mm film grain, sophisticated composition.",
       "clip": [
         "2",
         0
@@ -57,16 +57,16 @@
   "6": {
     "class_type": "EmptyFlux2LatentImage",
     "inputs": {
-      "width": 1024,
-      "height": 1024,
+      "width": 1152,
+      "height": 1440,
       "batch_size": 1
     },
     "_meta": {
-      "title": "1 MP square canvas"
+      "title": "FLUX.2 portrait latent · 1152 × 1440"
     }
   },
   "7": {
-    "class_type": "ModelSamplingSD3",
+    "class_type": "ModelSamplingAuraFlow",
     "inputs": {
       "shift": 5,
       "model": [
@@ -81,11 +81,11 @@
   "8": {
     "class_type": "KSampler",
     "inputs": {
-      "seed": 42,
-      "steps": 50,
-      "cfg": 3.0,
-      "sampler_name": "euler",
-      "scheduler": "sgm_uniform",
+      "seed": 624026630065907,
+      "steps": 25,
+      "cfg": 2.5,
+      "sampler_name": "er_sde",
+      "scheduler": "simple",
       "denoise": 1.0,
       "model": [
         "7",
@@ -105,7 +105,7 @@
       ]
     },
     "_meta": {
-      "title": "MOSS sampler · baseline"
+      "title": "Poonavision baseline · 25 steps / CFG 2.5"
     }
   },
   "9": {
