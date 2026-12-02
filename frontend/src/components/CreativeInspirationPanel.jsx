@@ -7,11 +7,14 @@ export default function CreativeInspirationPanel({ mode = 'image', value = '', o
   const direction = CREATIVE_DIRECTIONS.find(item => item.key === selectedKey) || CREATIVE_DIRECTIONS[0];
   const apply = replace => onChange?.(replace ? creativeDirectionText(direction, mode) : mergeCreativeDirection(value, creativeDirectionText(direction, mode)));
 
-  return <details className="creative-inspiration">
-    <summary>Need a creative spark? <span>Explore a direction</span></summary>
+  return <section className="creative-inspiration" aria-labelledby="creative-inspiration-title">
+    <div className="creative-inspiration-heading">
+      <div className="creative-inspiration-mark" aria-hidden="true">✦</div>
+      <div><h2 id="creative-inspiration-title">Creative Spark</h2><p>Explore a complete visual direction for your image or photoshoot.</p></div>
+    </div>
     <div className="creative-inspiration-body">
-      <label>Creative direction
-        <select aria-label="Creative direction" value={selectedKey} disabled={disabled} onChange={event => setSelectedKey(event.target.value)}>
+      <label htmlFor="creative-direction-select">Choose an idea
+        <select id="creative-direction-select" aria-label="Creative direction" value={selectedKey} disabled={disabled} onChange={event => setSelectedKey(event.target.value)}>
           {CREATIVE_DIRECTIONS.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
         </select>
       </label>
@@ -27,5 +30,5 @@ export default function CreativeInspirationPanel({ mode = 'image', value = '', o
         <button type="button" disabled={disabled} onClick={() => apply(true)}>Replace idea</button>
       </div>
     </div>
-  </details>;
+  </section>;
 }
