@@ -43,6 +43,8 @@ it('shows the direction details and prevents edits while disabled', () => {
   const onChange = jest.fn();
   render({ disabled: true, onChange });
 
+  expect(container.querySelector('#creative-inspiration-title').textContent).toBe('Creative Spark');
+  expect(container.querySelector('details')).toBeNull();
   expect(container.querySelector('[aria-label="Direction details"]').textContent).toContain(CREATIVE_DIRECTIONS[0].setting);
   expect(container.querySelector('[aria-label="Creative direction"]').disabled).toBe(true);
   expect(button('Add to my idea').disabled).toBe(true);
