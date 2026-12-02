@@ -24,7 +24,7 @@ def validate_prompt_catalog(value):
         if sid in section_keys: raise ValueError('Duplicate category.')
         section_keys.add(sid)
         fields=section.get('fields')
-        if not isinstance(fields,list) or len(fields)>80: raise ValueError('Invalid subcategories.')
+        if not isinstance(fields,list) or len(fields)>150: raise ValueError('Invalid subcategories.')
         clean_fields=[]; field_keys=set()
         for field in fields:
             if not isinstance(field,dict): raise ValueError('Invalid subcategory.')
