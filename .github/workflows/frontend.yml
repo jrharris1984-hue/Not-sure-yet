@@ -10,6 +10,7 @@ on:
   pull_request:
     branches:
       - feature/ultra-studio-3-foundation
+      - main
     paths:
       - "frontend/**"
       - ".github/workflows/frontend.yml"
