@@ -1,0 +1,44 @@
+name: Frontend build and tests
+
+on:
+  push:
+    branches:
+      - feature/ultra-studio-3-foundation
+    paths:
+      - "frontend/**"
+      - ".github/workflows/frontend.yml"
+  pull_request:
+    branches:
+      - feature/ultra-studio-3-foundation
+    paths:
+      - "frontend/**"
+      - ".github/workflows/frontend.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Activate the project Yarn version
+        run: corepack prepare yarn@1.22.22 --activate
+      - name: Install frontend dependencies
+        run: yarn install --non-interactive --network-timeout 600000
+      - name: Run frontend tests
+        env:
+          CI: "true"
+        run: yarn test --watchAll=false --runInBand
+      - name: Build production frontend
+        env:
+          CI: "false"
+        run: yarn build
