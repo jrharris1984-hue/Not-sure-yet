@@ -18,6 +18,29 @@ const KIND_OPTIONS = [
   { value: "face", label: "Face-preserved" },
 ];
 
+const SETTINGS_AREAS = [
+  { id: "appearance", label: "Appearance", description: "Theme and visual options." },
+  { id: "prompts", label: "Prompt library", description: "Prompt categories, labels, and keywords." },
+  { id: "comfyui", label: "ComfyUI", description: "Server connection, GPU memory, and queue behavior." },
+  { id: "media-library", label: "Media Library", description: "Media server connection." },
+  { id: "workflows", label: "Workflows", description: "Workflow list, defaults, and builder visibility." },
+  { id: "ai-assist", label: "AI Assist", description: "AI provider, Ollama models, and research." },
+];
+
+const SETTINGS_SHORTCUTS = [
+  { label: "Studio theme", terms: "theme appearance colors accent", area: "appearance" },
+  { label: "Edit prompt library", terms: "prompt library categories keywords wording", area: "prompts" },
+  { label: "ComfyUI server URL", terms: "comfyui server url connection address", area: "comfyui", target: "input-comfyui-url" },
+  { label: "GPU queue policy", terms: "gpu vram memory queue pause dispatch", area: "comfyui", target: "input-pause-high-vram" },
+  { label: "Media server URL", terms: "media library server url connection", area: "media-library", target: "input-media-library-url" },
+  { label: "Workflow visibility and defaults", terms: "workflow builder visible hidden default", area: "workflows" },
+  { label: "Find or edit a workflow", terms: "workflow model sampler nodes json", area: "workflows", target: "settings-workflow-search" },
+  { label: "AI provider", terms: "ai assist provider venice ollama", area: "ai-assist" },
+  { label: "Ollama server and models", terms: "ollama local server model prompt vision", area: "ai-assist" },
+  { label: "Venice API key", terms: "venice api key credentials", area: "ai-assist", target: "input-openrouter-key" },
+  { label: "Prompt research", terms: "web research prompt sources assistant", area: "ai-assist" },
+];
+
 function WorkflowRow({ w, isDefault, isFallback, isFirst, isLast, onSetDefault, onDelete, onSave, onMoveUp, onMoveDown, onValidate, builderVisible, onBuilderVisibility }) {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(w);
@@ -179,8 +202,35 @@ export default function Settings() {
   const { data: workflows = [] } = useQuery({ queryKey: ["workflows"], queryFn: endpoints.listWorkflows });
   const catalog = useMemo(() => workflowCatalog(workflows, settings?.default_workflow_id), [workflows, settings?.default_workflow_id]);
   const [showSupportingWorkflows, setShowSupportingWorkflows] = useState(false);
+  const [mobileArea, setMobileArea] = useState(() => {
+    const requested = window.location.hash.slice(1);
+    return SETTINGS_AREAS.some((area) => area.id === requested) ? requested : "appearance";
+  });
+  const [settingsSearch, setSettingsSearch] = useState("");
+  const [workflowSearch, setWorkflowSearch] = useState("");
   const visibleWorkflows = showSupportingWorkflows
     ? [...catalog.primary, ...catalog.internal, ...catalog.redundant] : catalog.primary;
+  const queryTerms = (value) => value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const matchesTerms = (value, query) => queryTerms(query).every((term) => value.toLowerCase().includes(term));
+  const filteredWorkflows = visibleWorkflows.filter((workflow) =>
+    matchesTerms(`${workflow.name} ${workflow.kind} ${workflow.catalogReason || ""}`, workflowSearch)
+  );
+  const matchingSettings = settingsSearch.trim()
+    ? SETTINGS_SHORTCUTS.filter((item) => matchesTerms(`${item.label} ${item.terms} ${SETTINGS_AREAS.find((area) => area.id === item.area)?.description || ""}`, settingsSearch))
+    : [];
+  const openSettingsShortcut = (item) => {
+    setMobileArea(item.area);
+    if (item.area === "workflows" && item.label === "Find or edit a workflow") {
+      setWorkflowSearch(settingsSearch);
+    }
+    if (item.target) {
+      window.setTimeout(() => {
+        const target = document.querySelector(`[data-testid="${item.target}"]`);
+        target?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+        target?.focus?.({ preventScroll: true });
+      }, 40);
+    }
+  };
   const { data: health } = useQuery({ queryKey: ["comfy-health"], queryFn: endpoints.comfyHealth, refetchInterval: 10000 });
   const comfyResources = useQuery({ queryKey: ["comfy-resources"], queryFn: endpoints.comfyResources, refetchInterval: 30000, enabled: !!settings });
   const { data: ollama, refetch: checkOllama } = useQuery({ queryKey: ["ollama-models", settings?.ollama_url], queryFn: endpoints.ollamaModels, enabled: !!settings });
@@ -188,6 +238,14 @@ export default function Settings() {
   const mediaHealth = useQuery({ queryKey: ["media-library-health"], queryFn: endpoints.mediaLibraryHealth });
   const [form, setForm] = useState(null);
   useEffect(() => { if (settings && !form) setForm(settings); }, [settings, form]);
+  useEffect(() => {
+    const syncHash = () => {
+      const requested = window.location.hash.slice(1);
+      if (SETTINGS_AREAS.some((area) => area.id === requested)) setMobileArea(requested);
+    };
+    window.addEventListener("hashchange", syncHash);
+    return () => window.removeEventListener("hashchange", syncHash);
+  }, []);
 
   const saveSettings = useMutation({
     mutationFn: (payload) => {const {builder_prompt_format, ...patch}=payload || form;return endpoints.updateSettings(patch);},
@@ -242,7 +300,41 @@ export default function Settings() {
         <h1 className="font-display font-extrabold text-3xl sm:text-4xl mt-1">Studio configuration</h1>
       </div>
 
-      <nav className="pane flex gap-2 overflow-x-auto p-2 scroll-fade" aria-label="Settings sections" data-testid="settings-section-nav">
+      <div className="md:hidden pane p-3 space-y-3" data-testid="mobile-settings-navigation">
+        <label className="block text-xs font-semibold text-zinc-300">
+          Find a setting
+          <Input
+            type="search"
+            value={settingsSearch}
+            onChange={(event) => setSettingsSearch(event.target.value)}
+            placeholder="Try GPU, workflow, theme, Ollama…"
+            className="mt-2 min-h-11 bg-elevated border-hairline"
+            aria-label="Find a setting"
+          />
+        </label>
+        {matchingSettings.length > 0 && <div className="space-y-1" role="listbox" aria-label="Matching settings" data-testid="settings-search-results">
+          {matchingSettings.map((item) => <button
+            type="button"
+            key={item.label}
+            role="option"
+            aria-selected="false"
+            onClick={() => openSettingsShortcut(item)}
+            className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg border hairline bg-elevated px-3 py-2 text-left text-sm"
+          >
+            <span>{item.label}</span>
+            <span className="shrink-0 text-xs text-zinc-500">{SETTINGS_AREAS.find((area) => area.id === item.area)?.label}</span>
+          </button>)}
+        </div>}
+        {settingsSearch.trim() && !matchingSettings.length && <p role="status" className="text-xs text-zinc-400">No matching setting found. Try a broader word such as “workflow” or “model”.</p>}
+        <label className="block text-xs font-semibold text-zinc-300">
+          Settings area
+          <select className="sheet-category-select mt-2 w-full" value={mobileArea} onChange={(event) => setMobileArea(event.target.value)} aria-label="Settings area">
+            {SETTINGS_AREAS.map((area) => <option key={area.id} value={area.id}>{area.label}</option>)}
+          </select>
+        </label>
+      </div>
+
+      <nav className="pane hidden gap-2 overflow-x-auto p-2 scroll-fade md:flex" aria-label="Settings sections" data-testid="settings-section-nav">
         {[
           ["appearance", "Appearance"],
           ["prompts", "Prompt library"],
@@ -253,11 +345,11 @@ export default function Settings() {
         ].map(([id, label]) => <a key={id} href={`#${id}`} className="chip shrink-0">{label}</a>)}
       </nav>
 
-      <div id="appearance" className="scroll-mt-24"><AppearanceSettings /></div>
+      <div id="appearance" className={`${mobileArea === "appearance" ? "block" : "hidden md:block"} scroll-mt-24`}><AppearanceSettings /></div>
 
-      <Link id="prompts" to="/settings/prompts" className="pane block scroll-mt-24 p-5 text-cyan-200">Edit Prompt Library →<span className="mt-1 block text-xs text-zinc-400">Customize categories, selection labels and prompt keywords without coding.</span></Link>
+      <Link id="prompts" to="/settings/prompts" className={`${mobileArea === "prompts" ? "block" : "hidden md:block"} pane scroll-mt-24 p-5 text-cyan-200`}>Edit Prompt Library →<span className="mt-1 block text-xs text-zinc-400">Customize categories, selection labels and prompt keywords without coding.</span></Link>
 
-      <section id="comfyui" className="pane scroll-mt-24 p-5 space-y-4">
+      <section id="comfyui" className={`${mobileArea === "comfyui" ? "block" : "hidden md:block"} pane scroll-mt-24 p-5 space-y-4`}>
         <div className="flex items-center gap-2">
           <Server className="h-4 w-4 text-amber-400" />
           <div className="section-label">ComfyUI</div>
@@ -322,7 +414,7 @@ export default function Settings() {
         </div>
       </section>
 
-      <section id="media-library" className="pane scroll-mt-24 p-5 space-y-4" data-testid="media-library-connection">
+      <section id="media-library" className={`${mobileArea === "media-library" ? "block" : "hidden md:block"} pane scroll-mt-24 p-5 space-y-4`} data-testid="media-library-connection">
         <div className="section-label">Media Library connection</div>
         <label className="block space-y-1">
           <span className="text-xs text-zinc-400 font-mono">Media server URL</span>
@@ -340,7 +432,7 @@ export default function Settings() {
         {mediaHealth.data?.error && <p className="text-xs text-amber-200 break-words">{mediaHealth.data.error}</p>}
       </section>
 
-      <section id="workflows" className="pane scroll-mt-24 p-5 space-y-4">
+      <section id="workflows" className={`${mobileArea === "workflows" ? "block" : "hidden md:block"} pane scroll-mt-24 p-4 sm:p-5 space-y-4`}>
         <div className="flex items-center gap-2 flex-wrap">
           <div className="section-label">Workflow library</div>
           <span className="text-xs text-zinc-500 font-mono">{catalog.primary.length} standalone workflow{catalog.primary.length === 1 ? "" : "s"}</span>
@@ -367,13 +459,19 @@ export default function Settings() {
           </button>
         </div>}
         <p className="text-xs text-zinc-400">Choose which workflows appear in the character builder dropdown, then Save workflow choices. Hidden workflows remain installed and available through saved recipes and dedicated image tools.</p>
+        <label className="block text-xs font-semibold text-zinc-300">
+          Find a workflow
+          <Input id="settings-workflow-search" data-testid="settings-workflow-search" type="search" value={workflowSearch}
+            onChange={(event) => setWorkflowSearch(event.target.value)} placeholder="Search by workflow name or type…"
+            className="mt-2 min-h-11 bg-elevated border-hairline" />
+        </label>
         <div className="flex flex-wrap gap-2">
           <button type="button" data-testid="btn-save-builder-workflows" disabled={saveSettings.isPending} className="rounded-lg border hairline px-3 py-2 text-xs text-cyan-200 disabled:opacity-40" onClick={() => saveSettings.mutate({builder_hidden_workflow_ids: form.builder_hidden_workflow_ids || []})}>Save workflow choices</button>
           <button type="button" className="rounded-lg border hairline px-3 py-2 text-xs" onClick={() => set("builder_hidden_workflow_ids", [])}>Show all in builder</button>
           <button type="button" className="rounded-lg border hairline px-3 py-2 text-xs" onClick={() => set("builder_hidden_workflow_ids", catalog.primary.map(w => w.id))}>Hide all in builder</button>
         </div>
         <div className="space-y-2">
-          {visibleWorkflows.map((w, index) => (
+          {filteredWorkflows.map((w) => (
             <div key={w.id}>
             {w.catalogReason && <p className="mb-1 px-2 text-xs text-zinc-500">{w.catalogReason}</p>}
             <WorkflowRow
@@ -383,8 +481,8 @@ export default function Settings() {
               onBuilderVisibility={catalog.primary.some(item => item.id === w.id) && !["pose", "refine", "krea_style"].includes(w.kind) ? (id, shown) => set("builder_hidden_workflow_ids", shown ? (form.builder_hidden_workflow_ids || []).filter(value => value !== id) : [...new Set([...(form.builder_hidden_workflow_ids || []), id])]) : undefined}
               isDefault={form.default_workflow_id === w.id}
               isFallback={workflows[0]?.id === w.id && !form.default_workflow_id}
-              isFirst={index === 0}
-              isLast={index === visibleWorkflows.length - 1}
+              isFirst={visibleWorkflows.findIndex((item) => item.id === w.id) === 0}
+              isLast={visibleWorkflows.findIndex((item) => item.id === w.id) === visibleWorkflows.length - 1}
               onMoveUp={(id) => move(id, -1)}
               onMoveDown={(id) => move(id, 1)}
               onSetDefault={(id) => {
@@ -400,13 +498,14 @@ export default function Settings() {
           <p className="text-[11px] text-zinc-500 pt-1">
             Top of the list is the fallback used when no default is set. Use the up/down arrows to reorder.
           </p>
+          {visibleWorkflows.length > 0 && filteredWorkflows.length === 0 && <p role="status" className="text-sm text-zinc-400">No workflows match that search.</p>}
           {workflows.length === 0 && (
             <div className="text-sm text-zinc-500 text-center py-6">No workflows yet. Tap "Refresh bundled workflows" or "Add workflow".</div>
           )}
         </div>
       </section>
 
-      <section id="ai-assist" className="pane scroll-mt-24 p-5 space-y-4">
+      <section id="ai-assist" className={`${mobileArea === "ai-assist" ? "block" : "hidden md:block"} pane scroll-mt-24 p-4 sm:p-5 space-y-4`}>
         <div className="flex items-center gap-2">
           <KeyRound className="h-4 w-4 text-amber-400" />
           <div className="section-label">AI Assist</div>

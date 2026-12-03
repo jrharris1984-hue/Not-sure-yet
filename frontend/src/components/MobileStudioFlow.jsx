@@ -140,35 +140,21 @@ export default function MobileStudioFlow({
           </div>
         </div>
       )}
-      <div className="grid grid-cols-5 border-b hairline bg-black/10">
-        {steps.map((step, index) => {
-          const selected = step.id === currentStep;
-          return (
-            <button
-              key={step.id}
-              type="button"
-              onClick={() => onStep(step.id)}
-              data-testid={`mobile-studio-step-${step.id}`}
-              aria-current={selected ? "step" : undefined}
-              className={`studio-stage min-w-0 border-r hairline px-1 py-2.5 text-center last:border-r-0 ${
-                selected ? "studio-stage-active bg-amber-500/10 text-amber-200" : "text-zinc-500 hover:bg-white/[0.03]"
-              }`}
-            >
-              <span className={`mx-auto grid h-5 w-5 place-items-center rounded-full border text-[9px] font-mono ${
-                selected ? "border-amber-400 bg-amber-500/15 text-amber-200" : "border-zinc-700 text-zinc-500"
-              }`}>
-                {index + 1}
-              </span>
-              <span className="mt-1 block truncate text-[8px] font-semibold uppercase tracking-wide">
-                {step.shortLabel}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="h-1 bg-zinc-800" role="progressbar" aria-label="Creation progress" aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={activeIndex + 1}>
-        <div className="studio-progress h-full bg-gradient-to-r from-amber-400 via-cyan-400 to-fuchsia-400" style={{ width: `${((activeIndex + 1) / steps.length) * 100}%` }} />
+      <div className="flex items-center gap-3 border-b hairline bg-black/10 px-3 py-2.5">
+        <label className="min-w-0 flex-1 text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
+          Step {activeIndex + 1} of {steps.length}
+          <select
+            className="sheet-category-select mt-1 w-full"
+            aria-label="Choose creation step"
+            value={currentStep}
+            onChange={(event) => onStep(event.target.value)}
+          >
+            {steps.map((step) => <option key={step.id} value={step.id}>{step.label}</option>)}
+          </select>
+        </label>
+        <div className="h-1.5 w-20 shrink-0 overflow-hidden rounded-full bg-zinc-800" role="progressbar" aria-label="Creation progress" aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={activeIndex + 1}>
+          <div className="studio-progress h-full rounded-full bg-gradient-to-r from-amber-400 via-cyan-400 to-fuchsia-400" style={{ width: `${((activeIndex + 1) / steps.length) * 100}%` }} />
+        </div>
       </div>
 
       {visibleSections.length > 1 && (
