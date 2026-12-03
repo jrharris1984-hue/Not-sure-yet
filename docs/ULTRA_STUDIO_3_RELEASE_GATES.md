@@ -21,6 +21,8 @@ This document distinguishes implemented code from product readiness. Do not merg
 5. Extend output consistency coverage using the same model/workflow, seed, camera, pose, scene and character reference while varying only one selected physique region at a time.
 6. Do not auto-merge or start production Docker. Require explicit user approval for deployment.
 
+7. Automated GitHub validation on 2026-12-03 at commit `0b9aa77`: the production frontend build succeeded, but Jest reported 22 failing suites and 115 failing tests (200 suites and 3,548 tests passed; 222 suites and 3,663 tests total). Triage these failures and rerun CI before treating the frontend as release-ready.
+
 ## Manual integration evidence
 
 On 2026-11-23, the user ran the workflow compatibility action against their connected ComfyUI in the isolated Studio 3 test stack. The experimental MOSS image workflow reported **Graph compatible · 10 nodes checked**. This confirms the Settings UI, backend endpoint, and live `/object_info` schema path worked for that workflow. It does not validate every workflow or guarantee that every selected LoRA/model will load. The GPU resource panel also returned the user's RTX 4070 SUPER and VRAM readings; scheduling remains serial and does not yet defer work based on VRAM pressure.
