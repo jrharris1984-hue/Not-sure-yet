@@ -19,7 +19,8 @@ permissions:
   contents: read
 
 jobs:
-  frontend:
+  frontend-tests:
+    name: Frontend tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -38,6 +39,23 @@ jobs:
         env:
           CI: "true"
         run: yarn test --watchAll=false --runInBand
+
+  frontend-build:
+    name: Production frontend build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Activate the project Yarn version
+        run: corepack prepare yarn@1.22.22 --activate
+      - name: Install frontend dependencies
+        run: yarn install --non-interactive --network-timeout 600000
       - name: Build production frontend
         env:
           CI: "false"
