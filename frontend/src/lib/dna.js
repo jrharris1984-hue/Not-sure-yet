@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 34714)
+Total output lines: 2046
+
 import { INTIMATE_EXTRA_FIELDS, intimateAppearancePrompt } from './intimateAppearance';
 import { physiqueDetailPrompt, PHYSIQUE_DETAIL_KEYS } from './physiqueDetails';
 import { physiqueScalePrompt } from './physiqueScalePrompts';
@@ -21,6 +24,26 @@ import { GLUTE_SIZE_MAX, gluteSizePrompt } from "@/lib/gluteControls";
 import { expandPrompt } from "@/lib/promptMap";
 import { implantVisualPrompt } from "@/lib/implantVisualScale";
 import { wardrobeNudity } from "@/lib/wardrobeNudity";
+
+const uniqueOptionGroups = groups => {
+  const result = [];
+  const byName = new Map();
+  const seen = new Set();
+  groups.forEach(group => {
+    let merged = byName.get(group.name);
+    if (!merged) {
+      merged = {name:group.name, options:[]};
+      byName.set(group.name, merged);
+      result.push(merged);
+    }
+    group.options.forEach(option => {
+      if (seen.has(option)) return;
+      seen.add(option);
+      merged.options.push(option);
+    });
+  });
+  return result;
+};
 
 export const SECTIONS = [
   {
@@ -258,11 +281,13 @@ export const SECTIONS = [
         { name: "Arabian inspired", options: ["embroidered kaftan", "formal abaya with matching headscarf", "ornate jalabiya", "beaded evening kaftan"] },
       ]},
       { key: "outfit_set", type: "chips", label: "Complete outfit set", optionLabels: { ...OUTFIT_SET_LABELS, ...WARDROBE_ITEM_LABELS }, groups: [
-        ...WARDROBE_CATEGORY_GROUPS,
+        ...uniqueOptionGroups([
+          ...WARDROBE_CATEGORY_GROUPS,
         { name: "Lingerie sets", options: ["lace balconette set with matching panties, garter belt, stockings and heels", "satin push-up bra set with matching briefs, sheer thigh-highs and stilettos", "embroidered bralette and high-waist panties with seamed stockings and pumps", "sheer mesh bra and thong with fishnet stockings and platform heels", "silk corset and matching panties with garters, lace stockings and heels"] },
         { name: "Costume sets", options: ["French maid dress with apron, matching lingerie, stockings and heels", "classic maid dress with lace headpiece, stockings and pumps", "superheroine bodysuit with matching cape, gloves and boots", "armored heroine suit with matching cape, belt and boots", "royal princess gown with matching jewelry, veil and heels"] },
         { name: "Cultural fashion sets", options: ["Bollywood royal lehenga choli with dupatta, jewelry and embroidered heels", "Indian silk sari with matching blouse, bangles and sandals", "embroidered anarkali with dupatta, earrings and embellished flats", "formal embroidered kaftan with matching jewelry and sandals", "ornate abaya with matching scarf, jewelry and shoes"] },
-        HERITAGE_OUTFIT_GROUP, ...ADDITIONAL_OUTFIT_GROUPS, LAYERED_OUTFIT_GROUP,
+          HERITAGE_OUTFIT_GROUP, ...ADDITIONAL_OUTFIT_GROUPS, LAYERED_OUTFIT_GROUP,
+        ]),
       ] },
       { key: "set_lingerie_mode", type: "chips", label: "Underneath layer", options: ["matching", "none"], defaultValue: "matching",
         optionLabels: { matching: "Include lingerie", none: "No lingerie underneath" }, help: "Optional for complete sets. No lingerie underneath keeps the selected outer outfit and disables lingerie-only coverage. A lingerie set selected as the main outfit stays on." },
@@ -528,378 +553,7 @@ export const DEFAULT_DNA = SECTIONS.reduce((acc, s) => {
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
 // Global/section randomize should not unexpectedly add fluids, mess, hosiery,
-// or foot-play choices. Those remain user-controlled; Wet Dream is the explicit
-// opt-in randomizer for them.
-export const RANDOMIZE_PROTECTED_FIELDS = {
-  intimate: new Set(["cum_state", "saliva", "squirt", "sweat", "lube", "tears"]),
-  feet: new Set(["foot_state", "hosiery", "foot_act"]),
-  scenario: new Set(["explicit_level"]),
-  wardrobe: new Set(["exposure_mode", "nudity_level", "hosiery_type", "hosiery_color", "hosiery_pattern", "heel_type", "heel_color", "heel_height", "heel_finish", "garment_color", "dress_style", "skirt_style", "garment_pattern", "nail_color", "nail_shape", "glasses_style", "glasses_color"]),
-};
-
-// A field may allow several details while still having mutually exclusive choices.
-export function normalizeMultiSelection(field, selected = [], previous = []) {
-  const added = selected.find((option) => !previous.includes(option));
-  if (!added) return selected;
-  const conflicting = (field.exclusiveGroups || []).find((group) => group.includes(added));
-  return conflicting ? selected.filter((option) => option === added || !conflicting.includes(option)) : selected;
-}
-
-export function randomizeSection(sectionKey, current = {}, fieldLocks = {}, options = {}) {
-  const section = SECTIONS.find((s) => s.key === sectionKey);
-  const out = { ...current };
-  const preserveProtected = options.preserveProtected !== false;
-  const conservative = options.profile !== "adventurous";
-  const natural = options.profile === "natural";
-  if (!section) return out;
-  const basicPools = {
-    'pose.action': ['standing', 'standing hip out', 'standing hands on hips', 'sitting on edge', 'kneeling upright'],
-    'pose.angle': ['front', '3/4', 'profile'],
-    'pose.distance': ['full body', 'wide shot', 'thigh-up'],
-    'pose.focus': ['full frame', 'body', 'face'],
-    'pose.hands': ['at sides', 'on hips'],
-    'camera.angle': ['eye-level'],
-    'style.render': ['photorealistic'],
-    'style.anatomy_mode': ['natural', 'enhanced'],
-    'physique.bust': ['small', 'medium', 'large'],
-    'physique.butt': ['toned', 'round', 'large'],
-    'physique.thighs': ['slim', 'toned', 'athletic', 'thick'],
-    'physique.hips': ['narrow', 'average', 'wide'],
-    'physique.waist': ['average', 'slim', 'cinched'],
-    'physique.glute_shape': ['natural rounded', 'athletic lifted', 'soft pear-shaped', 'heart-shaped'],
-  };
-  const sliderRanges = {
-    'physique.muscularity': [0, 55], 'physique.implant_volume': [0, 1200],
-    'physique.bust_scale': [20, 60], 'physique.butt_scale': [25, 100],
-    'physique.thigh_scale': [20, 60], 'physique.hip_scale': [25, 65],
-    'physique.waist_scale': [25, 65], 'skin.glow': [0, 50],
-  };
-  section.fields.forEach((f) => {
-    const naturalKey = `${sectionKey}.${f.key}`;
-    if (natural && !NATURAL_POOLS[naturalKey] && !NATURAL_RANGES[naturalKey]) return;
-    if (sectionKey === "wardrobe" && f.key === "outfit_mode") return; // keep the chosen outfit workflow
-    if (fieldLocks?.[f.key]) return; // per-field lock — keep current value
-    if (preserveProtected && RANDOMIZE_PROTECTED_FIELDS[sectionKey]?.has(f.key)) return;
-    if (f.type === "chips" || f.type === "pose_chips") {
-      const pool = natural && NATURAL_POOLS[naturalKey] || conservative && basicPools[`${sectionKey}.${f.key}`] || (f.groups ? f.groups.flatMap((g) => g.options) : (f.options || []));
-      const validOptions = f.groups ? f.groups.flatMap(g => g.options) : (f.options || []);
-      const validPool = pool.filter(value => validOptions.includes(value));
-      const candidates = natural ? validPool : (validPool.length ? validPool : validOptions);
-      const alternatives = options.avoidCurrent ? candidates.filter(value => value !== current[f.key]) : candidates;
-      if (candidates.length) out[f.key] = pick(alternatives.length ? alternatives : candidates);
-    }
-    else if (f.type === "chips_multi") {
-      const pool = f.groups ? f.groups.flatMap((g) => g.options) : (f.options || []);
-      const n = conservative ? 1 : 1 + Math.floor(Math.random() * 3);
-      const shuffled = [...pool];
-      for (let i = shuffled.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-      }
-      out[f.key] = shuffled.slice(0, n).reduce((picked, option) => normalizeMultiSelection(f, [...picked, option], picked), []);
-    }
-    else if (f.type === "slider") {
-      const [low, high] = natural && NATURAL_RANGES[naturalKey] || conservative && sliderRanges[`${sectionKey}.${f.key}`] || [f.min, f.max];
-      const min = Math.max(f.min, low), max = Math.min(f.max, high), step = f.step || 1;
-      out[f.key] = min + Math.floor(Math.random() * (Math.floor((max - min) / step) + 1)) * step;
-    }
-    else if (f.type === "text") out[f.key] = out[f.key] || "";
-  });
-  if (preserveProtected && sectionKey === 'hair' && !fieldLocks.length) {
-    if (/bun|chignon|ponytail|updo|braid|locs|twists/i.test(out.style) && ['pixie', 'short bob'].includes(out.length)) out.length = pick(['shoulder', 'long', 'waist-length']);
-    if (!fieldLocks.style && /pixie|buzz|bob/i.test(out.style)) out.length = /bob/i.test(out.style) ? 'short bob' : 'pixie';
-  }
-  if (preserveProtected && sectionKey === 'pose' && !fieldLocks.hands && out.action === 'standing hands on hips') out.hands = 'on hips';
-  return natural ? enforcePhotoConsistency({ [sectionKey]: out }, {}, { [sectionKey]: fieldLocks }, [sectionKey])[sectionKey] : out;
-}
-
-export const HERITAGE_VARIATION_FIELDS = {
-  physique: null,
-  face: null,
-  hair: null,
-  skin: null,
-  intimate: ["pubic_hair", "pussy", "nipple_size", "nipple_shape", "areola_size", "areola_color"],
-  wardrobe: ["outfit_preset"],
-  pose: null,
-};
-
-export const HERITAGE_DENSITIES = {
-  simple: { label: "Simple", optionalChance: 0.18, multiMax: 1, feetChance: 0.02 },
-  balanced: { label: "Balanced", optionalChance: 0.42, multiMax: 1, feetChance: 0.07 },
-  detailed: { label: "Detailed", optionalChance: 0.68, multiMax: 2, feetChance: 0.14 },
-  surprise: { label: "Surprise me", optionalChance: 0.82, multiMax: 2, feetChance: 0.22 },
-};
-
-export const HERITAGE_CASTS = {
-  solo: { label: "Solo", castSize: "solo", castType: "none" },
-  twins: { label: "Twins", castSize: "duo", castType: "identical twins" },
-  sisters: { label: "Sisters", castSize: "duo", castType: "sisters" },
-  mother_daughter: { label: "Mother / Daughter", castSize: "duo", castType: "mother and daughter" },
-};
-
-const HERITAGE_CORE_FIELDS = {
-  physique: new Set(["height", "body_type", "bust", "butt"]),
-  face: new Set(["eye_shape", "eye_color", "jaw", "nose", "lips"]),
-  hair: new Set(["length", "style", "color", "texture"]),
-  skin: new Set(["tone", "texture"]),
-  wardrobe: new Set(["outfit_preset"]),
-  pose: new Set(["action", "angle", "distance", "expression"]),
-};
-
-function randomizeHeritageSection(sectionKey, current, fieldLocks, density) {
-  const section = SECTIONS.find((item) => item.key === sectionKey);
-  const out = { ...current };
-  if (!section) return out;
-  const allowed = HERITAGE_VARIATION_FIELDS[sectionKey];
-  const allowedSet = allowed ? new Set(allowed) : null;
-  const core = HERITAGE_CORE_FIELDS[sectionKey] || new Set();
-  section.fields.forEach((field) => {
-    if (fieldLocks?.[field.key] || (allowedSet && !allowedSet.has(field.key))) return;
-    if (RANDOMIZE_PROTECTED_FIELDS[sectionKey]?.has(field.key)) return;
-    const shouldFill = core.has(field.key) || Math.random() < density.optionalChance;
-    if (!shouldFill) {
-      if (field.type === "chips_multi") out[field.key] = [];
-      else if (["chips", "pose_chips", "text"].includes(field.type)) out[field.key] = "";
-      return;
-    }
-    const pool = field.groups ? field.groups.flatMap((group) => group.options) : (field.options || []);
-    if (["chips", "pose_chips"].includes(field.type) && pool.length) out[field.key] = pick(pool);
-    else if (field.type === "chips_multi" && pool.length) {
-      const count = 1 + Math.floor(Math.random() * Math.max(1, density.multiMax));
-      out[field.key] = [...pool].sort(() => Math.random() - 0.5).slice(0, count);
-    } else if (field.type === "slider") {
-      out[field.key] = Math.floor(Math.random() * (field.max - field.min + 1)) + field.min;
-    }
-  });
-  return out;
-}
-
-// Builds a complete character around a selected heritage without touching Play,
-// fluids, selected acts, or the Explicit/Kink dials. null means every selectable
-// field in that section; an array limits the roll to the named fields.
-export function createHeritageCharacterVariation(
-  currentDna = DEFAULT_DNA,
-  presetDna = {},
-  sectionLocks = {},
-  fieldLocks = {},
-  options = {}
-) {
-  if (options.profile === 'natural') {
-    const base = Object.fromEntries(Object.keys(DEFAULT_DNA).map(section => [section,
-      {...DEFAULT_DNA[section], ...currentDna[section], ...presetDna[section]}]));
-    const photoLocks = {...sectionLocks, identity:true, wardrobe:true, pose:true, scene:true, lighting:true, camera:true,
-      scenario:true, intimate:true, feet:true, watersports:true};
-    let next = randomizeDna(base, photoLocks, fieldLocks, {profile:'natural',avoidCurrent:true});
-    if (options.clothing === 'inspired' && !sectionLocks.wardrobe && !Object.values(fieldLocks.wardrobe || {}).some(Boolean)) {
-      next.wardrobe = {...next.wardrobe, outfit_mode:'full',
-        outfit_set:heritagePhotoOutfit(next.identity.ethnicity, currentDna.wardrobe?.outfit_set),
-        exposure_mode:'use selected outfit'};
-    }
-    next = preserveSubjectLocks([{id:'source',dna:currentDna,field_locks:fieldLocks}], [{id:'source',dna:next}], sectionLocks)[0].dna;
-    return enforcePhotoConsistency(next, sectionLocks, fieldLocks, ['physique','face','hair','skin','style']);
-  }
-  const density = HERITAGE_DENSITIES[options.density] || HERITAGE_DENSITIES.balanced;
-  const next = {};
-  Object.keys(DEFAULT_DNA).forEach((sectionKey) => {
-    next[sectionKey] = {
-      ...DEFAULT_DNA[sectionKey],
-      ...(currentDna?.[sectionKey] || {}),
-      ...(presetDna?.[sectionKey] || {}),
-    };
-  });
-
-  Object.entries(HERITAGE_VARIATION_FIELDS).forEach(([sectionKey, allowedFields]) => {
-    if (sectionLocks?.[sectionKey]) return;
-    const section = SECTIONS.find((item) => item.key === sectionKey);
-    if (!section) return;
-
-    const allowed = allowedFields ? new Set(allowedFields) : null;
-    const locksForSection = { ...(fieldLocks?.[sectionKey] || {}) };
-    section.fields.forEach((field) => {
-      if (allowed && !allowed.has(field.key)) locksForSection[field.key] = true;
-    });
-    next[sectionKey] = randomizeHeritageSection(sectionKey, next[sectionKey], locksForSection, density);
-  });
-
-  // Feet are supporting detail in a heritage preset, never the default subject.
-  // They are only rolled occasionally and Play/fluids/acts remain untouched.
-  if (!sectionLocks?.feet && Math.random() < density.feetChance) {
-    const feetFields = new Set(["sole_presentation", "pedicure", "foot_size"]);
-    const feetLocks = { ...(fieldLocks?.feet || {}) };
-    const section = SECTIONS.find((item) => item.key === "feet");
-    section?.fields.forEach((field) => { if (!feetFields.has(field.key)) feetLocks[field.key] = true; });
-    next.feet = randomizeHeritageSection("feet", next.feet, feetLocks, density);
-  } else if (!sectionLocks?.feet) {
-    ["sole_presentation", "pedicure", "foot_size", "arch", "framing"].forEach((key) => {
-      if (!fieldLocks?.feet?.[key]) next.feet[key] = "";
-    });
-    if (!fieldLocks?.feet?.toes) next.feet.toes = [];
-  }
-
-  if (!sectionLocks?.pose && !fieldLocks?.pose?.focus) {
-    next.pose.focus = pick(["full frame", "full frame", "body", "body", "face"]);
-  }
-
-  // Apply heritage, then restore every locked value. Locks always win over
-  // presets and randomization, including locks on non-randomized preset fields.
-  next.identity = { ...next.identity, ...(presetDna?.identity || {}) };
-  Object.entries(sectionLocks || {}).forEach(([sectionKey, locked]) => {
-    if (locked && currentDna?.[sectionKey]) next[sectionKey] = { ...currentDna[sectionKey] };
-  });
-  Object.entries(fieldLocks || {}).forEach(([sectionKey, lockedFields]) => {
-    Object.entries(lockedFields || {}).forEach(([fieldKey, locked]) => {
-      if (locked && currentDna?.[sectionKey]) {
-        next[sectionKey] = {
-          ...next[sectionKey],
-          [fieldKey]: currentDna[sectionKey][fieldKey],
-        };
-      }
-    });
-  });
-
-  // Clamp defensively so a saved/imported character can never be rolled below 21.
-  next.identity = {
-    ...next.identity,
-    age: Math.max(21, Number(next.identity?.age) || 21),
-  };
-  return next;
-}
-
-export function randomizeDna(current = {}, locks = {}, fieldLocks = {}, options = {}) {
-  const out = { ...current };
-  SECTIONS.forEach((s) => {
-    if (locks[s.key]) return;
-    // Keep specialty fluid/foot styling opt-in during whole-character randomization.
-    // Their dedicated studios and Wet Dream randomizer are the explicit entry points.
-    if (s.key === "feet" || s.key === "watersports") {
-      out[s.key] = { ...(current[s.key] || {}) };
-      return;
-    }
-    out[s.key] = randomizeSection(s.key, current[s.key] || {}, fieldLocks?.[s.key] || {}, options);
-  });
-  return options.profile === "natural" ? enforcePhotoConsistency(out, locks, fieldLocks) : out;
-}
-
-export function resetSection(sectionKey, current = {}, fieldLocks = {}) {
-  const next = JSON.parse(JSON.stringify(DEFAULT_DNA[sectionKey] || {}));
-  Object.entries(fieldLocks).forEach(([key, locked]) => {
-    if (!locked) return;
-    if (Object.prototype.hasOwnProperty.call(current, key) && current[key] !== undefined) next[key] = JSON.parse(JSON.stringify(current[key]));
-    else delete next[key];
-  });
-  return next;
-}
-
-// Phase groupings for the wizard rail — clusters 16 sections into 4 collapsible bands.
-export const PHASES = [
-  { key: "body",     label: "Body",     hint: "Who she is", sections: ["identity", "physique", "face", "hair", "skin", "feet"] },
-  { key: "intimate", label: "Intimate", hint: "Anatomy & fluids", sections: ["intimate"] },
-  { key: "style",    label: "Style",    hint: "How she's shot", sections: ["wardrobe", "pose", "scene", "lighting", "camera", "style"] },
-  { key: "play",     label: "Play",     hint: "Scenario & fluids", sections: ["scenario", "watersports"] },
-];
-
-export function phaseOfSection(sectionKey) {
-  return PHASES.find((p) => p.sections.includes(sectionKey))?.key || "body";
-}
-
-// Returns true if the section has any user-set content beyond defaults.
-export function isSectionFilled(sectionKey, dna) {
-  const sec = dna?.[sectionKey];
-  if (!sec) return false;
-  const def = DEFAULT_DNA[sectionKey] || {};
-  return Object.entries(sec).some(([k, v]) => {
-    const dv = def[k];
-    if (Array.isArray(v)) return v.length > 0;
-    if (typeof v === "number") return v !== dv && v !== 0;
-    if (typeof v === "string") return v && v !== dv && v !== "none";
-    return v !== dv;
-  });
-}
-
-// Spin the dice across ALL "Wet Dream" sections at once — feet + kink + watersports +
-// intimate fluids/mess + scenario dials. Everything else (identity, physique, face, hair,
-// wardrobe, scene, lighting, camera, style) is preserved. Respects `locks` so locked
-// sections aren't touched.
-export function randomizeWetDream(current = {}, locks = {}) {
-  const out = { ...current };
-  const targets = ["feet", "watersports"];
-  targets.forEach((k) => {
-    if (locks[k]) return;
-    out[k] = randomizeSection(k, current[k] || {}, {}, { preserveProtected: false });
-  });
-  // Intimate — only shuffle the fluids/mess sub-block, keep anatomy fields intact
-  if (!locks.intimate) {
-    const im = { ...(current.intimate || {}) };
-    const section = SECTIONS.find((s) => s.key === "intimate");
-    const fluidsKeys = ["cum_state", "saliva", "squirt", "lactation", "sweat", "lube", "tears"];
-    section.fields.forEach((f) => {
-      if (!fluidsKeys.includes(f.key)) return;
-      if (f.type === "chips_multi") {
-        const pool = f.groups ? f.groups.flatMap((g) => g.options) : (f.options || []);
-        const n = 1 + Math.floor(Math.random() * 3);
-        im[f.key] = [...pool].sort(() => Math.random() - 0.5).slice(0, n);
-      } else if (f.type === "chips") {
-        const pool = f.groups ? f.groups.flatMap((g) => g.options) : (f.options || []);
-        if (pool.length) im[f.key] = pool[Math.floor(Math.random() * pool.length)];
-      }
-    });
-    out.intimate = im;
-  }
-  // Scenario — only shuffle the dual dials + push a couple of extra acts, keep cast/roleplay intact
-  if (!locks.scenario) {
-    const sc = { ...(current.scenario || {}) };
-    sc.explicit_level = 40 + Math.floor(Math.random() * 61); // 40-100
-    const section = SECTIONS.find((s) => s.key === "scenario");
-    const actsField = section.fields.find((f) => f.key === "acts");
-    const pool = actsField.groups ? actsField.groups.flatMap((g) => g.options) : (actsField.options || []);
-    const existing = Array.isArray(sc.acts) ? sc.acts : [];
-    const n = 1 + Math.floor(Math.random() * 3);
-    const additions = [...pool].sort(() => Math.random() - 0.5).slice(0, n);
-    sc.acts = Array.from(new Set([...existing, ...additions]));
-    out.scenario = sc;
-  }
-  // Also nudge pose focus + lighting mood toward the "Wet Dream" aesthetic if unlocked
-  if (!locks.pose) {
-    const focusPool = ["face", "breasts", "hips", "feet", "full frame"];
-    out.pose = { ...(current.pose || {}), focus: focusPool[Math.floor(Math.random() * focusPool.length)] };
-  }
-  return out;
-}
-
-// Sections whose DNA is per-subject in multi-subject scenes. Everything else is
-// "shot-level" (shared) — read from the primary subject (Subject A).
-export const SUBJECT_SCOPED_SECTIONS = [
-  "identity", "physique", "face", "hair", "skin",
-  "intimate", "feet", "wardrobe", "pose",
-  "watersports",
-];
-export const SHARED_SECTIONS = ["scenario", "scene", "lighting", "camera", "style"];
-export const MAX_SUBJECTS = 4;
-const SUBJECT_LABELS = ["A", "B", "C", "D"];
-
-// Small ID helper — enough uniqueness for local UI keys.
-function _sid() {
-  return Math.random().toString(36).slice(2, 10);
-}
-
-export function makeSubject({ label, dna: initialDna, fieldLocks, likeness } = {}) {
-  return {
-    id: _sid(),
-    label: label || "A",
-    dna: initialDna || JSON.parse(JSON.stringify(DEFAULT_DNA)),
-    field_locks: fieldLocks || {},
-    likeness: likeness || { enabled: false, node_id: "", lora_name: "", strength_model: 0.8, strength_clip: 0.8, trigger: "" },
-  };
-}
-
-// Build the subjects array from a character doc, migrating legacy (single-dna) shape.
-export function subjectsFromCharacter(character) {
-  if (character && Array.isArray(character.subjects) && character.subjects.length > 0) {
-    return character.subjects.map((s, i) => ({
-      id: s.id || _sid(),
-      label: s.label || SUBJECT_LABELS[i] || `S${i + 1}`,
-      dna: { ...DEFAULT_DNA, ...(s.dna || {}) },
-      field_locks: s.field_locks || {},
+// or foot-play choices. Those re…4714 tokens truncated…ocks || {},
       likeness: s.likeness || { enabled: false, node_id: "", lora_name: "", strength_model: 0.8, strength_clip: 0.8, trigger: "" },
     }));
   }

@@ -1221,7 +1221,7 @@ export function compileModelPrompts(options = {}) {
   const promptSourceDna = options.dna || options.subjects?.[0]?.dna || {};
   const recipeCompiler = resolvePromptCompiler(options);
   const supportsFullSceneRecipe = recipeCompiler === 'moss' && !['edit','enhance','video','text_video'].includes(options.workflowKind || '');
-  const fullSceneRecipe = supportsFullSceneRecipe && options.subjects?.length <= 1 ? customCatalogRecipe(promptSourceDna, promptCatalog) : null;
+  const fullSceneRecipe = supportsFullSceneRecipe && (options.subjects?.length ?? 1) <= 1 ? customCatalogRecipe(promptSourceDna, promptCatalog) : null;
   if (fullSceneRecipe) {
     const fullPrompt = fullSceneRecipe.prompt;
     return applyCatalogRules({

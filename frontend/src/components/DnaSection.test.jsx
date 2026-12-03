@@ -29,7 +29,7 @@ test('wardrobe groups keep all controls available and switch the visible panel',
   try {
     act(()=>root.render(<DnaSection section={section} simpleMode simpleFieldKeys={['top']} value={{outfit_mode:'custom'}} onChange={()=>{}}/>));
     const navigation=container.querySelector('[aria-label="Wardrobe control groups"]');
-    expect(navigation.querySelectorAll('button')).toHaveLength(7);
+    expect(navigation.querySelectorAll('button')).toHaveLength(8);
     const footwear=container.querySelector('[data-testid="chip-wardrobe-footwear-barefoot"]').closest('[data-field-key]');
     expect(footwear.style.display).toBe('none');
     act(()=>[...navigation.querySelectorAll('button')].find(b=>b.textContent==='Shoes & heels').click());
@@ -115,7 +115,7 @@ test('adult age can be typed without clamping intermediate digits',()=>{
       input.dispatchEvent(new Event('input',{bubbles:true}));
     });
     expect(value.age).toBe(30);
-    act(()=>input.dispatchEvent(new Event('blur',{bubbles:true})));
+    act(()=>input.dispatchEvent(new FocusEvent('focusout',{bubbles:true})));
     expect(value.age).toBe(47);
   }finally{act(()=>root.unmount());}
 });

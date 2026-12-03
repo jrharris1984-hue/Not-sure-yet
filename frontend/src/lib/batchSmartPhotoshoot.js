@@ -2,7 +2,7 @@ import { CAMERA_VARIATIONS } from "@/lib/batchCameraVariation";
 import { sharedPoseGroups } from "@/lib/promptCatalog";
 import { PHOTOGRAPHY_POSE_GROUPS, photographyPosePrompt } from "@/lib/photographyPoses";
 
-const EXPRESSIONS = ["neutral", "smirk", "smile", "serious", "sultry", "laughing", "smoldering", "playful"];
+const EXPRESSIONS = ["neutral", "smirk", "smile", "serious", "sultry", "laughing", "smoldering", "playful", "confident", "relaxed", "soft smile", "serene"];
 
 // Keep extra shoot camera heights out of the general batch camera rotation.
 const SMART_CAMERA_VARIATIONS = [...CAMERA_VARIATIONS,

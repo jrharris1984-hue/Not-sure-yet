@@ -21,9 +21,9 @@ test('rejects ambiguous graphs and invalid literal settings rather than guessing
   }
 });
 
-test('Dirty-Moss V2 exposes its creator shift of five through the native sampler node',()=>{
+test('Dirty-Moss V2 exposes its creator shift of five through the native AuraFlow sampler node',()=>{
   const graph=require('../../../backend/seed_workflows/dirty_moss_v2_photographic_realism.json');
-  expect(graph['10']).toMatchObject({class_type:'ModelSamplingSD3',inputs:{shift:5,model:['1',0]}});
+  expect(graph['10']).toMatchObject({class_type:'ModelSamplingAuraFlow',inputs:{shift:5,model:['1',0]}});
   expect(graph['7'].inputs.model).toEqual(['10',0]);
 });
 

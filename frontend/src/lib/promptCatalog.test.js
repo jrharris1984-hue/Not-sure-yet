@@ -144,7 +144,7 @@ test('older prompt libraries gain shipped coverage choices while preserving edit
   expect(merged.optionLabels['custom_coverage_high_neckline']).toBe('high neckline');
   expect(merged.optionLabels.custom_coverage_mine).toBe('My custom look');
   expect(merged.groups.map(group=>group.name)).toContain('Necklines & coverage');
-  expect(merged.optionLabels.topless).toBe('topless');
+  expect(merged.optionLabels.custom_coverage_topless).toBe('topless');
   const exact={sections:[{key:'wardrobe',exact_fields:true,fields:[{...legacy,options:legacy.options.slice(0,1)}]}]};
   expect(catalogSections([base],exact)[0].fields[0].options).toEqual(['custom_coverage_topless']);
 });

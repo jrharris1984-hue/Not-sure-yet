@@ -21,7 +21,9 @@ test('reset preserves matching IDs and saved lists are still respected',()=>{
  const reset=simpleCoverageOptions(previous);
  expect(reset.find(item=>item.label==='unbuttoned').value).toBe('custom_saved');expect(reset.some(item=>item.value==='custom_extra')).toBe(false);
  const sections=catalogSections(SECTIONS,config(previous));
- expect(sections.find(item=>item.key==='wardrobe').fields.find(item=>item.key==='exposure_mode').options).toEqual(['custom_saved','custom_extra']);
+ const savedCoverage=sections.find(item=>item.key==='wardrobe').fields.find(item=>item.key==='exposure_mode').options;
+ expect(savedCoverage).toHaveLength(42);
+ expect(savedCoverage).toEqual(expect.arrayContaining(['custom_saved','custom_extra']));
 });
 test.each(['topless and barefoot','hosiery only','heels only','nothing but jewelry'])('%s removes conflicts and preserves the saved recipe',label=>{
  const option=SIMPLE_COVERAGE_OPTIONS.find(item=>item.label===label);

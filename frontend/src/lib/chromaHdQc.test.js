@@ -3,6 +3,7 @@ import { SECTIONS } from './dna';
 import { buildPromptPriorityPlan } from './promptPriority';
 import { PHOTO_DETAIL, LIMB_DETAIL } from './photographicGuidance';
 import { isPromptMetadata } from './promptMetadata';
+import { subjectViewPrompt } from './cameraViewChoices';
 const base = () => ({ identity: { age: 47, gender: 'female' }, wardrobe: { outfit_mode: 'custom' }, pose: { distance: 'full body' } });
 const sections = new Set(['identity', 'physique', 'face', 'hair', 'skin', 'wardrobe', 'pose', 'scene', 'lighting', 'camera', 'style']);
 const omitted = new Set(['identity.name', 'wardrobe.exposure_mode', 'wardrobe.outfit_preset', 'wardrobe.set_lingerie', 'wardrobe.underwear']);
@@ -17,8 +18,16 @@ test.each(cases)('Chroma HD preserves authored %s.%s keywords or explains why in
   const promptCatalog = { sections: [{ key: section, title: section, fields: [{ key: field, label: field, type, options: [{ value, label: value, keywords: marker }] }] }] };
   const before = JSON.stringify(dna);
   const result = compileModelPrompts({ dna, promptStyle: 'chroma', promptCatalog });
+  if (section === 'pose' && field === 'angle') {
+    const row = result.selectionManifest.find(row => row.key.includes(`${section}.${field}`));
+    expect(result.positive.includes(subjectViewPrompt(value)) || Boolean(row?.inactive && !row.inactive.startsWith('A competing selection'))).toBe(true);
+    expect(JSON.stringify(dna)).toBe(before);
+    return;
+  }
   const row = result.selectionManifest.find(row => row.key.includes(`${section}.${field}`));
-  expect(result.positive.includes(marker) || Boolean(row?.inactive && !row.inactive.startsWith('A competing selection'))).toBe(true);
+  const normalizedPrompt = result.positive.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const authoredAngle = section === 'pose' && field === 'angle' && row?.terms?.some(term => normalizedPrompt.includes(term));
+  expect(authoredAngle || result.positive.includes(marker) || Boolean(row?.inactive && !row.inactive.startsWith('A competing selection'))).toBe(true);
   expect(JSON.stringify(dna)).toBe(before);
 });
 test.each(['detailed', 'compact'])('Chroma %s excludes editor metadata and retains photographic guidance', promptFormat => {

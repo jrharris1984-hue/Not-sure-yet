@@ -60,7 +60,7 @@ const SHOTS = [
   ["Standing fine-art figure", "standing with arms gently crossed across torso", "front left three-quarter", "eye-level", "full body", "85mm", "charcoal studio", "Rembrandt softbox"],
   ["Fine-art seated silhouette", "seated in profile with arms softly folded", "right profile", "low", "full body", "50mm", "charcoal studio", "backlit silhouette"],
   ["Sculptural kneeling figure", "kneeling upright with draped fabric across lap", "rear left three-quarter", "high", "thigh-up", "85mm", "warm gray seamless", "strip softbox rim"],
-  ["Final portrait", "relaxed seated pose, direct confident gaze", "front", "eye-level", "portrait", "85mm", "warm gray seamless", "large softbox key"],
+  ["Final portrait", "relaxed seated pose, direct confident gaze", "front", "eye-level", "portrait", "135mm", "warm gray seamless", "large softbox key"],
   ["Window frame study", "standing with shoulder resting against window frame", "left profile", "high", "full body", "35mm", "loft window", "natural window light"],
   ["Draped shoulder portrait", "seated with sheet draped over one shoulder", "front right three-quarter", "eye-level", "waist-up", "85mm", "ivory bedroom", "curtain-diffused light"],
   ["Reclining back view", "reclining on side with back toward lens", "back from above", "high", "full body", "50mm", "charcoal studio", "backlit silhouette"],

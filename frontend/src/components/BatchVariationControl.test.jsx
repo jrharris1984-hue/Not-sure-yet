@@ -71,7 +71,7 @@ test('selection summary reacts to controls, direct generate uses shared dispatch
   const generate = () => [...container.querySelectorAll('button')].find(button => button.textContent.includes('Generate photoshoot'));
   act(() => generate().click()); expect(onGenerate).toHaveBeenCalledTimes(1);
   act(() => root.render(<BatchVariationControl {...props} onGenerate={onGenerate} smartOptions={{ expression: true }} smartStrength="subtle" />));
-  expect(container.querySelector('[data-testid="smart-shoot-ready"]').textContent).toContain('Vary: Expression');
+  expect(container.querySelector('[data-testid="smart-shoot-ready"]').textContent).toContain('Vary: Pose, Camera, Framing, Expression.');
   expect(container.querySelector('[data-testid="smart-shoot-ready"]').textContent).toContain('subtle');
   act(() => root.render(<BatchVariationControl {...props} onGenerate={onGenerate} generateBlockedReason="Choose a workflow." />));
   expect(generate().disabled).toBe(true); expect(container.textContent).toContain('Choose a workflow.');

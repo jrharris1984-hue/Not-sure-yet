@@ -166,7 +166,7 @@ test('unclassified installed LoRA can be assigned its documented family; saved t
 
 test('prompt-only creation returns to the unified Create hub', async () => {
   await act(async () => root.render(<FreeformCreate/>));
-  expect(container.querySelector('a[href="/create"]').textContent).toContain('Create');
+  expect(container.querySelector('a[href="/create"]').textContent).toContain('All workflows');
 });
 
 

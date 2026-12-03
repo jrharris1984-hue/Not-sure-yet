@@ -246,10 +246,11 @@ test("Gallery saves feedback against the opened render and retains it when reope
     return feedback;
   });
   await render('/gallery?render=a');
+  act(()=>document.querySelector('[aria-label="Scene result feedback"] summary').click());
   act(()=>{const select=document.querySelector('[aria-label="Pose result"]');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(select,'matched');select.dispatchEvent(new Event('change',{bubbles:true}));});
   await act(async()=>[...document.querySelectorAll('button')].find(button=>button.textContent==='Save feedback').click());
   expect(endpoints.saveSceneFeedback).toHaveBeenCalledWith('a',{ratings:{pose:'matched'},notes:''});
-  expect(container.textContent).toContain('Feedback saved.');
+  expect(document.querySelector('[aria-label="Scene result feedback"] [role="status"]')?.textContent).toContain('Feedback saved.');
   act(()=>document.querySelector('[data-testid="btn-lightbox-close"]').click());
   act(()=>document.querySelector('[data-testid="gallery-thumb-0"] .gallery-poster-open').click());
   expect(document.querySelector('[aria-label="Pose result"]').value).toBe('matched');

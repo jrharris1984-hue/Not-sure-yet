@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Shuffle, RotateCcw, Lock, LockOpen, Wand2, ChevronDown } from "lucide-react";
 import PoseIcon from "@/components/PoseIcon";
 import GroupedChips from "@/components/GroupedChips";
-import { wardrobeExposure } from "@/lib/wardrobeNudity";
+import { EXPOSURE_CHOICES, wardrobeExposure } from "@/lib/wardrobeNudity";
 import {catalogSections, getPromptCatalog} from "@/lib/promptCatalog";
 import { SECTIONS, normalizeMultiSelection } from "@/lib/dna";
 import { physiqueControlStatus, SIZE_CONTROL_PAIRS, sizeControlMode, selectSizeControl } from "@/lib/physiqueControlPriority";
@@ -240,6 +240,9 @@ export default function DnaSection({
           const priority = section.key === "physique" ? physiqueControlStatus(f.key, value) : null;
           const fLocked = !!fieldLocks?.[f.key];
           const canLock = f.type === "slider" || f.type === "chips" || f.type === "pose_chips";
+          const coverageGroups = f.key === 'exposure_mode' && f.groups
+            ? [...f.groups, {name:'Classic coverage modes', options:EXPOSURE_CHOICES.filter(option => !f.groups.some(group => group.options.includes(option)))}].filter(group => group.options.length)
+            : f.groups;
           return (
           <div key={f.key} data-field-key={f.key} style={section.key==='wardrobe' && (wardrobeGroupFor(f.key)!==activeGroup || (outfitDisabled && !showInactiveWardrobe && focusedField!==f.key)) ? {display:'none'} : undefined} className={`${section.key!=='wardrobe' && section.key!=='intimate' && !focusedField && simpleMode && simpleFieldKeys.length && !simpleFieldKeys.includes(f.key) && !(section.key === 'intimate' && showLegacyAnatomy && LEGACY_ANATOMY_FIELDS.includes(f.key)) && !(isModeHeader && (simpleFieldKeys.includes(SIZE_CONTROL_PAIRS[preset][0]) || (preset === "bust" && simpleFieldKeys.includes("implant_volume")))) ? "hidden" : "block"} space-y-2 ${fLocked ? "opacity-70" : ""}`}>
             {isModeHeader && <div className="space-y-2" data-testid={`size-mode-${preset}`}>
@@ -304,11 +307,11 @@ export default function DnaSection({
                 multi
               />
             )}
-            {f.type === "chips" && f.groups && (
+            {f.type === "chips" && coverageGroups && (
               <GroupedChips
                 compactCategories={section.key === "wardrobe"}
                 labels={f.optionLabels}
-                groups={f.groups}
+                groups={coverageGroups}
                 value={f.key === "exposure_mode" ? wardrobeExposure(value) : Array.isArray(value[f.key]) ? value[f.key].at(-1) || "" : value[f.key] || ""}
                 onChange={(v) => set(f.key, v)}
                 testIdPrefix={`chip-${section.key}-${f.key}`}

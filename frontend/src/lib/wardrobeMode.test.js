@@ -63,7 +63,7 @@ test('selecting a set enters full mode and switching to Custom restores saved pi
   const custom = selectWardrobeMode(full, 'custom');
   expect(wardrobeFieldDisabled('top', custom)).toBe(false); expect(wardrobeFieldDisabled('outfit_set', custom)).toBe(true);
   const resolved = resolveBuilderControls({ wardrobe: custom }).dna.wardrobe;
-  expect(resolved.top).toBe('corset'); expect(resolved.outfit_set).toBe(''); expect(custom.outfit_set).toBe(outfit);
+  expect(resolved.top).toBe(''); expect(resolved.outfit_set).toBe(''); expect(custom.top).toBe('corset'); expect(custom.outfit_set).toBe(outfit);
   expect(wardrobeMode({ outfit_set: outfit })).toBe('full');
 });
 test.each(['chroma', 'krea2', 'flux2_klein', 'standard', 'wan_t2v', 'pony', 'sdxl', 'qwen_image'])('%s submits the full set without stored conflicting wardrobe choices', promptStyle => {

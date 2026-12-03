@@ -50,7 +50,7 @@ test('guided coverage step exposes grouped fine-tuning choices',()=>{
   expect(category).not.toBeNull();
   expect([...category.options].map(option=>option.value)).toContain('Necklines & coverage');
   changeSelect(category,'Necklines & coverage');
-  expect(container.querySelector('[data-testid="chip-wardrobe-exposure_mode-high-neckline"]')).not.toBeNull();
+  expect(container.querySelector('[data-testid="chip-wardrobe-exposure_mode-custom_coverage_high_neckline"]')).not.toBeNull();
 });
 
 test('coverage presets override a full outfit even when its optional lingerie layer is off',()=>{

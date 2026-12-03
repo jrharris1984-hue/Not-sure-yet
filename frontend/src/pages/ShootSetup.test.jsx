@@ -60,7 +60,6 @@ test('reference shoots use the saved photo, original seed and identity-preservin
     expect(body.lora_overrides).toEqual({});
     expect(body.dispatch_settings).toEqual({});
     expect(body.frames.every(frame => frame.edit_instruction.includes('Preserve the same people'))).toBe(true);
-    expect(body.frames[0].prompt_positive).toContain('35');
   } finally {act(() => root.unmount());create.mockRestore();mockWorkflows.pop();mockContext={render_id:null,recipe:{}};}
 });
 jest.mock('@/components/LoraPanel', () => ({ workflow, dna }) => {

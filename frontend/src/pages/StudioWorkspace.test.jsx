@@ -8,7 +8,7 @@ jest.mock('react-router-dom',()=>({Link:({to,children,...props})=><a href={to} {
 jest.mock('@/lib/api',()=>({endpoints:{settings:jest.fn(),listWorkflows:jest.fn(),listCharacters:jest.fn(),createCharacter:jest.fn(),dispatchRender:jest.fn(),pollRender:jest.fn(),uploadReferenceImage:jest.fn(),comfyLoras:jest.fn()}}));
 let root,container;
 const buttons=()=>[...document.querySelectorAll('button')];
-const click=async text=>{await act(async()=>{const button=buttons().find(item=>item.textContent===text);if(!button)throw new Error(`Missing button ${text}`);button.click();});};
+const click=async text=>{await act(async()=>{const button=buttons().find(item=>item.textContent.trim()===text);if(!button)throw new Error(`Missing button ${text}`);button.click();});};
 const paint=async({fresh=false,resume=!fresh}={})=>{if(!fresh && !sessionStorage.getItem('ultra-studio-canvas-draft-v1'))sessionStorage.setItem('ultra-studio-canvas-draft-v1',JSON.stringify({version:1,mode:'character',people:[previewPerson()],relationship:'Choose later',description:'',instruction:'',count:1,shape:'Portrait',sceneOverrides:{}}));await act(async()=>root.render(<StudioWorkspace/>));if(resume && !fresh)await click('Resume your saved draft');};
 const input=(selector,value)=>act(()=>{const element=document.querySelector(selector);Object.getOwnPropertyDescriptor(element.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype,'value').set.call(element,value);element.dispatchEvent(new Event('input',{bubbles:true}));});
 beforeEach(()=>{
@@ -56,7 +56,7 @@ test('editing stays available and another render can be queued while a job is pe
   endpoints.dispatchRender.mockResolvedValue({id:'queued-render',status:'queued'});
   await paint();await click('Generate');
   expect(container.textContent).toContain('Changes here are ready for the next render.');
-  expect(document.querySelector('input[aria-label="Selected person"]').disabled).toBe(false);
+  expect(document.querySelector('select[aria-label="Selected person"]').disabled).toBe(false);
   expect(container.querySelector('.cs-generate').disabled).toBe(false);
   expect(container.querySelector('.cs-generate').textContent).toContain('Queue more');
   input('.cs-label input','Edited while rendering');
@@ -101,7 +101,7 @@ test('age can be typed directly as well as adjusted with the slider',async()=>{
   const numberInput=document.querySelector('input[aria-label="Age (adult) value"]');expect(numberInput).not.toBeNull();
   input('input[aria-label="Age (adult) value"]','47');
   expect(container.querySelector('.cs-field-list').textContent).not.toContain('47');
-  await act(async()=>numberInput.dispatchEvent(new Event('blur',{bubbles:true})));
+  await act(async()=>numberInput.dispatchEvent(new FocusEvent('focusout',{bubbles:true})));
   expect(container.querySelector('.cs-field-list').textContent).toContain('47');
 });
 test('invalid source files never upload and leave a clear error',async()=>{

@@ -7,13 +7,15 @@ import { endpoints } from '@/lib/api';
 jest.setTimeout(15000);
 
 jest.mock('react-router-dom', () => ({ Link: ({to, children, ...props}) => <a href={to} {...props}>{children}</a> }), {virtual:true});
-jest.mock('@/lib/api', () => ({endpoints:{listCharacters:jest.fn(),listWorkflows:jest.fn(),settings:jest.fn(),createCharacter:jest.fn()}}));
+jest.mock('@/lib/api', () => ({endpoints:{listCharacters:jest.fn(),listWorkflows:jest.fn(),settings:jest.fn(),createCharacter:jest.fn(),loraLibrary:jest.fn(),comfyLoras:jest.fn()}}));
 let root, container;
 beforeEach(() => {
   global.IS_REACT_ACT_ENVIRONMENT=true;
   container=document.createElement('div');document.body.appendChild(container);
   root=createRoot(container);jest.clearAllMocks();endpoints.settings.mockResolvedValue({});endpoints.listWorkflows.mockResolvedValue([{id:'image',name:'Image',kind:'image',prompt_style:'krea2'}]);
   endpoints.createCharacter.mockResolvedValue({id:'new-character',name:'New character'});
+  endpoints.loraLibrary.mockResolvedValue({records:[]});
+  endpoints.comfyLoras.mockResolvedValue({loras:[]});
 });
 afterEach(() => {act(()=>root.unmount());container.remove();});
 const paint=async()=>{await act(async()=>root.render(<WorkspacePreview/>));};
@@ -39,7 +41,7 @@ test('saving a wizard character offers the next photoshoot step',async()=>{
 });
 test('relationship controls appear only for multiple people and disappear when removed',async()=>{
   await paint();await click('Create a new character');
-  expect(container.textContent).toContain('One person');expect([...container.querySelectorAll('label')].some(label=>label.textContent.startsWith('Relationship'))).toBe(false);
+  expect(container.textContent).toContain('1 person');expect([...container.querySelectorAll('label')].some(label=>label.textContent.startsWith('Relationship'))).toBe(false);
   await click('Add another person');expect(container.textContent).toContain('Relationship');
   expect(container.querySelector('[aria-label="Choose subject to edit"]')).not.toBeNull();
   expect(container.querySelector('[aria-label="Edit Subject A"]')).not.toBeNull();
@@ -99,7 +101,7 @@ test('Quick Start can assign one exact Wardrobe outfit to every subject',async()
 });
 test('image settings allow twenty outputs and expose seed, group pose, and camera controls',async()=>{
   await paint();await click('Create a new character');await click('Add another person');
-  await click('Next');await click('Next');await click('Next');await click('Next');
+  await click('Next');await click('Next');await click('Next');await click('Review image');
   await click('Image settings');
   const settings=document.querySelector('.wp-settings');
   expect(settings.querySelectorAll('[aria-label="Images to generate"] option')).toHaveLength(20);
@@ -119,7 +121,7 @@ test('image settings allow twenty outputs and expose seed, group pose, and camer
 });
 test('Smart Shoot lives in Image Settings and previews editable per-image directions',async()=>{
   await paint();await click('Create a new character');
-  await click('Next');await click('Next');await click('Next');await click('Next');
+  await click('Next');await click('Next');await click('Next');await click('Review image');
   await click('Image settings');
   const settings=document.querySelector('.wp-settings');
   act(()=>settings.querySelector('summary').click());
