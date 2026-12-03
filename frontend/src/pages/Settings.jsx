@@ -18,11 +18,19 @@ const KIND_OPTIONS = [
   { value: "face", label: "Face-preserved" },
 ];
 
-function WorkflowRow({ w, isDefault, isFallback, isFirst, isLast, onSetDefault, onDelete, onSave, onMoveUp, onMoveDown, builderVisible, onBuilderVisibility }) {
+function WorkflowRow({ w, isDefault, isFallback, isFirst, isLast, onSetDefault, onDelete, onSave, onMoveUp, onMoveDown, onValidate, builderVisible, onBuilderVisibility }) {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(w);
+  const [validation, setValidation] = useState(null);
+  const [validating, setValidating] = useState(false);
   useEffect(() => setForm(w), [w]);
   const dirty = JSON.stringify(form) !== JSON.stringify(w);
+  const validate = async () => {
+    setValidating(true);
+    try { setValidation(await onValidate(w.id)); }
+    catch (error) { setValidation({ error: error?.response?.data?.detail || "Could not reach ComfyUI for validation." }); }
+    finally { setValidating(false); }
+  };
 
   return (
     <div className="border hairline rounded-lg overflow-hidden bg-elevated/60" data-testid={`workflow-row-${w.id}`}>
@@ -101,6 +109,16 @@ function WorkflowRow({ w, isDefault, isFallback, isFirst, isLast, onSetDefault, 
           </label>
           <div className="flex flex-wrap gap-2">
             <button
+              type="button"
+              onClick={validate}
+              disabled={validating || dirty || !w.json_str?.trim()}
+              data-testid={`btn-workflow-validate-${w.id}`}
+              className="inline-flex items-center gap-1.5 rounded-md border border-cyan-500/40 text-cyan-200 hover:bg-cyan-500/10 disabled:opacity-40 text-xs font-semibold px-3 py-1.5"
+              title={dirty ? "Save the workflow before validating its saved graph." : "Check this graph against the connected ComfyUI node schema."}
+            >
+              {validating ? "Checking ComfyUI…" : "Check compatibility"}
+            </button>
+            <button
               onClick={() => onSave({ ...form, auto_detect: true })}
               disabled={!dirty}
               data-testid={`btn-workflow-save-${w.id}`}
@@ -142,6 +160,13 @@ function WorkflowRow({ w, isDefault, isFallback, isFirst, isLast, onSetDefault, 
               <Trash2 className="h-3.5 w-3.5" />
             </button>
           </div>
+          {validation && <div className={`rounded-md border p-3 text-xs space-y-1 ${validation.error || !validation.compatible ? "border-amber-500/40 bg-amber-500/5 text-amber-100" : "border-emerald-500/40 bg-emerald-500/5 text-emerald-100"}`} role="status" data-testid={`workflow-validation-${w.id}`}>
+            {validation.error ? <p>{validation.error}</p> : <>
+              <p className="font-semibold">{validation.compatible ? `Graph compatible · ${validation.checked_nodes} nodes checked` : `Graph needs attention · ${validation.checked_nodes} nodes checked`}</p>
+              {validation.schema_source && <p className="text-[10px] opacity-70">Checked against {validation.schema_source}. Exposed choices can be checked, but a match does not guarantee the model will load or render successfully.</p>}
+              {validation.issues?.slice(0, 8).map((issue, index) => <p key={`${issue.code}-${issue.node_id || "graph"}-${index}`}>Node {issue.node_id ? `${issue.node_id}: ` : ""}{issue.message}</p>)}
+              {(validation.issues?.length || 0) > 8 && <p>And {validation.issues.length - 8} more issue(s).</p>}
+            </>}</div>}
         </div>
       )}
     </div>
@@ -157,6 +182,7 @@ export default function Settings() {
   const visibleWorkflows = showSupportingWorkflows
     ? [...catalog.primary, ...catalog.internal, ...catalog.redundant] : catalog.primary;
   const { data: health } = useQuery({ queryKey: ["comfy-health"], queryFn: endpoints.comfyHealth, refetchInterval: 10000 });
+  const comfyResources = useQuery({ queryKey: ["comfy-resources"], queryFn: endpoints.comfyResources, refetchInterval: 30000, enabled: !!settings });
   const { data: ollama, refetch: checkOllama } = useQuery({ queryKey: ["ollama-models", settings?.ollama_url], queryFn: endpoints.ollamaModels, enabled: !!settings });
 
   const mediaHealth = useQuery({ queryKey: ["media-library-health"], queryFn: endpoints.mediaLibraryHealth });
@@ -165,7 +191,7 @@ export default function Settings() {
 
   const saveSettings = useMutation({
     mutationFn: (payload) => {const {builder_prompt_format, ...patch}=payload || form;return endpoints.updateSettings(patch);},
-    onSuccess: () => { toast.success("Settings saved"); qc.invalidateQueries({ queryKey: ["settings"] }); qc.invalidateQueries({ queryKey: ["comfy-health"] }); qc.invalidateQueries({ queryKey: ["ollama-models"] }); qc.invalidateQueries({ queryKey: ["media-library-health"] }); qc.invalidateQueries({ queryKey: ["media-library"] }); },
+    onSuccess: () => { toast.success("Settings saved"); qc.invalidateQueries({ queryKey: ["settings"] }); qc.invalidateQueries({ queryKey: ["comfy-health"] }); qc.invalidateQueries({ queryKey: ["comfy-resources"] }); qc.invalidateQueries({ queryKey: ["ollama-models"] }); qc.invalidateQueries({ queryKey: ["media-library-health"] }); qc.invalidateQueries({ queryKey: ["media-library"] }); },
     onError: (e) => toast.error(e?.response?.data?.detail || "Save failed"),
   });
 
@@ -265,6 +291,35 @@ export default function Settings() {
             <Save className="h-4 w-4" /> Save server
           </button>
         </div>
+        <div className="rounded-lg border hairline bg-elevated/40 p-4 space-y-3" data-testid="comfy-resource-panel">
+          <div className="flex items-center gap-2">
+            <div className="text-xs font-semibold uppercase tracking-widest text-zinc-300">GPU memory & queue</div>
+            <button type="button" onClick={() => comfyResources.refetch()} className="ml-auto text-xs text-cyan-200 underline" data-testid="btn-refresh-comfy-resources">Refresh</button>
+          </div>
+          {comfyResources.data?.devices?.length ? <div className="grid sm:grid-cols-2 gap-2">
+            {comfyResources.data.devices.map((device) => <div key={`${device.type}-${device.index}`} className="rounded-md border hairline p-3 space-y-2">
+              <div className="flex items-start justify-between gap-2"><span className="text-sm text-zinc-100">{device.name}</span>
+                <span className={`text-[10px] uppercase tracking-wider ${device.pressure === "high" ? "text-rose-300" : device.pressure === "elevated" ? "text-amber-200" : "text-emerald-300"}`}>{device.pressure === "unknown" ? "memory unknown" : `${device.pressure} pressure`}</span></div>
+              {device.vram_total ? <>
+                <progress className="w-full h-2 accent-cyan-400" max="100" value={device.vram_used_percent || 0} aria-label={`${device.name} VRAM usage`} />
+                <p className="text-[11px] font-mono text-zinc-400">{(device.vram_used / 1024 ** 3).toFixed(1)} GB used · {(device.vram_free / 1024 ** 3).toFixed(1)} GB free · {(device.vram_total / 1024 ** 3).toFixed(1)} GB total</p>
+              </> : <p className="text-[11px] text-zinc-500">ComfyUI did not report VRAM totals for this device.</p>}
+            </div>)}
+          </div> : <p className="text-xs text-zinc-500">{comfyResources.isFetching ? "Reading ComfyUI device status…" : "No GPU device details were reported by ComfyUI."}</p>}
+          <p className="text-xs text-zinc-400">Ultra Studio dispatches one queued job at a time. Current free VRAM is a snapshot and cannot predict a workflow’s peak memory or force ComfyUI to use a specific GPU.</p>
+          <label className="flex items-start gap-2 rounded-md border hairline p-3 text-xs text-zinc-300">
+            <input type="checkbox" className="mt-0.5 accent-cyan-400" checked={!!form.queue_pause_high_vram} data-testid="input-pause-high-vram"
+              onChange={event => set("queue_pause_high_vram", event.target.checked)} />
+            <span><strong className="block text-zinc-100">Pause dispatch when every GPU reports high pressure</strong>
+              Leave off for current behavior. This signal is approximate; cached ComfyUI models can use VRAM and still render successfully. A waiting job can be overridden individually from the Queue.</span>
+          </label>
+          <div className="flex justify-end"><button type="button" disabled={saveSettings.isPending}
+            onClick={() => saveSettings.mutate({ queue_pause_high_vram: !!form.queue_pause_high_vram })}
+            className="inline-flex items-center gap-2 rounded-lg border hairline px-3 py-2 text-xs text-cyan-100 disabled:opacity-40" data-testid="btn-save-gpu-scheduling">
+            <Save className="h-3.5 w-3.5"/> Save queue policy</button></div>
+          {comfyResources.data?.queue && <p className="text-[11px] font-mono text-zinc-500">Queue: {comfyResources.data.queue.active_jobs} active · {comfyResources.data.queue.queued_jobs} waiting</p>}
+          {comfyResources.isError && <p className="text-xs text-amber-200">GPU status is unavailable. Check that ComfyUI is online, then refresh.</p>}
+        </div>
       </section>
 
       <section id="media-library" className="pane scroll-mt-24 p-5 space-y-4" data-testid="media-library-connection">
@@ -338,6 +393,7 @@ export default function Settings() {
               }}
               onDelete={(id) => deleteWf.mutate(id)}
               onSave={(payload) => upsertWf.mutate(payload)}
+              onValidate={endpoints.validateWorkflow}
             />
             </div>
           ))}

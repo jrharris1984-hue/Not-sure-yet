@@ -60,8 +60,8 @@ test("Krea resolves an obscured bust, thigh-up crop, feet focus, and conflicting
   expect(positive).toContain("Thigh-up photograph");
   expect(positive).toContain("projected bust unmistakably visible");
   expect(positive).toContain("projected chest silhouette visible");
-  expect(positive).toContain("partially nude");
-  expect(positive).toContain("some clothing remains");
+  expect(positive).toContain("one or more garments removed");
+  expect(positive).toContain("substantial clothing remains on");
   expect(positive).not.toContain("nude wardrobe");
   expect(positive).not.toContain("feet composition priority");
   expect(positive).not.toContain("long nails pedicure");
@@ -80,7 +80,7 @@ test.each(["sdxl", "pony", "chroma", "zimage", "krea2"])("%s can keep lingerie w
   const dna = configured();
   dna.wardrobe = { ...DEFAULT_DNA.wardrobe, outfit_set: "lace balconette set with matching panties, garter belt, stockings and heels", nudity_level: 85, nudity_outfit: "keep lingerie" };
   const { positive } = compileModelPrompts({ promptStyle, dna });
-  expect(positive).toMatch(/partially nude/i);
+  expect(positive).toMatch(/open or shifted/i);
   expect(positive).toMatch(/lace balconette set/i);
 });
 
@@ -90,7 +90,7 @@ test('Chroma keeps breast, glute shape, garment and color controls together at e
   const { positive } = compileModelPrompts({ promptStyle: 'chroma', dna });
   expect(positive).toContain('fantasy-scale augmented bust');
   expect(positive).toContain('fantasy-scale maximum oversized');
-  expect(positive).toContain('size intensity 300/300');
+  expect(positive).toContain('size intensity 300/2000');
   expect(positive).toContain('BBL-style glute contour');
   expect(positive).toContain('mermaid gown');
   expect(positive).toContain('emerald outfit color');

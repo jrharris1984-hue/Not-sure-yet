@@ -5,14 +5,14 @@ import { resolvePhysiqueControls } from './physiqueControls';
 const recipe = () => JSON.parse(JSON.stringify(DEFAULT_DNA));
 it.each(['chroma', 'krea2', 'sdxl', 'zimage', 'pony', 'flux2_klein'])('keeps explicit physique sliders authoritative in %s', promptStyle => {
   const dna = recipe();
-  dna.physique = { ...dna.physique, body_type: 'hourglass', waist: 'tiny', waist_scale: 90, hips: 'wide', hip_scale: 10, butt: 'huge', butt_scale: 10, glute_shape: 'fantasy oversized glutes' };
+  dna.physique = { ...dna.physique, body_type: 'hourglass', waist: 'tiny', waist_scale: 450, hips: 'wide', hip_scale: 10, butt: 'huge', butt_scale: 10, glute_shape: 'fantasy oversized glutes' };
   const original = JSON.stringify(dna);
   const { positive } = compileModelPrompts({ promptStyle, dna });
   expect(positive).not.toMatch(/cinched narrow waist|tiny waist|fantasy oversized glutes|huge butt|ample bust and hips|believable adult proportions|natural proportions|cartoon/);
   expect(positive).toContain('sculpted bulbous glute contour');
   expect(positive).toMatch(/small glute/);
   expect(positive).toMatch(/narrow hips/);
-  expect(positive).toMatch(/(?:very wide|pronounced width) waist/);
+  expect(positive).toContain('waist width 450/500');
   expect(positive).toContain('photographic skin texture');
   expect(JSON.stringify(dna)).toBe(original);
 });
@@ -64,7 +64,7 @@ it('keeps individual hip, thigh and glute slider positions distinct in compiled 
   for (const [key, first, second, label] of [
     ['hip_scale', 41, 42, 'lateral hip width intensity'],
     ['thigh_scale', 61, 62, 'upper-thigh volume intensity'],
-    ['butt_scale', 141, 142, 'glute volume intensity'],
+    ['butt_scale', 141, 142, 'size intensity'],
   ]) {
     const dna = recipe();
     dna.physique[key] = first;
@@ -93,9 +93,9 @@ it.each(['pony', 'krea2'])('uses consistent regional slider descriptions in %s',
   const dna = recipe();
   dna.physique = { ...dna.physique, hip_scale: 92, thigh_scale: 87, butt_scale: 225 };
   const positive = compileModelPrompts({ promptStyle, dna }).positive;
-  expect(positive).toMatch(/lateral hip width intensity 92\/100/);
-  expect(positive).toMatch(/upper-thigh volume intensity 87\/100/);
-  expect(positive).toMatch(/glute volume intensity 225\/300/);
+  expect(positive).toMatch(/lateral hip width intensity 92\/2000/);
+  expect(positive).toMatch(/upper-thigh volume intensity 87\/750/);
+  expect(positive).toMatch(/size intensity 225\/2000/);
 });
 
 
@@ -118,7 +118,7 @@ it('preserves MOSS extreme regional selections and separate glute shape', () => 
   const { positive } = compileModelPrompts({ promptStyle: 'moss', dna });
   expect(positive).toMatch(/dramatically broad hip silhouette/i);
   expect(positive).toMatch(/extremely broad upper thighs/i);
-  expect(positive).toMatch(/glute volume intensity 225\/300/);
+  expect(positive).toMatch(/size intensity 225\/2000/);
   expect(positive).toMatch(/heart.*glute contour/i);
 });
 
@@ -139,9 +139,9 @@ it('gives MOSS a concise visual priority only for strongly exaggerated selection
 
 describe('physique slider endpoint comparisons', () => {
   it.each([
-    ['hip_scale', 'lateral hip width intensity', 100],
-    ['thigh_scale', 'upper-thigh volume intensity', 100],
-    ['butt_scale', 'glute volume intensity', 300],
+    ['hip_scale', 'lateral hip width intensity', 2000],
+    ['thigh_scale', 'upper-thigh volume intensity', 750],
+    ['butt_scale', 'size intensity', 2000],
   ])('keeps %s low, middle, and maximum settings distinguishable in MOSS', (key, axis, maximum) => {
     const values = [1, Math.round(maximum / 2), maximum];
     const prompts = values.map(value => {
@@ -166,11 +166,11 @@ describe('physique slider endpoint comparisons', () => {
 
 describe('Physique 2.0 expanded range compatibility', () => {
   it.each([
-    ['bust_scale', 500, /bust volume intensity 500\/500/],
-    ['hip_scale', 300, /lateral hip width intensity 300\/300/],
-    ['waist_scale', 200, /waist width intensity 200\/200/],
-    ['thigh_scale', 300, /upper-thigh volume intensity 300\/300/],
-    ['butt_scale', 500, /glute volume intensity 500\/500/],
+    ['bust_scale', 500, /bust size 500\/2000/],
+    ['hip_scale', 300, /hip width 300\/2000/],
+    ['waist_scale', 200, /waist width 200\/500/],
+    ['thigh_scale', 300, /thigh size 300\/750/],
+    ['butt_scale', 1500, /glute size 1500\/2000/],
   ])('compiles expanded %s maximum for MOSS', (key, maximum, phrase) => {
     const dna = recipe();
     dna.physique = {...dna.physique, [key]: maximum};
@@ -179,6 +179,19 @@ describe('Physique 2.0 expanded range compatibility', () => {
   it('keeps the previous glute scale interpretation at 300', () => {
     const dna = recipe();
     dna.physique = {...dna.physique, butt_scale:300};
-    expect(compileModelPrompts({promptStyle:'moss',dna}).positive).toMatch(/glute volume intensity 300\/300/);
+    expect(compileModelPrompts({promptStyle:'moss',dna}).positive).toMatch(/size intensity 300\/2000/);
   });
+});
+
+
+it.each(['chroma','krea2','sdxl','zimage','pony','flux2_klein'])('compiles new shoulder arm and calf controls for %s',promptStyle=>{
+ const dna=recipe();
+ dna.physique={...dna.physique,shoulder_width:95,clavicle_definition:80,upper_arm_fullness:90,arm_muscularity:75,calf_fullness:85,ankle_taper:60};
+ const positive=compileModelPrompts({promptStyle,dna}).positive;
+ expect(positive).toContain('very broad shoulders with a strong, expansive upper-body frame');
+ expect(positive).toContain('strong high-definition clavicle line');
+ expect(positive).toContain('very full upper arms with substantial volume');
+ expect(positive).toContain('pronounced athletic arm definition');
+ expect(positive).toContain('very full calves with substantial lower-leg volume');
+ expect(positive).toContain('defined taper from calf to ankle');
 });

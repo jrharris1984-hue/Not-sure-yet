@@ -3,6 +3,14 @@ import { expandPrompt } from './promptMap';
 import { withCoveragePrompt, COVERAGE_BEHAVIORS } from './wardrobeNudity';
 import {setCoverageCatalog} from './coverageCatalog';
 import {SIMPLE_COVERAGE_OPTIONS} from './simpleCoverage';
+import {EXTRA_SUBJECT_VIEWS,SPHERICAL_SUBJECT_VIEWS} from './cameraViewChoices';
+
+// Camera orbit selections are core framing controls, independent of an imported library's exact prompt vocabulary.
+const BUILTIN_SUBJECT_VIEWS = new Set([
+  'front', '3/4', 'profile', 'back', 'over-shoulder', 'from above', 'from below', 'pov',
+  ...Object.keys(EXTRA_SUBJECT_VIEWS),
+  ...Object.keys(SPHERICAL_SUBJECT_VIEWS),
+]);
 
 export const PROMPT_LIBRARY_FILE_LIMIT = 2000000;
 export function parsePromptLibraryBackup(text, bytes) {
@@ -24,6 +32,34 @@ export const SHARED_POSE_SECTION = {
         {name:'Movement',options:['walking together','walking arm in arm','dancing together','one behind the other']},
         {name:'Seated & mixed levels',options:['seated together','seated side by side','seated facing each other','one seated and one standing']},
         {name:'Angles',options:['back to back','over-the-shoulder pairing']},
+        {name:'Boudoir pairs',options:[
+          'two adults reclining side by side on a chaise, shoulders turned toward the camera',
+          'one adult seated at the edge of a bed while the other stands beside them, both fully in frame',
+          'two adults seated close together on a bed, knees angled in opposite directions, relaxed editorial expressions',
+          'one adult reclining against pillows while the other sits nearby, both faces visible',
+          'two adults leaning back to back against a studio wall, balanced full-length composition',
+        ]},
+        {name:'Lingerie editorial pairs',options:[
+          'two adults standing at different depths in coordinated lingerie, one facing camera and one in three-quarter view',
+          'two adults posing side by side in contrasting coordinated lingerie looks, relaxed hands and clear silhouettes',
+          'one adult adjusts a robe lapel while the other sits on a vanity stool, candid boudoir moment',
+          'two adults seated on a chaise with shoulders nearly touching, one looking toward camera and one toward the window',
+          'two adults standing beside a full-length mirror, one facing the mirror and the other turned toward camera',
+        ]},
+        {name:'Playful editorial pairs',options:[
+          'two adults sharing a lighthearted laugh while walking through a softly lit studio',
+          'one adult offers a hand to help the other rise from a chaise, natural candid movement',
+          'two adults playfully exchange a satin robe, keeping both people and the garment clearly visible',
+          'two adults dancing together at an easy pace, hands placed naturally and bodies clearly separated',
+          'one adult seated on a chair while the other leans lightly over its back, friendly editorial pose',
+        ]},
+        {name:'Seated & reclining pairs',options:[
+          'two adults seated at opposite ends of a sofa, turned inward toward one another',
+          'one adult kneels upright on a cushioned bench while the other sits beside them, both in full view',
+          'two adults reclining in opposite directions on a broad bed, heads turned toward the same camera',
+          'one adult seated on the floor beside a chaise while the other reclines above, layered but distinct silhouettes',
+          'two adults sitting back to back on the floor, shoulders touching and legs arranged in opposite directions',
+        ]},
       ],
     },
     {
@@ -33,6 +69,34 @@ export const SHARED_POSE_SECTION = {
       groups: [
         {name:'Group composition',options:['group portrait','staggered lineup','semicircle','standing at different depths']},
         {name:'Interaction',options:['walking together','seated group','hands joined','casual candid group']},
+        {name:'Boudoir group portraits',options:[
+          'three or four adults arranged in a relaxed seated arc on a broad chaise, every face visible',
+          'three or four adults posed at staggered heights around a bed, with clear space between each silhouette',
+          'three or four adults standing in a shallow V formation, shoulders angled inward toward the camera',
+          'three or four adults arranged in a balanced studio portrait, two standing behind and the others seated in front',
+          'three or four adults reclining in parallel along a wide sofa, heads turned toward the same camera',
+        ]},
+        {name:'Lingerie editorial groups',options:[
+          'three or four adults in coordinated lingerie looks posed in a clean staggered lineup, each outfit visible',
+          'three or four adults arranged around a vanity, one seated and the others standing at separate depths',
+          'three or four adults in a loose semicircle beside a full-length mirror, each person reflected only once',
+          'three or four adults grouped around a chaise in a fashion-editorial composition, distinct natural poses',
+          'three or four adults posed in alternating seated and standing positions against one continuous backdrop',
+        ]},
+        {name:'Playful group moments',options:[
+          'three or four adults sharing a candid laugh in a dressing room, naturally spaced and looking toward one another',
+          'three or four adults walking together across one studio set, relaxed stride and clear separation',
+          'three or four adults playfully arranging a satin robe and accessories before a shoot, candid editorial moment',
+          'three or four adults gathered around a seated friend, warm expressions and unobstructed faces',
+          'three or four adults turning toward camera together after a shared conversation, spontaneous group portrait',
+        ]},
+        {name:'Seated & reclining groups',options:[
+          'three or four adults seated along one sofa at alternating angles, hands relaxed and limbs distinct',
+          'three or four adults arranged on floor cushions in a shallow semicircle, full figures visible',
+          'three or four adults lounging at separate positions across a wide bed, each body clearly separated',
+          'three or four adults posed on different steps of a studio riser, balanced spacing and eye lines',
+          'three or four adults seated around a low table in a relaxed boudoir editorial scene, all faces visible',
+        ]},
       ],
     },
   ],
@@ -55,6 +119,15 @@ export function sharedPoseGroups(count = 2, config = catalog) {
   const savedSection = config.sections?.find(item => item.key === SHARED_POSE_SECTION.key);
   const savedField = savedSection?.fields?.find(item => item.key === baseField.key);
   const savedOptions = new Map((savedField?.options || []).map(option => [option.value, option]));
+  if(savedSection?.exact_fields) {
+    const groups=new Map();
+    for(const option of savedField?.options||[]) {
+      const label=option.group||'Custom poses';
+      if(!groups.has(label))groups.set(label,[]);
+      groups.get(label).push({value:option.value,label:option.label||option.value,prompt:option.keywords?.trim()||option.value});
+    }
+    return [...groups].map(([label,poses])=>({label,poses}));
+  }
   const seen = new Set();
   const groups = baseField.groups.map(group => ({
     label: group.name,
@@ -123,14 +196,14 @@ export function catalogSections(base, config = catalog) {
   const result = base.map(section => {
     const saved = config.sections.find(item => item.key === section.key);
     if (!saved) return section;
-    if (saved.exact_fields) return {...section,title:saved.title,fields:saved.fields.map(field => buildField(section.fields.find(item => item.key === field.key),field))};
-    return {...section,title:saved.title,fields:section.fields.map(field => buildField(field,saved.fields.find(item => item.key === field.key))).concat(saved.fields.filter(field => !section.fields.some(item => item.key === field.key)).map(field => buildField(null,field)))};
+    if (saved.exact_fields) return {...section,title:saved.title,fields:saved.fields.map(field => buildField(section.fields.find(item => item.key === field.key),field,true))};
+    return {...section,title:saved.title,fields:section.fields.map(field => buildField(field,saved.fields.find(item => item.key === field.key),false)).concat(saved.fields.filter(field => !section.fields.some(item => item.key === field.key)).map(field => buildField(null,field,false)))};
   });
   return result.concat(config.sections.filter(section => section.key !== SHARED_POSE_SECTION.key && !base.some(item => item.key === section.key)).map(section => ({...section,fields:section.fields.map(field => buildField(null,field))}))).filter(section=>section.key!=="kink").map(section => section.key === "scenario"
     ? {...section, fields:section.fields.filter(field => field.key !== "kink_level")}
     : section);
 }
-function buildField(base, saved) {
+function buildField(base, saved, exactFields = false) {
   if (!saved) return base;
   if (base && !['chips','chips_multi','pose_chips'].includes(base.type)) return {...base,label:saved.label};
   if (base?.key === 'ethnicity' && base.groups) {
@@ -144,7 +217,17 @@ function buildField(base, saved) {
       ...(saved.options || []).filter(option => !builtins.some(builtin => builtin.value === option.value)),
     ]};
   }
-  const options = saved.options || [];
+  let options = saved.options || [];
+  if (base?.key === 'exposure_mode' && !exactFields) {
+    const savedByValue = new Map(options.map(option => [option.value, option]));
+    const defaults = SIMPLE_COVERAGE_OPTIONS.map(option => {
+      const existing = savedByValue.get(option.value);
+      return {...option, ...existing, keywords: existing?.keywords?.trim() ? existing.keywords : option.keywords,
+        group: existing?.group || option.group};
+    });
+    const shipped = new Set(defaults.map(option => option.value));
+    options = [...defaults, ...options.filter(option => !shipped.has(option.value))];
+  }
   const groupNames = [...new Set(options.map(option => option.group || 'Choices'))];
   return {...base,key:saved.key,label:saved.label,type:base?.type || saved.type || 'chips',
     options:options.map(option => option.value),
@@ -202,6 +285,7 @@ export function catalogDna(dna = {}, config = catalog, preserveSelections = fals
     if (preserveSelections) result._catalogSelections[section.key] = {...dna[section.key]};
     if (section.exact_fields) {
       const allowed = new Set(section.fields.map(field => field.key));
+      if (section.key === 'pose') allowed.add('angle');
       for (const key of Object.keys(result[section.key])) if (!allowed.has(key)) {
         delete result[section.key][key];
         if (preserveSelections) delete result._catalogSelections[section.key][key];
@@ -209,6 +293,7 @@ export function catalogDna(dna = {}, config = catalog, preserveSelections = fals
     }
     for (const field of section.fields) {
       const translate = value => {
+        if (section.key === 'pose' && field.key === 'angle' && typeof value === 'string' && BUILTIN_SUBJECT_VIEWS.has(value)) return value;
         const option = field.options?.find(item => item.value === value);
         const keywords = option?.keywords.trim();
         const phrase = section.key === 'physique' && keywords ? physiqueKeywords(keywords, field.key, dna) : keywords;
@@ -225,12 +310,26 @@ export function catalogDna(dna = {}, config = catalog, preserveSelections = fals
         result[section.key][field.key] = Array.isArray(value) ? value.map(translate).filter(Boolean) : translate(value);
         if (section.exact_fields && preserveSelections) {
           const allowed = new Set(field.options.map(option => option.value));
-          result._catalogSelections[section.key][field.key] = Array.isArray(value) ? value.filter(item => allowed.has(item)) : allowed.has(value) ? value : '';
+          result._catalogSelections[section.key][field.key] = section.key === 'pose' && field.key === 'angle' && typeof value === 'string' && BUILTIN_SUBJECT_VIEWS.has(value)
+            ? value
+            : Array.isArray(value) ? value.filter(item => allowed.has(item)) : allowed.has(value) ? value : '';
         }
       }
     }
   }
   return result;
+}
+export function customCatalogRecipe(dna = {}, config = catalog) {
+  for(const section of config.sections) for(const field of section.fields) {
+    if (section.key==='kink') continue;
+    if (!section.key.startsWith('custom_') && !field.key.startsWith('custom_')) continue;
+    const selected=dna[section.key]?.[field.key];
+    for(const value of (Array.isArray(selected) ? selected : [selected])) {
+      const option=field.options?.find(item => item.value===value);
+      if(option?.prompt_mode==='replace') return {prompt:option.keywords.trim() || option.label, label:option.label || 'Full-scene prompt'};
+    }
+  }
+  return null;
 }
 export function customCatalogPrompt(dna = {}, config = catalog) {
   const phrases=[];
@@ -240,7 +339,7 @@ export function customCatalogPrompt(dna = {}, config = catalog) {
     const selected=dna[section.key]?.[field.key];
     for(const value of (Array.isArray(selected) ? selected : [selected])) {
       const option=field.options?.find(item => item.value===value);
-      if(option) phrases.push(option.keywords.trim() || option.label);
+      if(option && option.prompt_mode!=='replace') phrases.push(option.keywords.trim() || option.label);
     }
   }
   return [...new Set(phrases)].join('; ');
@@ -263,10 +362,10 @@ export function validateCatalogDraft(value) {
   if(!unique(value.sections.map(section => section?.key)))throw new Error('Category identifiers must be unique.');
   for(const section of value.sections) {
     if (section?.exact_fields !== undefined && typeof section.exact_fields !== 'boolean') throw new Error('Exact category fields must be true or false.');
-    if(!validKey(section?.key) || !validText(section.title) || !Array.isArray(section.fields) || section.fields.length>80 || !unique(section.fields.map(field => field?.key)))throw new Error('Enter valid category and subcategory names.');
+    if(!validKey(section?.key) || !validText(section.title) || !Array.isArray(section.fields) || section.fields.length>150 || !unique(section.fields.map(field => field?.key)))throw new Error('Enter valid category and subcategory names.');
     for(const field of section.fields) {
       if(!validKey(field?.key) || !validText(field.label) || !['chips','chips_multi','pose_chips','slider','text'].includes(field.type) || !Array.isArray(field.options) || field.options.length>300 || !unique(field.options.map(option => option?.value)))throw new Error('Invalid subcategory or duplicate choices.');
-      if(field.options.some(option => !validText(option?.value) || !validText(option.label) || !validText(option.keywords,true,1500) || !validText(option.group || '',true) || !validText(option.reference_url === undefined ? '' : option.reference_url,true,1000) || (option.reference_url && !/^https:\/\/\S+$/.test(option.reference_url)) || !validText(option.reference_media_id === undefined ? '' : option.reference_media_id,true,200) || (option.reference_media_id && !/^[A-Za-z0-9_-]+$/.test(option.reference_media_id)) || !validText(option.notes === undefined ? '' : option.notes,true,1000) || !validText(option.short === undefined ? '' : option.short,true,500) || !validText(option.short_tags === undefined ? '' : option.short_tags,true,500) || (option.coverage_mode !== undefined && (section.key!=='wardrobe' || field.key!=='exposure_mode' || !COVERAGE_BEHAVIORS.includes(option.coverage_mode)))))throw new Error('Enter valid choice names, groups and keywords; compact wording allows 500 characters.');
+      if(field.options.some(option => !validText(option?.value) || !validText(option.label) || !validText(option.keywords,true,12000) || !validText(option.group || '',true) || !validText(option.reference_url === undefined ? '' : option.reference_url,true,1000) || (option.reference_url && !/^https:\/\/\S+$/.test(option.reference_url)) || !validText(option.reference_media_id === undefined ? '' : option.reference_media_id,true,200) || (option.reference_media_id && !/^[A-Za-z0-9_-]+$/.test(option.reference_media_id)) || !validText(option.notes === undefined ? '' : option.notes,true,1000) || !validText(option.short === undefined ? '' : option.short,true,500) || !validText(option.short_tags === undefined ? '' : option.short_tags,true,500) || (option.prompt_mode !== undefined && !['append','replace'].includes(option.prompt_mode)) || (option.coverage_mode !== undefined && (section.key!=='wardrobe' || field.key!=='exposure_mode' || !COVERAGE_BEHAVIORS.includes(option.coverage_mode)))))throw new Error('Enter valid choice names, groups and keywords; compact wording allows 500 characters.');
     }
   }
   const rules=value.rules || [];

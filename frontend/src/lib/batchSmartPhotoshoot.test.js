@@ -73,6 +73,16 @@ test("planned poses and cameras avoid repeats while choices remain available", (
   expect(new Set(cameras).size).toBe(cameras.length);
 });
 
+test('smart photoshoot planning can rotate through the expanded 3–4 adult editorial pose library',()=>{
+  const subjects=Array.from({length:4},(_,index)=>({...baseSubject(),id:String(index),label:`Person ${index+1}`}));
+  const plan=buildSmartPhotoshootPlan({count:28,subjects,seed:17,strength:'bold',options:{pose:true,camera:false,framing:false,expression:false}});
+  const poses=plan.map(frame=>frame.pose?.value).filter(Boolean);
+  expect(poses).toHaveLength(28);
+  expect(new Set(poses).size).toBe(28);
+  expect(poses.some(pose=>/three or four adults.*lingerie/i.test(pose))).toBe(true);
+  expect(poses.some(pose=>/three or four adults.*boudoir/i.test(pose))).toBe(true);
+});
+
 test("variation locks preserve framing and expression", () => {
   const original = baseSubject();
   const plan = buildSmartPhotoshootPlan({
@@ -186,6 +196,43 @@ test("glamour category includes boudoir, pin-up and decade-inspired shoots", () 
   ]));
 });
 
+test("adult editorial presets coordinate wardrobe, foot direction, scene and lighting per shot", () => {
+  const category = SMART_SHOOT_CATEGORIES.find(item => item.key === "adult_editorial");
+  expect(category.presets.map(item => item.key)).toEqual(expect.arrayContaining([
+    "heels_editorial", "hosiery_editorial", "barefoot_boudoir_editorial",
+  ]));
+  const original = baseSubject();
+  const plan = buildSmartPhotoshootPlan({ count: 6, subjects: [original], preset: "heels_editorial", seed: 5 });
+  expect(plan.map(item => item.title)).toContain("Hosiery and heel detail");
+  expect(plan[2].framing).toBe("detail shot");
+  expect(plan[2].style.feet.framing).toBe("ankle and arch close-up");
+
+  const applied = smartPhotoshootVariation({ subjects: [original], plan, index: 2 });
+  const dna = applied.subjects[0].dna;
+  expect(dna.wardrobe.heel_type).toBe("pointed-toe stilettos");
+  expect(dna.wardrobe.hosiery_type).toBe("sheer black back-seam stockings");
+  expect(dna.pose.focus).toBe("feet");
+  expect(dna.feet.framing).toBe("ankle and arch close-up");
+  expect(dna.scene.environment).toBe("luxury dressing room");
+  expect(dna.lighting.style).toBe("soft editorial daylight");
+  expect(original.dna.wardrobe.heel_type).toBeUndefined();
+});
+
+test("adult editorial style switches can preserve the saved outfit and scene", () => {
+  const original = baseSubject();
+  original.dna.wardrobe = { outfit_set: "my saved outfit", footwear: "sneakers" };
+  original.dna.scene = { environment: "my saved studio" };
+  const plan = buildSmartPhotoshootPlan({ count: 1, subjects: [original], preset: "heels_editorial", seed: 4 });
+  const result = smartPhotoshootVariation({
+    subjects: [original], plan, index: 0,
+    options: { wardrobe: false, scene: false, lighting: false, camera: false, feet: false },
+  }).subjects[0].dna;
+  expect(result.wardrobe).toEqual(original.dna.wardrobe);
+  expect(result.scene).toEqual(original.dna.scene);
+  expect(result.pose.focus).toBeUndefined();
+  expect(result.feet).toBeUndefined();
+});
+
 test("subtle strength preserves selected framing and conservative camera choices", () => {
   const subject = baseSubject();
   subject.dna.pose.distance = "waist-up";
@@ -252,11 +299,20 @@ test("redo changes one shot only and the render variation applies that reviewed 
   expect(applied.subjects[0].dna.scene).toEqual(config.subjects[0].dna.scene);
 });
 
+test("20-shot plans keep assigning pose and camera variation after one preset cycle", () => {
+  const plan = buildSmartPhotoshootPlan({ count: 20, subjects: [baseSubject()], preset: "editorial", seed: 17,
+    options: { pose: true, camera: true, framing: true, expression: false, wardrobe: false, feet: false, scene: false, lighting: false } });
+  expect(plan).toHaveLength(20);
+  expect(plan.every(shot => shot.pose?.value && shot.camera?.label)).toBe(true);
+  expect(new Set(plan.slice(0, 6).map(shot => shot.camera.label)).size).toBeGreaterThan(1);
+  expect(plan.slice(6).some(shot => shot.camera.label)).toBe(true);
+});
+
 test("kept redo and exhausted compatible choices retain the reviewed shot", () => {
   const original = [{ index: 0, title: "Hero", kept: true, pose: { value: "side by side", label: "Side by side" } }];
   expect(regenerateSmartPhotoshootPlan({ plan: original, index: 0 })[0]).toBe(original[0]);
   const unlocked = [{ ...original[0], kept: false }];
-  const next = regenerateSmartPhotoshootPlan({ plan: unlocked, subjects: [baseSubject(), baseSubject()], promptCatalog: { sections: [{ key: "shared_poses", fields: [{ key: "two_people", options: [{ value: "side by side", label: "Side by side", group: "Portrait" }] }] }] } });
+  const next = regenerateSmartPhotoshootPlan({ plan: unlocked, subjects: [baseSubject(), baseSubject()], promptCatalog: { sections: [{ key: "shared_poses", exact_fields:true, fields: [{ key: "two_people", options: [{ value: "side by side", label: "Side by side", group: "Portrait" }] }] }] } });
   expect(next[0].pose).toBe(unlocked[0].pose);
 });
 

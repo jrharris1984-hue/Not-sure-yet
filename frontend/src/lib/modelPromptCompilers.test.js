@@ -10,6 +10,28 @@ import {
 } from "./modelPromptCompilers";
 
 describe("model-specific prompt compilers", () => {
+  it('uses a full-scene catalog recipe verbatim and preserves wildcard syntax', () => {
+    const prompt = 'moss_beauty_style, {brown|green|blue} eyes, (natural skin texture:1.2), full scene';
+    const dna = JSON.parse(JSON.stringify(DEFAULT_DNA));
+    dna.custom_scene_recipes = {moss_beauty_v2:'moss_beauty_v2_wildcard'};
+    const promptCatalog = {sections:[{key:'custom_scene_recipes',title:'Full-scene prompt recipes',exact_fields:true,fields:[{key:'moss_beauty_v2',label:'MOSS Beauty V2',type:'chips',options:[{value:'moss_beauty_v2_wildcard',label:'MOSS Beauty V2 · full wildcard scene',keywords:prompt,prompt_mode:'replace'}]}]}]};
+    const result = compileModelPrompts({promptStyle:'moss_image',workflowKind:'image',workflowName:'MOSS Image · Beauty V2 · Full Scene Wildcard (User-tested)',dna,promptCatalog});
+    expect(result.positive).toBe(prompt);
+    expect(result.profile).toBe('full-scene-recipe');
+    expect(result.positive).not.toContain('30-year-old adult');
+  });
+  it.each(['chroma','zimage','krea2','sdxl','pony'])('includes expanded identity and physique details for %s', promptStyle => {
+    const dna = JSON.parse(JSON.stringify(DEFAULT_DNA));
+    dna.identity = {...dna.identity, gender:'non-binary', presentation:'androgynous-presenting', archetype:'quietly confident', identity_details:'signature silver glasses'};
+    dna.physique = {...dna.physique, torso_width:60, neck_length:60, leg_length:40};
+    const result = compileModelPrompts({promptStyle,dna});
+    expect(result.positive).toContain('androgynous-presenting');
+    expect(result.positive).toContain('quietly confident');
+    expect(result.positive).toContain('signature silver glasses');
+    expect(result.positive).toContain('broad torso frame');
+    expect(result.positive).toContain('long neck proportion');
+    expect(result.positive).toContain('balanced leg proportion');
+  });
   it.each(['chroma','zimage','krea2','sdxl','pony'])('preserves explicit barefoot with an outfit set for %s', promptStyle => {
     const dna = JSON.parse(JSON.stringify(DEFAULT_DNA));
     dna.wardrobe = {...dna.wardrobe,outfit_set:'evening outfit',footwear:'barefoot',heel_type:'',hosiery_type:''};
@@ -26,6 +48,16 @@ describe("model-specific prompt compilers", () => {
     dna.feet = {...dna.feet,composition_mode:'feet focus',framing:'full body',hosiery:''};
     const result = compileModelPrompts({promptStyle:'chroma',dna});
     expect(result.positive).not.toContain('barefoot, uncovered feet');
+  });
+  it('compiles cosmetic lotion and massage-oil foot finishes as selected styling', () => {
+    const dna = JSON.parse(JSON.stringify(DEFAULT_DNA));
+    dna.feet = { ...dna.feet, composition_mode: 'feet focus', framing: 'feet close-up', skin_finish: 'soft lotion sheen', hosiery: 'sheer stockings' };
+    const lotion = compileModelPrompts({ promptStyle: 'chroma', dna });
+    dna.feet.skin_finish = 'light massage oil sheen';
+    const oil = compileModelPrompts({ promptStyle: 'chroma', dna });
+    expect(lotion.positive).toContain('soft lotion sheen');
+    expect(oil.positive).toContain('light massage oil sheen');
+    expect(lotion.positive).toContain('sheer stockings');
   });
   it('binds barefoot guidance to each person in a two-person foot scene', () => {
     const dna = JSON.parse(JSON.stringify(DEFAULT_DNA));
@@ -161,7 +193,7 @@ describe("model-specific prompt compilers", () => {
     expect(result.negative).not.toContain("score_9");
   });
 
-  it("uses Natural mode to suppress competing extreme anatomy and secondary feet priority", () => {
+  it("uses Natural mode for body coherence while preserving selected extreme anatomy", () => {
     const dna = JSON.parse(JSON.stringify(DEFAULT_DNA));
     dna.style.anatomy_mode = "natural";
     dna.physique = {
@@ -188,9 +220,9 @@ describe("model-specific prompt compilers", () => {
 
     const guard = resolveZImageComposition(dna);
     expect(guard.anatomyMode).toBe("natural");
-    expect(guard.dna.physique.bust).toBe("large");
-    expect(guard.dna.physique.butt).toBe("large");
-    expect(guard.dna.physique.exaggeration).toBe(35);
+    expect(guard.dna.physique.bust).toBe("hyper");
+    expect(guard.dna.physique.butt).toBe("hyper");
+    expect(guard.dna.physique.exaggeration).toBe(100);
     expect(guard.dna.pose.angle).toBe("3/4");
     expect(guard.dna.feet.pedicure).toBe("painted red");
     expect(guard.dna.feet.framing).toBe("");
@@ -200,11 +232,11 @@ describe("model-specific prompt compilers", () => {
     expect(result.positive).toContain("NORMAL HUMAN ANATOMY REQUIRED");
     expect(result.positive).toContain("red-painted toenails");
     expect(result.positive).not.toContain("PRIMARY FEET COMPOSITION");
-    expect(result.positive).not.toContain("hyper-inflated");
+    expect(result.positive).toContain("hyper-scale bust volume");
     expect(result.positive.split(/\\s+/).length).toBeLessThanOrEqual(220);
   });
 
-  it("preserves explicit extreme choices only when Extreme mode is selected", () => {
+  it("preserves explicit extreme choices in each anatomy mode", () => {
     const dna = JSON.parse(JSON.stringify(DEFAULT_DNA));
     dna.style.anatomy_mode = "extreme";
     dna.physique.bust = "hyper";
@@ -245,7 +277,7 @@ describe("model-specific prompt compilers", () => {
     expect(textVideo.negative).toContain("temporal inconsistency");
   });
 
-  it("applies the Natural human guard to Pony, Chroma, and standard still compilers", () => {
+  it("keeps structural human guidance without replacing selected volume in still compilers", () => {
     const dna = JSON.parse(JSON.stringify(DEFAULT_DNA));
     dna.style.anatomy_mode = "natural";
     dna.physique.bust = "hyper";
@@ -253,7 +285,7 @@ describe("model-specific prompt compilers", () => {
     ["pony", "chroma", "standard"].forEach((promptStyle) => {
       const result = compileModelPrompts({ promptStyle, dna });
       expect(result.positive).toContain("NORMAL HUMAN ANATOMY REQUIRED");
-      expect(result.positive).not.toContain("hyper-inflated");
+      expect(result.positive).toMatch(/hyper|fantasy-scale/i);
       expect(result.guardAdjustments.length).toBeGreaterThan(0);
     });
   });
@@ -265,6 +297,23 @@ describe("model-specific prompt compilers", () => {
     ];
     const result = compileModelPrompts({ promptStyle: "chroma", dna: subjects[0].dna, subjects, isMulti: true });
     expect(result.positive).not.toContain("exactly one adult person");
+    expect(result.positive).toMatch(/SINGLE-FRAME GROUP COMPOSITION/i);
+    expect(result.positive).toMatch(/one uninterrupted scene/i);
+    expect(result.positive).toMatch(/not a diptych/i);
+    expect(result.negative).toMatch(/split screen/i);
+  });
+
+  it("keeps multi-person casts in one shared image across the photo compilers", () => {
+    const subjects = [
+      { id: "a", label: "A", dna: JSON.parse(JSON.stringify(DEFAULT_DNA)) },
+      { id: "b", label: "B", dna: JSON.parse(JSON.stringify(DEFAULT_DNA)) },
+    ];
+    for (const promptStyle of ["moss", "krea2", "chroma", "standard"]) {
+      const result = compileModelPrompts({ promptStyle, dna: subjects[0].dna, subjects, isMulti: true, promptFormat: "compact" });
+      expect(result.positive).toMatch(/SINGLE-FRAME GROUP COMPOSITION/i);
+      expect(result.positive).toMatch(/one camera frame/i);
+      expect(result.positive).toMatch(/not a diptych/i);
+    }
   });
 
   it("resolves incompatible Z-Image composition choices before compiling", () => {
@@ -355,8 +404,8 @@ describe("model-specific prompt compilers", () => {
     dna.physique = {
       ...dna.physique,
       butt_scale: 100,
-      hip_scale: 85,
-      thigh_scale: 80,
+      hip_scale: 1800,
+      thigh_scale: 600,
       glute_shape: "extreme round projection",
     };
     const result = compileModelPrompts({ promptStyle: "chroma", dna });
@@ -384,8 +433,8 @@ describe("model-specific prompt compilers", () => {
     const lowResult = compileModelPrompts({ promptStyle: "chroma", dna: low });
     const highResult = compileModelPrompts({ promptStyle: "chroma", dna: high });
 
-    expect(lowResult.positive).toContain("moderate glute volume (size intensity 20/300)");
-    expect(highResult.positive).toContain("extremely oversized with strong rear projection glute volume (size intensity 80/300)");
+    expect(lowResult.positive).toContain("moderate glute volume (size intensity 20/2000)");
+    expect(highResult.positive).toContain("extremely oversized with strong rear projection glute volume (size intensity 80/2000)");
     expect(lowResult.positive).not.toContain("Large bust and prominent buttocks from imported analyzer metadata");
     expect(highResult.positive).not.toContain("Large bust and prominent buttocks from imported analyzer metadata");
     expect(lowResult.positive).not.toBe(highResult.positive);

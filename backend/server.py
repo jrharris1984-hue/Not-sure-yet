@@ -18,6 +18,10 @@ from prompt_catalog import validate_prompt_catalog
 from qwen_test_models import resolve_qwen_test_models
 from assistant_research import AssistantResearchMiddleware, enrich_assistant_request
 from qwen_reference_edit import configure_reference_edit, resolve_reference_models, configure_camera_strength
+from workflow_compatibility import validate_workflow_graph
+from workflow_capabilities import analyze_workflow_capabilities, rated_recipe_examples
+from workflow_migrations import migrate_legacy_dirty_moss_sampling_graph
+from gpu_resources import should_defer_dispatch, summarize_comfy_resources
 from ai_research import research_sources, research_messages, research_response, prompt_research_query, prompt_research_messages, prompt_research_metadata
 """Ultra Studio Character DNA Builder — FastAPI backend."""
 from fastapi import FastAPI, APIRouter, HTTPException, Body, BackgroundTasks, WebSocket, WebSocketDisconnect, Query, UploadFile, File, Form
@@ -25,6 +29,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 import os
+from config import cors_middleware_options
 import logging
 import uuid
 import json
@@ -137,6 +142,13 @@ class Render(BaseModel):
     prompt_negative: str = ""
     selected_loras: List[Dict[str, Any]] = Field(default_factory=list)
     workflow_type: str = "image"  # image | video
+    video_sequence_id: Optional[str] = None
+    video_sequence_label: Optional[str] = Field(default=None, max_length=80)
+    video_clip_id: Optional[str] = None
+    video_clip_label: Optional[str] = Field(default=None, max_length=80)
+    video_clip_index: Optional[int] = Field(default=None, ge=0, le=19)
+    video_frames: Optional[int] = None
+    video_fps: Optional[int] = None
     status: str = "queued"  # queued | running | done | failed | offline
     progress: float = 0.0
     comfy_prompt_id: Optional[str] = None
@@ -156,6 +168,7 @@ class WorkflowTemplate(BaseModel):
     prompt_style: str = "venice"  # venice | sdxl | zimage | chroma | krea2 | flux2_klein | flux | pony | qwen_edit | wan_i2v | wan_t2v
     json_str: str = ""
     positive_node_id: str = ""
+    positive_input_key: str = ""
     negative_node_id: str = ""
     notes: str = ""
     edit_variant: Literal["", "pose", "camera"] = ""
@@ -172,6 +185,7 @@ class Settings(BaseModel):
     ollama_url: str = "http://host.docker.internal:11434"
     ollama_text_model: str = ""
     ollama_vision_model: str = ""
+    queue_pause_high_vram: bool = False
     prompt_catalog: Dict[str, Any] = Field(default_factory=lambda: {"sections": []})
     custom_photoshoot_presets: List[Dict[str, Any]] = Field(default_factory=list)
     wardrobe_catalog_version: int = 2
@@ -192,6 +206,28 @@ class Settings(BaseModel):
 # Helpers
 # ============================================================
 SEED_DIR = ROOT_DIR / "seed_workflows"
+MOSS_BEAUTY_V2_FULL_SCENE_PROMPT = "moss_beauty_style,\nprofessional photo of an IGMODEL woman with rlskn (detailed  skin:1.2), (tanned skin:2), \n young adult, r1skn, 1girl, \n{brown|green|blue|gray|Amber} eye color,\n\n{red|orange|black|brunette|blond|platinum_blond|brown|black|blond|silver} hair_color,\n{elegant short pixie cut|elegant long hair|short Buzz Cut|Buzz Cut|Bob hair cut|long Bob hair cut}, \n(freckles:1.2), updo, \n\n\n{long dangling  necklace|long dangling pearl necklace|long dangling jade necklace|long dangling rubin necklace|long dangling diamond necklace|chocker}, \n\ncocktail dress {red|orange|black|Amber|green|blue|yellow|violet|black|white|cyan|pink|imola_red|royal_blue} fabric, \n\nsee-through silhouette, simple background, dark background, rim light , {red|orange|black|green|Amber|blue|yellow|violet|black|white|cyan|pink|imola_red|royal_blue} colored dress, \n\n{breast and nipples covered with see-through fabric|breast and nipples covered with fabric|breast and nipples are visible}, \nstanding, she is standing, turning to camera, {one hand on table|holding a prosecco glass|smoking|waving|smiling|kissing|drinking|touching her breasts|pointing to camera and smiling|winking|lol}  \n\n({very small|small|petite} {perky|saggy} breasts behind fabric, cleavage focus:1.3),   sexy pose, dynamic pose, smug, raise eyebrow,  glance at viewer.\n\nnightclub, busy background, dynamic composition, large dynamic range, light and shadow, dramatic lighting, high contrast, saturated colors, bright colors, glossy highlights, volumetric lighting, motion blur, distortion, edge out-of-focus, sharp focus center, depth of field, texture brushstrokes, texture filter, translucent effects, shine through, mystical atmosphere, haze, foggy atmosphere, sense of space, otherworldly mood, celestial tone, vantablack accents, splash of color, movie perspective, fashion photography style, impactful composition, visually striking, poster-like impact, high-end textureaze"
+
+
+def _moss_beauty_v2_prompt_section() -> Dict[str, Any]:
+    return {
+        "key": "custom_scene_recipes",
+        "title": "Full-scene prompt recipes",
+        "exact_fields": True,
+        "fields": [{
+            "key": "moss_beauty_v2",
+            "label": "MOSS Beauty V2",
+            "type": "chips",
+            "options": [{
+                "value": "moss_beauty_v2_wildcard",
+                "label": "MOSS Beauty V2 · full wildcard scene",
+                "keywords": MOSS_BEAUTY_V2_FULL_SCENE_PROMPT,
+                "group": "MOSS Image",
+                "prompt_mode": "replace",
+                "notes": "Complete prompt template copied from the user-tested ImpactWildcardProcessor graph. Wildcard alternatives and emphasis syntax are preserved as authored.",
+            }],
+        }],
+    }
 
 
 def _detect_prompt_nodes(wf: Dict[str, Any]) -> Dict[str, str]:
@@ -252,7 +288,22 @@ def _detect_prompt_nodes(wf: Dict[str, Any]) -> Dict[str, str]:
         pos = candidates[0][0]
     if not neg and len(candidates) > 1:
         neg = next((c[0] for c in candidates if c[0] != pos), "")
-    return {"positive_node_id": pos, "negative_node_id": neg}
+    positive_input_key = ""
+    # ImpactWildcardProcessor sits upstream of CLIPTextEncode. Treat its
+    # wildcard_text as the editable positive prompt so dispatch preserves
+    # wildcard expansion instead of replacing the downstream link.
+    positive_node = wf.get(str(pos), {}) if pos else {}
+    positive_inputs = positive_node.get("inputs", {}) if isinstance(positive_node, dict) else {}
+    positive_text_ref = positive_inputs.get("text", positive_inputs.get("prompt"))
+    if isinstance(positive_text_ref, list) and positive_text_ref:
+        upstream_id = str(positive_text_ref[0])
+        upstream = wf.get(upstream_id, {})
+        upstream_inputs = upstream.get("inputs", {}) if isinstance(upstream, dict) else {}
+        upstream_type = str(upstream.get("class_type", "")) if isinstance(upstream, dict) else ""
+        if "WildcardProcessor" in upstream_type and "wildcard_text" in upstream_inputs:
+            pos = upstream_id
+            positive_input_key = "wildcard_text"
+    return {"positive_node_id": pos, "positive_input_key": positive_input_key, "negative_node_id": neg}
 
 
 SEED_WORKFLOWS = [
@@ -275,6 +326,12 @@ SEED_WORKFLOWS = [
     {"file": "krea2_realistic_photography.json", "name": "Krea 2 · Realistic Photography (Baseline)", "kind": "image", "prompt_style": "krea2_test", "notes": "Assumes realisticPhotography_krea2Turbo.safetensors is a full diffusion model in diffusion_models. Reuses Qwen3-VL 4B and Qwen Image VAE. Adjustable 8-step Euler / simple / CFG 1 baseline; creator recipe and file tensor format were not independently verified. If this download is a LoRA instead, use it through the Krea2 LoRA picker rather than this workflow."},
     {"file": "moss_nsfw_lora_experimental.json", "name": "MOSS Image · NSFW Uncensored LoRA (Experimental)", "kind": "image", "prompt_style": "moss_image", "notes": "Isolated test workflow based on the existing MOSS FinalCut Universal FP8 graph, with MOSS\\MOSS-Image-NSFW-Uncensored-LoRA-ComfyUI.safetensors at model strength 0.8 and CLIP strength 0.0. Adds moss_xvstyle trigger. LoRA was authored for MOSS-Image SFT; compatibility with FinalCut FP8 is unverified. Keep existing workflows unchanged. 6 steps, CFG 2.5, Euler/simple are inherited from FinalCut, not the LoRA creator recipe."},
     {"file": "moss_finalcut_universal.json", "name": "MOSS Image · FinalCut Universal FP8 (6 Step)", "kind": "image", "prompt_style": "moss_image", "notes": "Universal FP8 diffusion model with Qwen3.5 9B W4A8 encoder and FLUX.2 small VAE. Creator baseline: 6 Euler steps, CFG 2.5. Simple scheduler is an initial choice. Native MOSS support in ComfyUI is required. No Turbo LoRA; optional adapters must be trained for MOSS. Starts at 768x1024 for local testing."},
+    {"file": "dirty_moss_v2_photographic_realism.json", "name": "MOSS Image · Dirty-Moss V2 · Photographic Realism", "kind": "image", "prompt_style": "moss_image", "notes": "Standalone profile for Dirty-MossV2.safetensors. Uses Qwen3.5 9B W4A8 (moss_image), FLUX.2 small VAE, FLUX.2 latent, and native MOSS AuraFlow sampling at shift 5. Starting recipe: 1152x1440, 25 steps, CFG 2.5, ER-SDE / simple, denoise 1. Hires.fix is not included."},
+    {"file": "pornmaster_moss_mix_v2_int8.json", "name": "MOSS Image · PornMaster MIX V2 INT8 ConvRot", "kind": "image", "prompt_style": "moss_image", "notes": "Standalone MOSS checkpoint profile for PornMaster_Moss_MIX_V2_int8_convrot (1).safetensors. Reuses the existing Qwen3.5 9B W4A8 encoder (moss_image) and FLUX.2 small VAE. Starts at 25 steps / CFG 2.5 / ER-SDE / simple, following the non-turbo path in the creator workflow. No additional LoRA is loaded; the separate 12-step turbo workflow requires an acceleration LoRA and is not used here. Model-card sampler details are otherwise limited, so treat this as a starting recipe."},
+    {"file": "realism_stable_yogi_moss_v2_int8.json", "name": "MOSS Image · Realism by Stable Yogi V2 INT8 ConvRot", "kind": "image", "prompt_style": "moss_image", "notes": "Standalone profile for Realism By Stable Yogi Moss V2.0 INT8-ConvRot C92 (1).safetensors. Creator recipe: 8 steps, CFG 1, ER-SDE / Beta, 1024x1024 or 1024x1536. Reuses the existing Qwen3.5 9B W4A8 moss_image encoder and FLUX.2 small VAE. The negative prompt branch is present but CFG 1 makes it inactive in standard KSampler guidance. No additional LoRA is required."},
+    {"file": "realistic_blend_moss_v1_turbo.json", "name": "MOSS Image · Realistic Blend V1 Turbo", "kind": "image", "prompt_style": "moss_image", "notes": "Standalone profile for Realistic Blend MOSS V1 fixed.safetensors. The supplied model description identifies a baked-in Turbo LoRA; do not add a separate turbo LoRA. Starts at 8 steps / CFG 1 / Euler / simple / shift 5. Reuses the existing Qwen3.5 9B W4A8 moss_image encoder and FLUX.2 small VAE. Use descriptive natural language or tags; avoid the 1girl tag per the supplied notes. At CFG 1, standard negative prompt guidance is inactive."},
+    {"file": "poonavision_v1_bf16.json", "name": "MOSS Image · Fucktoy Poonavision V1 BF16 · Panavision Glamour", "kind": "image", "prompt_style": "moss_image", "notes": "Uses the locally confirmed Fucktoy Poonavision V1_BF16.safetensors checkpoint with Qwen3.5 9B W4A8 (moss_image), FLUX.2 small VAE and latent, and native MOSS AuraFlow sampling at shift 5. Starting recipe: 1152x1440, 25 steps, CFG 2.5, ER-SDE / simple, denoise 1. Prompt begins with the recommended 1960s Panavision glamour style."},
+    {"file": "moss_beauty_v2_wildcard_editorial.json", "name": "MOSS Image · Beauty V2 · Full Scene Wildcard (User-tested)", "kind": "image", "prompt_style": "moss_image", "notes": "Exact user-supplied and locally tested MOSS Image workflow. Uses Dirty-MossV2.safetensors, qwen3.5_9b_w4a8_gptq.safetensors (moss_image), flux2-vae_small.safetensors, and the graph's MOSS-Image Beauty LoRA at its saved strengths. Positive prompt is routed through ImpactWildcardProcessor; Studio maps into wildcard_text to preserve wildcard expansion. The graph is preserved as supplied. Confirm these exact local model files and custom nodes in ComfyUI."},
     {"file": "zimage_base.json", "name": "Z-Image Turbo · Base (No LoRA)", "kind": "image", "prompt_style": "zimage", "notes": "Plain Z-Image Turbo using the installed standard Qwen 3 4B encoder and ae VAE. No required LoRA, face detector, or upscaler."},
     {"file": "flux2_klein_edit.json", "name": "FLUX.2 Klein 4B · Reference Image Edit", "kind": "edit", "prompt_style": "flux2_klein_edit", "notes": "Native distilled Klein editing with 1–3 ordered reference images. Uses the installed standard Qwen 3 4B encoder, FLUX.2 VAE, 4 steps and CFG 1. Open from Tools."},
     {"file": "qwen_reference_composer.json", "name": "Qwen 2511 · Reference Image Composer", "kind": "edit", "prompt_style": "qwen_reference", "notes": "Compose 2–3 reference images with native Qwen Edit 2511. Reuses installed encoder/VAE; no additional task LoRA. 40-step baseline. Open from Tools."},
@@ -369,6 +426,7 @@ def _load_seed_workflows() -> List[WorkflowTemplate]:
                 notes=spec.get("notes", ""),
                 json_str=raw,
                 positive_node_id=nodes["positive_node_id"],
+                positive_input_key=nodes.get("positive_input_key", ""),
                 negative_node_id=nodes["negative_node_id"],
             ))
         except Exception as e:
@@ -379,7 +437,7 @@ def _load_seed_workflows() -> List[WorkflowTemplate]:
 async def get_settings() -> Settings:
     doc = await db.settings.find_one({"id": "singleton"}, {"_id": 0})
     if not doc:
-        s = Settings(workflows=_load_seed_workflows())
+        s = Settings(workflows=_load_seed_workflows(), prompt_catalog={"sections": [_moss_beauty_v2_prompt_section()]})
         if s.workflows:
             s.default_workflow_id = s.workflows[0].id
         await db.settings.insert_one(s.model_dump())
@@ -402,6 +460,77 @@ async def get_settings() -> Settings:
     if new_seeds:
         await db.settings.update_one({"id": "singleton"}, {"$push": {"workflows": {"$each": new_seeds}}})
         doc = await db.settings.find_one({"id": "singleton"}, {"_id": 0})
+    # Install the Dirty-Moss V2 profile once on existing installs without replacing any saved workflow.
+    dirty_moss_name = "MOSS Image · Dirty-Moss V2 · Photographic Realism"
+    if not any(w.get("name") == dirty_moss_name for w in doc.get("workflows", [])):
+        seed = next((w for w in _load_seed_workflows() if w.name == dirty_moss_name), None)
+        if seed:
+            await db.settings.update_one(
+                {"id": "singleton", "workflows.name": {"$ne": dirty_moss_name}},
+                {"$push": {"workflows": seed.model_dump()}}
+            )
+            doc = await db.settings.find_one({"id": "singleton"}, {"_id": 0})
+    # Add Poonavision to existing installs without requiring a workflow file upload.
+    poonavision_name = "MOSS Image · Fucktoy Poonavision V1 BF16 · Panavision Glamour"
+    if not any(w.get("name") == poonavision_name for w in doc.get("workflows", [])):
+        seed = next((w for w in _load_seed_workflows() if w.name == poonavision_name), None)
+        if seed:
+            await db.settings.update_one(
+                {"id": "singleton", "workflows.name": {"$ne": poonavision_name}},
+                {"$push": {"workflows": seed.model_dump()}}
+            )
+            doc = await db.settings.find_one({"id": "singleton"}, {"_id": 0})
+    # Refresh both managed MOSS graphs and replace any older Poonavision copies.
+    managed_names = {dirty_moss_name, poonavision_name}
+    managed_seeds = {w.name: w for w in _load_seed_workflows() if w.name in managed_names}
+    refreshed = []
+    changed = False
+    kept_poonavision_id = None
+    duplicate_ids = {}
+    poonavision_seed = managed_seeds.get(poonavision_name)
+    for saved in doc.get("workflows", []):
+        name = saved.get("name")
+        is_poonavision = "poonavision" in str(name or "").lower()
+        if is_poonavision:
+            if kept_poonavision_id is not None:
+                duplicate_ids[saved.get("id")] = kept_poonavision_id
+                changed = True
+                continue
+            kept_poonavision_id = saved.get("id")
+            if name != poonavision_name:
+                changed = True
+        seed = poonavision_seed if is_poonavision else managed_seeds.get(name)
+        if seed:
+            replacement = seed.model_dump()
+            replacement["id"] = saved.get("id") or replacement["id"]
+            refreshed.append(replacement)
+            if saved.get("json_str") != replacement.get("json_str") or saved.get("notes") != replacement.get("notes"):
+                changed = True
+        else:
+            refreshed.append(saved)
+    if changed:
+        updates = {"workflows": refreshed, "updated_at": now_iso()}
+        default_id = doc.get("default_workflow_id")
+        if default_id in duplicate_ids:
+            updates["default_workflow_id"] = duplicate_ids[default_id]
+        await db.settings.update_one({"id": "singleton"}, {"$set": updates})
+        doc = await db.settings.find_one({"id": "singleton"}, {"_id": 0})
+    # Add the creator-recommended shift-5 wrapper only to the exact legacy
+    # Dirty-Moss V2 graph. Seed installation above never replaces saved workflows.
+    dirty_moss_migrated = False
+    for saved_workflow in doc.get("workflows", []):
+        migrated_json = migrate_legacy_dirty_moss_sampling_graph(saved_workflow)
+        if migrated_json is None:
+            continue
+        await db.settings.update_one(
+            {"id": "singleton", "workflows": {"$elemMatch": {
+                "id": saved_workflow.get("id"), "json_str": saved_workflow.get("json_str")
+            }}},
+            {"$set": {"workflows.$.json_str": migrated_json, "updated_at": now_iso()}}
+        )
+        dirty_moss_migrated = True
+    if dirty_moss_migrated:
+        doc = await db.settings.find_one({"id": "singleton"}, {"_id": 0})
     if doc.get("wardrobe_catalog_version", 0) < 2:
         catalog = upgrade_wardrobe_catalog(doc.get("prompt_catalog"), doc.get("wardrobe_catalog_version", 0))
         await db.settings.update_one({"id": "singleton", "$or": [{"wardrobe_catalog_version": {"$exists": False}}, {"wardrobe_catalog_version": {"$lt": 2}}]}, {"$set": {"prompt_catalog": catalog, "wardrobe_catalog_version": 2}})
@@ -409,6 +538,14 @@ async def get_settings() -> Settings:
     if doc.get("character_vibe_version", 0) < 1:
         catalog = upgrade_character_vibes(doc.get("prompt_catalog"))
         await db.settings.update_one({"id": "singleton", "$or": [{"character_vibe_version": {"$exists": False}}, {"character_vibe_version": {"$lt": 1}}]}, {"$set": {"prompt_catalog": catalog, "character_vibe_version": 1}})
+        doc = await db.settings.find_one({"id": "singleton"}, {"_id": 0})
+    # Add the full-scene MOSS recipe without replacing any prompt-library edits.
+    catalog = doc.get("prompt_catalog") or {"sections": []}
+    sections = catalog.get("sections") if isinstance(catalog, dict) else None
+    if isinstance(sections, list) and not any(section.get("key") == "custom_scene_recipes" for section in sections if isinstance(section, dict)):
+        catalog = dict(catalog)
+        catalog["sections"] = [*sections, _moss_beauty_v2_prompt_section()]
+        await db.settings.update_one({"id": "singleton"}, {"$set": {"prompt_catalog": catalog, "updated_at": now_iso()}})
         doc = await db.settings.find_one({"id": "singleton"}, {"_id": 0})
     # Older installs could save Qwen3-VL as the general text assistant. Clear
     # that legacy pairing so text auto-detection can choose a lightweight
@@ -637,7 +774,7 @@ async def read_settings():
 @api.put("/settings", response_model=Settings)
 async def update_settings(body: Dict[str, Any] = Body(...)):
     current = (await get_settings()).model_dump()
-    allowed = {"builder_prompt_format", "media_library_url", "comfyui_url", "openrouter_api_key", "openrouter_model", "ai_provider", "ollama_url", "ollama_text_model", "ollama_vision_model",
+    allowed = {"builder_prompt_format", "media_library_url", "comfyui_url", "openrouter_api_key", "openrouter_model", "ai_provider", "ollama_url", "ollama_text_model", "ollama_vision_model", "queue_pause_high_vram",
                "image_workflow_json", "video_workflow_json",
                "positive_prompt_node_id", "negative_prompt_node_id",
                "default_workflow_id"}
@@ -762,7 +899,24 @@ class WorkflowUpsert(BaseModel):
 @api.get("/workflows")
 async def list_workflows():
     s = await get_settings()
-    return [w.model_dump() for w in s.workflows]
+    return [{**w.model_dump(), "capabilities": analyze_workflow_capabilities(w.json_str)} for w in s.workflows]
+
+
+class RenderQualityRatingBody(BaseModel):
+    rating: int = Field(ge=1, le=5)
+    note: str = Field(default="", max_length=500)
+
+
+@api.put("/renders/{rid}/quality-rating")
+async def save_render_quality_rating(rid: str, body: RenderQualityRatingBody):
+    render = await db.renders.find_one({"id": rid}, {"_id": 0, "id": 1})
+    if not render:
+        raise HTTPException(404, "Render not found")
+    patch = {"user_quality_rating": body.rating,
+             "user_quality_note": body.note.strip(),
+             "user_quality_rated_at": now_iso()}
+    await db.renders.update_one({"id": rid}, {"$set": patch})
+    return {"ok": True, **patch}
 
 
 @api.post("/workflows")
@@ -814,6 +968,33 @@ async def workflow_loras(wid: str):
     except Exception:
         return {"loras": []}
     return {"loras": _detect_loras(wf)}
+
+
+@api.post("/workflows/{wid}/validate")
+async def validate_saved_workflow(wid: str):
+    """Compare a saved API graph with the currently connected ComfyUI node schema."""
+    s = await get_settings()
+    wf_template = next((w for w in s.workflows if w.id == wid), None)
+    if not wf_template:
+        raise HTTPException(404, "The selected workflow no longer exists.")
+    try:
+        workflow = json.loads(wf_template.json_str or "")
+    except (TypeError, json.JSONDecodeError):
+        return {"workflow_id": wid, "workflow_name": wf_template.name,
+                **validate_workflow_graph(None, {})}
+
+    try:
+        async with httpx.AsyncClient(timeout=12.0) as hc:
+            response = await hc.get(f"{s.comfyui_url.rstrip('/')}/object_info")
+        response.raise_for_status()
+        object_info = response.json()
+    except Exception as exc:
+        raise HTTPException(502, f"Could not validate against ComfyUI: {exc}")
+
+    result = validate_workflow_graph(workflow, object_info)
+    result.update({"workflow_id": wid, "workflow_name": wf_template.name,
+                   "schema_source": "connected ComfyUI /object_info"})
+    return result
 
 
 @api.get("/comfyui/loras")
@@ -957,19 +1138,37 @@ async def reorder_workflows(body: Dict[str, List[str]] = Body(...)):
 async def seed_workflows():
     """Add missing bundled workflows and refresh existing bundled copies by name.
 
-    Existing workflow IDs and the user's default selection are preserved, so app
-    upgrades can ship corrected workflow JSON without creating duplicates.
+    Existing workflow IDs and the default selection are preserved, and older
+    or duplicate Poonavision entries are consolidated into the working graph.
     """
     s = await get_settings()
     bundled = _load_seed_workflows()
     bundled_by_name = {w.name: w for w in bundled}
     workflows = []
     updated = 0
+    removed_poonavision_duplicates = 0
+    poonavision_name = "MOSS Image · Fucktoy Poonavision V1 BF16 · Panavision Glamour"
+    poonavision_seed = bundled_by_name.get(poonavision_name)
+    kept_poonavision_id = None
+    duplicate_ids = {}
+    refresh_notes = {"MOSS Image · Dirty-Moss V2 · Photographic Realism", poonavision_name}
     for existing in s.workflows:
-        replacement = bundled_by_name.pop(existing.name, None)
+        is_poonavision = "poonavision" in existing.name.lower()
+        if is_poonavision:
+            if kept_poonavision_id is not None:
+                duplicate_ids[existing.id] = kept_poonavision_id
+                removed_poonavision_duplicates += 1
+                continue
+            kept_poonavision_id = existing.id
+        replacement = poonavision_seed if is_poonavision else bundled_by_name.get(existing.name)
+        if is_poonavision and existing.name != poonavision_name:
+            bundled_by_name.pop(poonavision_name, None)
+        else:
+            bundled_by_name.pop(existing.name, None)
         if replacement:
             replacement.id = existing.id
-            replacement.notes = existing.notes
+            if existing.name not in refresh_notes and not is_poonavision:
+                replacement.notes = existing.notes
             workflows.append(replacement)
             updated += 1
         else:
@@ -979,8 +1178,10 @@ async def seed_workflows():
     doc = {"workflows": [w.model_dump() for w in workflows], "updated_at": now_iso()}
     if not s.default_workflow_id and workflows:
         doc["default_workflow_id"] = workflows[0].id
+    elif s.default_workflow_id in duplicate_ids:
+        doc["default_workflow_id"] = duplicate_ids[s.default_workflow_id]
     await db.settings.update_one({"id": "singleton"}, {"$set": doc}, upsert=True)
-    return {"added": len(new), "updated": updated, "total": len(workflows)}
+    return {"added": len(new), "updated": updated, "removed_duplicates": removed_poonavision_duplicates, "total": len(workflows)}
 
 
 # ============================================================
@@ -1041,6 +1242,34 @@ async def comfyui_health():
             "last_response_at": comfy_health_state.get("last_response_at"),
             "error": str(e),
         }
+
+
+@api.get("/comfyui/resources")
+async def comfyui_resources():
+    """Read GPU memory and Ultra Studio queue counts for scheduling visibility."""
+    s = await get_settings()
+    try:
+        resources = await _read_comfy_resource_data(s.comfyui_url)
+    except Exception as exc:
+        raise HTTPException(502, f"Could not read ComfyUI GPU resources: {exc}")
+    active = await db.render_queue.count_documents({"status": {"$in": ["dispatching", "running"]}})
+    queued = await db.render_queue.count_documents({"status": "queued"})
+    return {
+        **resources,
+        "sampled_at": now_iso(),
+        "queue": {
+            "active_jobs": active,
+            "queued_jobs": queued,
+            "dispatch_policy": "one Ultra Studio job at a time",
+        },
+    }
+
+
+async def _read_comfy_resource_data(base_url: str) -> Dict[str, Any]:
+    async with httpx.AsyncClient(timeout=8.0) as hc:
+        response = await hc.get(f"{base_url.rstrip('/')}/system_stats")
+    response.raise_for_status()
+    return summarize_comfy_resources(response.json())
 
 
 @api.get("/comfyui/media")
@@ -1593,6 +1822,11 @@ class DispatchBody(BaseModel):
     video_fps: int = 24
     video_width: int = 640
     video_height: int = 640
+    video_sequence_id: Optional[str] = Field(default=None, max_length=120)
+    video_sequence_label: Optional[str] = Field(default=None, max_length=80)
+    video_clip_id: Optional[str] = Field(default=None, max_length=120)
+    video_clip_label: Optional[str] = Field(default=None, max_length=80)
+    video_clip_index: Optional[int] = Field(default=None, ge=0, le=19)
 
 
 def _combo_options(object_info: Dict[str, Any], node_type: str, input_name: str) -> List[str]:
@@ -1726,6 +1960,37 @@ async def _inject_selected_lora(
         selected_strength = signed_strength(strength, max_strength)
     except ValueError as exc:
         return None, 0, str(exc)
+
+    # Exact Gallery recipes can restore a LoRA that is already part of the
+    # selected graph (Golden Chroma is the known case). Reuse that graph node
+    # instead of silently applying the same adapter a second time.
+    requested_key = _normalized_lora_name(resolved)
+    embedded = [
+        node for node in workflow.values()
+        if isinstance(node, dict)
+        and "lora" in str(node.get("class_type", "")).lower()
+        and isinstance(node.get("inputs"), dict)
+        and _normalized_lora_name(str(node["inputs"].get("lora_name", ""))) == requested_key
+    ]
+    if embedded:
+        active = [
+            node for node in embedded
+            if isinstance(node["inputs"].get("strength_model"), (int, float))
+            and node["inputs"]["strength_model"] != 0
+        ]
+        if len(active) > 1:
+            return None, 0, (
+                f"{requested_name} is already enabled more than once in this workflow. "
+                "Remove the duplicate graph entries or choose a different LoRA."
+            )
+        target = active[0] if active else embedded[0]
+        if not isinstance(target["inputs"].get("strength_model"), (int, float)):
+            return None, 0, (
+                f"{requested_name} is embedded in this workflow but its strength cannot be safely edited."
+            )
+        target["inputs"]["strength_model"] = selected_strength
+        return resolved, 1, None
+
     by_source: Dict[tuple[str, int], str] = {}
     injected = 0
     for target_id, model_ref in targets:
@@ -2009,6 +2274,11 @@ async def _perform_dispatch(body: "DispatchBody", queue_id: Optional[str] = None
         prompt_negative=body.prompt_negative,
         workflow_type=wf_template.kind if wf_template else body.workflow_type,
         hidden_from_gallery=bool(body.hidden_from_gallery),
+        video_sequence_id=body.video_sequence_id,
+        video_sequence_label=body.video_sequence_label,
+        video_clip_id=body.video_clip_id,
+        video_clip_label=body.video_clip_label,
+        video_clip_index=body.video_clip_index,
     )
 
     if wf_template:
@@ -2402,8 +2672,9 @@ async def _perform_dispatch(body: "DispatchBody", queue_id: Optional[str] = None
         latent_patched = False
         if is_ltx:
             frames, fps = patch_ltx_video(workflow, requested_frames, fps, body.video_width, body.video_height)
-            body.video_frames, body.video_fps = frames, fps
             latent_patched = any(node.get("class_type") == "EmptyLTXVLatentVideo" for node in workflow.values() if isinstance(node, dict))
+        body.video_frames, body.video_fps = frames, fps
+        r.video_frames, r.video_fps = frames, fps
 
         for node in workflow.values():
             if not isinstance(node, dict):
@@ -2546,7 +2817,8 @@ async def _perform_dispatch(body: "DispatchBody", queue_id: Optional[str] = None
     mapped = {"positive": False, "negative": False}
     if pos_id and pos_id in workflow and "inputs" in workflow[pos_id]:
         inputs = workflow[pos_id]["inputs"]
-        key = "text" if "text" in inputs else "prompt" if "prompt" in inputs else None
+        preferred_key = wf_template.positive_input_key if wf_template else ""
+        key = preferred_key if preferred_key in inputs else "text" if "text" in inputs else "prompt" if "prompt" in inputs else None
         if key:
             inputs[key] = positive_text
             mapped["positive"] = True
@@ -2773,6 +3045,11 @@ async def _enqueue_render(body: DispatchBody, queue_id: Optional[str] = None) ->
         "character_id": body.character_id,
         "shoot_id": body.shoot_id,
         "shoot_frame_index": body.shoot_frame_index,
+        "video_sequence_id": body.video_sequence_id,
+        "video_sequence_label": body.video_sequence_label,
+        "video_clip_id": body.video_clip_id,
+        "video_clip_label": body.video_clip_label,
+        "video_clip_index": body.video_clip_index,
         "render_id": None,
         "error": None,
         "attempts": 0,
@@ -3524,10 +3801,25 @@ async def retry_queue_job(qid: str):
         "finished_at": None,
         "updated_at": now_iso(),
         "connection_wait": False, "connection_error": None,
+        "gpu_wait": False, "gpu_wait_reason": None, "gpu_wait_override": False,
         "attempts": int(job.get("attempts", 0)) + 1,
     }
     await db.render_queue.update_one({"id": qid}, {"$set": patch})
     job.update(patch)
+    return await _queue_view(job)
+
+
+@api.post("/queue/{qid}/dispatch-anyway")
+async def dispatch_queued_job_anyway(qid: str):
+    job = await db.render_queue.find_one({"id": qid}, {"_id": 0})
+    if not job:
+        raise HTTPException(404, "Queue job not found")
+    if job.get("status") != "queued":
+        raise HTTPException(409, "Only a waiting queue job can be dispatched")
+    await db.render_queue.update_one({"id": qid, "status": "queued"}, {"$set": {
+        "gpu_wait_override": True, "gpu_wait": False,
+        "gpu_wait_reason": "Dispatch override requested", "updated_at": now_iso()}})
+    job.update(gpu_wait_override=True, gpu_wait=False, gpu_wait_reason="Dispatch override requested")
     return await _queue_view(job)
 
 
@@ -4092,6 +4384,20 @@ async def _render_queue_worker():
             if not queued:
                 await asyncio.sleep(1.0)
                 continue
+            schedule_settings = await get_settings()
+            if schedule_settings.queue_pause_high_vram and not queued.get("gpu_wait_override"):
+                try:
+                    resources = await _read_comfy_resource_data(schedule_settings.comfyui_url)
+                except Exception as exc:
+                    # Unknown telemetry must not strand work; ComfyUI will report a real OOM if one occurs.
+                    logger.warning("GPU scheduling telemetry unavailable; dispatching queued work: %s", exc)
+                    resources = {"devices": []}
+                if should_defer_dispatch(resources, enabled=True):
+                    reason = "Waiting for VRAM pressure to ease on all ComfyUI GPUs, or choose Dispatch anyway in the queue."
+                    await db.render_queue.update_one({"id": queued["id"], "status": "queued"}, {"$set": {
+                        "gpu_wait": True, "gpu_wait_reason": reason, "updated_at": now_iso()}})
+                    await asyncio.sleep(5.0)
+                    continue
             connection = await comfyui_health()
             if not connection.get("online"):
                 await db.render_queue.update_one({"id": queued["id"], "status": "queued"},
@@ -4100,7 +4406,9 @@ async def _render_queue_worker():
                 continue
             claimed = await db.render_queue.update_one(
                 {"id": queued["id"], "status": "queued"},
-                {"$set": {"status": "dispatching", "connection_wait": False, "connection_error": None, "started_at": now_iso(), "updated_at": now_iso()}},
+                {"$set": {"status": "dispatching", "connection_wait": False, "connection_error": None,
+                          "gpu_wait": False, "gpu_wait_reason": None, "gpu_wait_override": False,
+                          "started_at": now_iso(), "updated_at": now_iso()}},
             )
             if not claimed.modified_count:
                 continue
@@ -4147,6 +4455,7 @@ class ShootFrame(BaseModel):
     scene_direction: str = ""
     shot_label: str = ""
     outfit_overrides: Dict[str, Any] = Field(default_factory=dict)  # partial wardrobe overrides
+    feet_overrides: Dict[str, Any] = Field(default_factory=dict)  # per-frame footwear, hosiery and cosmetic styling
     face_overrides: Dict[str, Any] = Field(default_factory=dict)
     pose_overrides: Dict[str, Any] = Field(default_factory=dict)
     camera_overrides: Dict[str, Any] = Field(default_factory=dict)
@@ -4224,6 +4533,9 @@ def _apply_frame_to_dna(dna: Dict[str, Any], frame: Dict[str, Any], lock_scenari
             })
         for k, v in outfit.items():
             out["wardrobe"][k] = v
+    feet = frame.get("feet_overrides") or {}
+    if feet:
+        out.setdefault("feet", {}).update(feet)
     if outfit.get("exposure_mode") and out.get("wardrobe", {}).get("outfit_set") and out["wardrobe"].get("outfit_mode") != "custom":
         out["wardrobe"]["outfit_mode"] = "full"
     if outfit.get("garment_color") and out.get("wardrobe", {}).get("outfit_set"):
@@ -4331,8 +4643,8 @@ async def _run_shoot_background(shoot_id: str):
 
 @api.post("/shoots")
 async def create_shoot(body: ShootCreateBody, background_tasks: BackgroundTasks):
-    if body.count < 1 or body.count > 40:
-        raise HTTPException(400, "count must be between 1 and 40")
+    if body.count < 1 or body.count > 120:
+        raise HTTPException(400, "count must be between 1 and 120")
     if not body.frames or len(body.frames) != body.count:
         raise HTTPException(400, "frames list length must equal count")
     char = await db.characters.find_one({"id": body.character_id}, {"_id": 0})
@@ -4380,6 +4692,7 @@ async def create_shoot(body: ShootCreateBody, background_tasks: BackgroundTasks)
             shot_label=str(f.get("shot_label") or "")[:200],
             camera_overrides=f.get("camera_overrides") or {},
             outfit_overrides=f.get("outfit_overrides") or {},
+            feet_overrides=f.get("feet_overrides") or {},
             face_overrides=f.get("face_overrides") or {},
             pose_overrides=f.get("pose_overrides") or {},
             lighting_overrides=f.get("lighting_overrides") or {},
@@ -4628,6 +4941,10 @@ class ShootPlanBody(BaseModel):
     catalog: Dict[str, List[str]] = Field(default_factory=dict)
     current_frames: List[Dict[str, str]] = Field(default_factory=list)
     shot_numbers: List[int] = Field(default_factory=list)
+    chapter: str = Field(default="", max_length=160)
+    chapter_position: int = Field(default=1, ge=1, le=120)
+    total_shots: int = Field(default=20, ge=1, le=120)
+    continuity_context: str = Field(default="", max_length=2400)
 
 
 @api.post("/ai/shoot-plan")
@@ -4636,6 +4953,8 @@ async def ai_shoot_plan(body: ShootPlanBody):
         raise HTTPException(400, "Describe the shoot first")
     if body.shot_numbers and (len(body.shot_numbers) != body.count or len(set(body.shot_numbers)) != body.count or any(n < 1 or n > 20 for n in body.shot_numbers)):
         raise HTTPException(400, "Shot numbers must identify each requested card")
+    if body.chapter_position > body.total_shots:
+        raise HTTPException(400, "Chapter position cannot exceed the total shoot length")
     character = await db.characters.find_one({"id": body.character_id}, {"_id": 0})
     workflow = await db.workflows.find_one({"id": body.workflow_id}, {"_id": 0})
     if not character or not workflow:
@@ -4644,27 +4963,40 @@ async def ai_shoot_plan(body: ShootPlanBody):
         raise HTTPException(400, "Choose a text-to-image workflow for the shoot planner")
     system = (
         "Plan editable photographic shot cards for the supplied saved character(s). "
-        "Preserve all identities, ages, body traits, subject count and unrequested clothing. "
+        "Treat workflow.capabilities as a hard boundary: only plan controls and reference modes the graph exposes; never invent node IDs, sampler settings, LoRA slots, or rendering features. "
+        "User-rated examples are advisory preferences for this same character and workflow. Use high-rated examples as style guidance and avoid low-rated patterns only when relevant; do not copy an entire prompt or change locked selections. "
+        "Preserve all identities, ages, body traits, subject count and unrequested clothing. Treat coverage, wardrobe_action, and foot_direction included in current_frames as fixed notes, not editable response fields. "
         "Use only the supplied control names and exact catalog values; empty string keeps the saved setting. "
         "Do not add people or change the workflow, model, LoRAs, seed, or clothing coverage. "
         "When lock_scenario is true return empty environment and background. "
         "Prefer varied poses, expressions and framing when planning a new shoot. "
-        "When revising current_frames, preserve every unmentioned setting. "
+        "When revising current_frames, preserve every unmentioned setting. Use the chapter and continuity context to vary shots while keeping the story coherent. "
         "Return ONLY compact JSON {\"frames\":[{...}]} in the supplied shot_numbers order, with no commentary. "
-        "Fields: pose_action, framing, view, camera_height, expression, outfit_preset, outfit_color, lighting_source, "
+        "Fields: pose_action, framing, view, camera_height, lens, expression, outfit_preset, outfit_color, lighting_source, "
         "lighting_temperature, environment, background. Background is a short description; "
         "all other fields must match the catalog. Omit unchanged fields to keep the reply short."
     )
+    workflow_capabilities = analyze_workflow_capabilities(workflow.get("json_str") or "")
+    rated_examples = rated_recipe_examples(await db.renders.find(
+        {"character_id": body.character_id, "workflow_id": body.workflow_id,
+         "user_quality_rating": {"$gte": 1, "$lte": 5}},
+        {"_id": 0, "user_quality_rating": 1, "workflow_name": 1,
+         "prompt_positive": 1, "user_quality_note": 1}
+    ).sort("user_quality_rated_at", -1).to_list(length=12))
     frames, warnings = [], []
     # Small batches fit the configured local assistant's JSON output budget.
     for start in range(0, body.count, 4):
         batch_count = min(4, body.count - start)
         context = {
             "instruction": body.instruction, "shot_count": batch_count,
+            "chapter": body.chapter, "chapter_position": body.chapter_position + start,
+            "total_shots": body.total_shots, "continuity_context": body.continuity_context,
             "shot_numbers": (body.shot_numbers or list(range(1, body.count + 1)))[start:start + batch_count],
             "total_requested_shots": body.count,
             "lock_scenario": body.lock_scenario, "catalog": body.catalog,
-            "workflow": {k: workflow.get(k) for k in ("name", "kind", "prompt_style")},
+            "workflow": {**{k: workflow.get(k) for k in ("id", "name", "kind", "prompt_style", "edit_variant")},
+                         "capabilities": workflow_capabilities},
+            "user_rated_examples": rated_examples,
             "subjects": character.get("subjects") or [{"dna": character.get("dna", {})}],
             "current_frames": body.current_frames[start:start + batch_count],
             "previous_shots": frames,
@@ -5485,11 +5817,7 @@ app.include_router(media_library_router)
 app.add_middleware(AssistantResearchMiddleware)
 app.add_middleware(
     CORSMiddleware,
-    allow_credentials=True,
-    allow_origins=os.environ.get("CORS_ORIGINS", "*").split(","),
-    allow_methods=["*"],
-    allow_headers=["*"],
-    expose_headers=["X-Ultra-Research-Result"],
+    **cors_middleware_options(),
 )
 
 

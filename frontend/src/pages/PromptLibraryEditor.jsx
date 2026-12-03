@@ -6,6 +6,8 @@ import {COVERAGE_BEHAVIORS} from '@/lib/wardrobeNudity';
 import {simpleCoverageOptions} from '@/lib/simpleCoverage';
 import BulkChoiceEditor from '@/components/BulkChoiceEditor';
 import BulkCategoryEditor from '@/components/BulkCategoryEditor';
+import BatchPromptImport from '@/components/BatchPromptImport';
+import {exportPromptBatch} from '@/lib/batchPromptImport';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { endpoints } from '@/lib/api';
@@ -66,6 +68,8 @@ export default function PromptLibraryEditor() {
   const [promptPreview,setPromptPreview]=useState(null);
   const [previewWorkflow,setPreviewWorkflow]=useState('Moss Image FinalCut Universal FP8');
   const [provider,setProvider]=useState('AI'), [suggestion,setSuggestion]=useState(null);
+  const [showBatchImport,setShowBatchImport]=useState(false);
+  const [exportCategory,setExportCategory]=useState('*'), [exportSubcategory,setExportSubcategory]=useState('*');
   useEffect(() => {let live=true; endpoints.settings().then(settings => {
     if(!live)return;
     const config=settings.prompt_catalog || {sections:[]};setDraft(config);setSaved(config);setLoaded(true);
@@ -114,6 +118,13 @@ export default function PromptLibraryEditor() {
     } catch(err) {setError(err.message || 'Could not import content pack.');}
   };
   const backup = () => {const blob=new Blob([JSON.stringify(exportPromptLibrary(LIBRARY_SECTIONS,draft),null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download='ultra-studio-prompt-library.json';link.click();URL.revokeObjectURL(url);};
+  const exportAiBatch = () => {
+    const data=exportPromptBatch(sections,exportCategory,exportSubcategory);
+    data.instructions='Improve each prompt for clear, model-readable image-generation wording. Keep every id, category, subcategory, label, group, array order, and JSON structure unchanged. Edit only the prompt field. Return the complete JSON object without markdown.';
+    const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');
+    link.href=url;link.download=`ultra-studio-prompts-${exportCategory==='*'?'all':exportCategory}${exportSubcategory==='*'?'':`-${exportSubcategory}`}.json`;link.click();URL.revokeObjectURL(url);
+    setMessage(`Exported ${data.prompts.length} prompts in a round-trip AI batch file.`);
+  };
   const restore = async event => {const file=event.target.files?.[0];event.target.value='';if(!file)return;
     try {if(file.size>PROMPT_LIBRARY_FILE_LIMIT)throw new Error('Backup is too large (maximum 2 MB).');const config=parsePromptLibraryBackup(await file.text(),file.size);
       if(!Array.isArray(config.sections) || config.sections.some(section => !section?.key || !section?.title || !Array.isArray(section.fields) || section.fields.some(field => !field?.key || !field?.label || !Array.isArray(field.options))))throw new Error('Choose a valid prompt library backup.');
@@ -137,12 +148,27 @@ export default function PromptLibraryEditor() {
       <button className={buttonClass} disabled={busy || !dirty} onClick={save}>Save library</button>
       <button className={buttonClass} disabled={busy || !dirty} onClick={() => {setDraft(saved);chooseSection(LIBRARY_SECTIONS[0].key);setMessage('Unsaved edits discarded.');setSuggestion(null);}}>Discard edits</button>
       <button className={buttonClass} disabled={busy} onClick={backup}>Download backup</button>
+      <button className={buttonClass} disabled={busy} onClick={()=>setShowBatchImport(value=>!value)}>Batch import prompts</button>
       <button className={buttonClass} disabled={busy} onClick={downloadPack}>Export category pack</button>
       <label className={buttonClass}>Import content pack<input aria-label="Import content pack" type="file" accept="application/json,.json" disabled={busy} onChange={importPack} className="hidden"/></label>
       <label className={buttonClass}>Restore backup<input aria-label="Restore backup" type="file" accept="application/json,.json" disabled={busy} onChange={restore} className="hidden"/></label>
       <button className={buttonClass} disabled={busy} onClick={() => {setDraft({sections:[]});setSectionKey(LIBRARY_SECTIONS[0].key);setFieldKey(LIBRARY_SECTIONS[0].fields[0].key);setMessage('Default library staged. Save to apply this reset.');setSuggestion(null);}}>Restore defaults</button>
       <span className="self-center text-xs text-zinc-500">{dirty?'Unsaved changes':'Saved library'}</span>
     </div>
+    <section className="pane space-y-3 p-4" aria-label="Export prompts for external AI editing">
+      <h2 className="font-semibold text-cyan-200">Prepare prompts for external AI editing</h2>
+      <p className="text-xs text-zinc-400">Export every prompt or narrow the file to one category and subcategory. The JSON includes stable prompt IDs and a return instruction so an external AI can revise only the wording. Reimport the edited file with Batch import prompts, review the matches, then Save library.</p>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="text-xs">Prompt set<select aria-label="Export prompt category" className={fieldClass} value={exportCategory} onChange={event=>{setExportCategory(event.target.value);setExportSubcategory('*');}}><option value="*">All prompt categories</option>{sections.map(item=><option key={item.key} value={item.key}>{item.title}</option>)}</select></label>
+        <label className="text-xs">Subcategory<select aria-label="Export prompt subcategory" className={fieldClass} value={exportSubcategory} onChange={event=>setExportSubcategory(event.target.value)}><option value="*">All subcategories</option>{(sections.find(item=>item.key===exportCategory)?.fields||[]).map(item=><option key={item.key} value={item.key}>{item.label}</option>)}</select></label>
+        <button type="button" className={buttonClass} disabled={busy||!exportPromptBatch(sections,exportCategory,exportSubcategory).prompts.length} onClick={exportAiBatch}>Export AI editing batch</button>
+        <span className="self-center text-xs text-zinc-500">{exportPromptBatch(sections,exportCategory,exportSubcategory).prompts.length} prompts</span>
+      </div>
+    </section>
+    {showBatchImport&&<BatchPromptImport catalog={draft} sections={sections} onClose={()=>setShowBatchImport(false)} onApply={result=>{
+      setDraft(result.catalog);setPromptPreview(null);setSuggestion(null);setError('');
+      setMessage(`Batch staged: ${result.added} prompts added, ${result.updated} matching prompts updated, ${result.skipped} skipped. Review and Save library to apply.`);
+    }}/>}
     <section className="pane space-y-2 p-4" aria-label="Content manager quick start">
       <h2 className="text-sm font-semibold text-cyan-200">Add your own poses and clothing</h2>
       <p className="text-xs text-zinc-400">Choose a category, open a subcategory, and select Add choice. Give it a display name and describe the visual result in Prompt keywords. Use Group to organize options into tabs. Save library when finished; new selections appear in the builder without changing application code.</p>
@@ -186,7 +212,8 @@ export default function PromptLibraryEditor() {
             {(currentOption ? [currentOption] : []).map(option => <div key={option.value} className={`space-y-2 rounded-lg border hairline p-3 ${browseLevel==='choices'?'hidden md:block':'block'}`}>
               <label className="block">Display name<input aria-label={`Display name ${option.value}`} className={fieldClass} value={option.label} onChange={event => changeOption(option.value,{label:event.target.value})}/></label>
               <label className="block">Group<input aria-label={`Group ${option.value}`} className={fieldClass} value={option.group || ''} onChange={event => changeOption(option.value,{group:event.target.value})}/></label>
-              <label className="block">Prompt keywords<textarea aria-label={`Keywords ${option.value}`} className={fieldClass} rows={2} value={option.keywords || defaultKeywords(option)} onChange={event => changeOption(option.value,{keywords:event.target.value})}/></label>
+              {sectionKey.startsWith('custom_') && <label className="block">Prompt behavior<select aria-label={`Prompt behavior ${option.value}`} className={fieldClass} value={option.prompt_mode || 'append'} onChange={event=>changeOption(option.value,{prompt_mode:event.target.value})}><option value="append">Add to selected character details</option><option value="replace">Use as the complete image prompt</option></select><span className="block text-xs text-zinc-400">Complete prompt mode sends this wording as the full positive prompt. Wildcard alternatives such as {'{red|blue}'} are expanded only by workflows that include a compatible wildcard processor.</span></label>}
+              <label className="block">Prompt keywords<textarea aria-label={`Keywords ${option.value}`} className={fieldClass} rows={option.prompt_mode==='replace' ? 14 : 2} maxLength={12000} value={option.keywords || defaultKeywords(option)} onChange={event => changeOption(option.value,{keywords:event.target.value})}/></label>
               {sectionKey==='wardrobe' && fieldKey==='exposure_mode' && option.value.startsWith('custom_') && <label className="block">Coverage behavior<select aria-label={`Coverage behavior ${option.value}`} className={fieldClass} value={option.coverage_mode || 'use selected outfit'} onChange={event=>changeOption(option.value,{coverage_mode:event.target.value})}>{COVERAGE_BEHAVIORS.map(mode=><option key={mode} value={mode}>{mode}</option>)}</select><span className="block text-xs text-zinc-400">Controls which selected garments stay active. Keywords describe the desired look. Replace outfit uses your wording in place of the selected outfit; topless and bottomless replace the corresponding garment fields. Use Custom outfit mode to preserve specific remaining garments when removing only a top or bottom.</span></label>}
               <ContentChoiceVisualEditor option={option} onChange={patch => changeOption(option.value,patch)}/>
               <label className="block">Compact wording<textarea aria-label={`Compact wording ${option.value}`} className={fieldClass} rows={2} maxLength={500} placeholder="Optional concise description that retains every detail" value={option.short || ''} onChange={event => changeOption(option.value,{short:event.target.value})}/></label>

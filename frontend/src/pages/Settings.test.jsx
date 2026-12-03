@@ -1,11 +1,18 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
+import { endpoints } from "@/lib/api";
 import Settings from "./Settings";
 jest.mock('react-router-dom', () => ({Link: ({to, children, ...props}) => <a href={to} {...props}>{children}</a>}), {virtual: true});
 jest.mock('@/components/WebResearchSettings', () => () => <div>Optional web research</div>);
+jest.mock('@/lib/api', () => ({ endpoints: { validateWorkflow: jest.fn() } }));
 
 const mockMutate = jest.fn();
 let mockOllamaModels = [];
+let mockComfyResources = {
+  devices: [{ index: 0, name: "RTX 4070 SUPER", type: "cuda", vram_total: 12 * 1024 ** 3,
+    vram_free: 8 * 1024 ** 3, vram_used: 4 * 1024 ** 3, vram_used_percent: 33.3, pressure: "normal" }],
+  queue: { active_jobs: 1, queued_jobs: 2 },
+};
 const mockWorkflows = [
   { id: "base", name: "Krea 2 Turbo", kind: "image", prompt_style: "krea2", json_str: "{}" },
   { id: "style", name: "Krea 2 Turbo · Private Magazine", kind: "krea_style", prompt_style: "krea2", json_str: "{}" },
@@ -14,6 +21,7 @@ const mockWorkflows = [
 jest.mock("@tanstack/react-query", () => ({
   useQuery: ({ queryKey }) => ({
     data: queryKey[0] === "workflows" ? mockWorkflows
+      : queryKey[0] === "comfy-resources" ? mockComfyResources
       : queryKey[0] === "settings" ? { default_workflow_id: "base", comfyui_url: "http://localhost:8188", ai_provider: "ollama" }
         : { online: true, models: mockOllamaModels },
     refetch: jest.fn(),
@@ -91,6 +99,53 @@ test("Settings exposes a compact navigator for the major configuration areas", (
     expect(nav.querySelector(`a[href="#${id}"]`)).not.toBeNull();
     expect(container.querySelector(`#${id}`)).not.toBeNull();
   }
+  act(() => root.unmount());
+});
+
+test("GPU-aware queue hold is opt-in and saved as a setting", () => {
+  global.IS_REACT_ACT_ENVIRONMENT = true;
+  mockMutate.mockClear();
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  act(() => root.render(<Settings />));
+  const policy = container.querySelector('[data-testid="input-pause-high-vram"]');
+  expect(policy.checked).toBe(false);
+  act(() => policy.click());
+  expect(policy.checked).toBe(true);
+  act(() => container.querySelector('[data-testid="btn-save-gpu-scheduling"]').click());
+  expect(mockMutate).toHaveBeenLastCalledWith({ queue_pause_high_vram: true });
+  act(() => root.unmount());
+});
+
+test("saved workflow can be checked against the connected ComfyUI schema", async () => {
+  global.IS_REACT_ACT_ENVIRONMENT = true;
+  endpoints.validateWorkflow.mockResolvedValueOnce({
+    compatible: true,
+    checked_nodes: 4,
+    issues: [],
+    schema_source: "connected ComfyUI /object_info",
+  });
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  act(() => root.render(<Settings />));
+  act(() => container.querySelector('[data-testid="workflow-row-base"] button.flex-1').click());
+  await act(async () => {
+    container.querySelector('[data-testid="btn-workflow-validate-base"]').click();
+    await Promise.resolve();
+  });
+  expect(endpoints.validateWorkflow).toHaveBeenCalledWith("base");
+  expect(container.querySelector('[data-testid="workflow-validation-base"]').textContent).toContain("Graph compatible · 4 nodes checked");
+  act(() => root.unmount());
+});
+
+test("Settings reports GPU memory and serialized queue status from ComfyUI", () => {
+  global.IS_REACT_ACT_ENVIRONMENT = true;
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  act(() => root.render(<Settings />));
+  expect(container.querySelector('[data-testid="comfy-resource-panel"]').textContent).toContain("RTX 4070 SUPER");
+  expect(container.querySelector('[data-testid="comfy-resource-panel"]').textContent).toContain("8.0 GB free");
+  expect(container.querySelector('[data-testid="comfy-resource-panel"]').textContent).toContain("1 active · 2 waiting");
   act(() => root.unmount());
 });
 

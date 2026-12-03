@@ -71,7 +71,7 @@ test('selection summary reacts to controls, direct generate uses shared dispatch
   const generate = () => [...container.querySelectorAll('button')].find(button => button.textContent.includes('Generate photoshoot'));
   act(() => generate().click()); expect(onGenerate).toHaveBeenCalledTimes(1);
   act(() => root.render(<BatchVariationControl {...props} onGenerate={onGenerate} smartOptions={{ expression: true }} smartStrength="subtle" />));
-  expect(container.querySelector('[data-testid="smart-shoot-ready"]').textContent).toContain('Vary: Expression');
+  expect(container.querySelector('[data-testid="smart-shoot-ready"]').textContent).toContain('Vary: Pose, Camera, Framing, Expression.');
   expect(container.querySelector('[data-testid="smart-shoot-ready"]').textContent).toContain('subtle');
   act(() => root.render(<BatchVariationControl {...props} onGenerate={onGenerate} generateBlockedReason="Choose a workflow." />));
   expect(generate().disabled).toBe(true); expect(container.textContent).toContain('Choose a workflow.');
@@ -105,6 +105,22 @@ test("mobile Smart Photoshoot keeps primary controls and planned shots accessibl
   act(() => root.unmount());
 });
 
+
+test("adult editorial director exposes coordinated wardrobe, foot, scene and lighting controls", () => {
+  global.IS_REACT_ACT_ENVIRONMENT = true;
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  act(() => root.render(<BatchVariationControl {...props} smartPreset="heels_editorial" />));
+
+  expect(container.textContent).toContain("Look direction: Black lace, seamed hosiery and pointed stilettos");
+  expect(container.textContent).toContain("Your saved character and original wardrobe stay unchanged.");
+  for (const label of ["Wardrobe look", "Foot styling", "Scene", "Lighting"]) {
+    const choice = [...container.querySelectorAll("label")].find(node => node.textContent.includes(label));
+    expect(choice).toBeTruthy();
+    expect(choice.querySelector("input").checked).toBe(true);
+  }
+  act(() => root.unmount());
+});
 
 test("shot controls call the shared planner and kept shots cannot be redone", () => {
   global.IS_REACT_ACT_ENVIRONMENT = true;

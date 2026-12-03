@@ -7,6 +7,17 @@ export const EXPOSURE_CHOICES = [
 
 export const COVERAGE_BEHAVIORS = [...EXPOSURE_CHOICES, 'replace outfit', 'topless', 'bottomless', 'topless and barefoot', 'hosiery only', 'heels only', 'jewelry only'];
 
+// Some coverage behaviors describe an appearance and can combine with a
+// garment state (for example, wet fabric with an unbuttoned shirt). Others
+// control garment position or removal themselves, so a separate state would
+// contradict the coverage selection.
+const STATE_CONTROLLING_COVERAGE = new Set([
+  'lingerie showing', 'lingerie only', 'open or shifted outfit', 'partially nude',
+  'nude', 'replace outfit', 'topless', 'bottomless', 'topless and barefoot',
+  'hosiery only', 'heels only', 'jewelry only',
+]);
+export const coverageControlsClothingState = wardrobe => STATE_CONTROLLING_COVERAGE.has(wardrobeNudity(wardrobe).mode);
+
 export function withCoveragePrompt(wardrobe = {}, config) {
   const option = coverageOption(wardrobe.exposure_mode, config);
   if (!option) return {...wardrobe, _exposurePrompt:{mode:wardrobe.exposure_mode, missing:true}};
@@ -25,17 +36,15 @@ export function coverageBehavior(wardrobe) {
 
 export const EXPOSURE_PROMPTS = {
   "use selected outfit": "",
-  "slightly revealing": "selected outfit with modestly revealing coverage",
-  "revealing outfit": "revealing clothing with some skin visible",
-  "lingerie showing": "selected outfit open enough to reveal lingerie underneath",
-  "lingerie only": "lingerie only, no outer clothing",
-  "open or shifted outfit": "partially nude, selected outfit worn open or shifted to expose skin",
-  "partially nude": "partially nude, some clothing remains on the body covering part of it, never fully undressed",
+  "slightly revealing": "selected outfit remains on and correctly worn, a modest neckline or leg reveal, chest and pelvis remain covered",
+  "revealing outfit": "selected outfit remains on with a clearly deep neckline, a cutout, a high slit, or exposed shoulders; chest and pelvis remain covered",
+  "lingerie showing": "outer outfit visibly open with a coordinated lingerie top and bottom clearly visible underneath",
+  "lingerie only": "coordinated lingerie set only; remove dresses, shirts, pants, and all outer layers",
+  "open or shifted outfit": "selected outfit worn open or shifted; clearly displace fabric at one area while other garments remain on",
+  "partially nude": "one or more garments removed; substantial clothing remains on and chest and pelvis stay covered, never fully undressed",
   nude: "fully nude, no clothing except selected accessories and hosiery",
 };
 export function wardrobeExposure(wardrobe = {}) {
-  if (wardrobe.set_lingerie_mode === 'none' && (wardrobe.outfit_mode === 'full' || (!wardrobe.outfit_mode && wardrobe.outfit_set))
-      && ['lingerie showing', 'lingerie only'].includes(coverageBehavior(wardrobe))) return 'use selected outfit';
   if (EXPOSURE_CHOICES.includes(wardrobe.exposure_mode)) return wardrobe.exposure_mode;
   if (String(wardrobe.exposure_mode || '').startsWith('custom_') && !wardrobe._exposurePrompt?.missing && (coverageOption(wardrobe.exposure_mode) || wardrobe._exposurePrompt?.mode === wardrobe.exposure_mode)) return wardrobe.exposure_mode;
   // Interpret saved recipes without mutating them. New selections override these fields.

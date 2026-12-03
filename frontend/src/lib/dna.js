@@ -22,37 +22,66 @@ import { expandPrompt } from "@/lib/promptMap";
 import { implantVisualPrompt } from "@/lib/implantVisualScale";
 import { wardrobeNudity } from "@/lib/wardrobeNudity";
 
+const uniqueOptionGroups = groups => {
+  const result = [];
+  const byName = new Map();
+  const seen = new Set();
+  groups.forEach(group => {
+    let merged = byName.get(group.name);
+    if (!merged) {
+      merged = {name:group.name, options:[]};
+      byName.set(group.name, merged);
+      result.push(merged);
+    }
+    group.options.forEach(option => {
+      if (seen.has(option)) return;
+      seen.add(option);
+      merged.options.push(option);
+    });
+  });
+  return result;
+};
+
 export const SECTIONS = [
   {
     key: "identity",
     title: "Identity",
     fields: [
-      { key: "gender", type: "chips", label: "Gender", options: ["female", "male"] },
+      { key: "gender", type: "chips", label: "Gender", options: ["female", "male", "non-binary", "androgynous"] },
+      { key: "presentation", type: "chips", label: "Presentation", help: "Optional visual presentation cue. This does not change the selected gender.", options: ["feminine-presenting", "masculine-presenting", "androgynous-presenting", "softly feminine", "boldly feminine", "softly masculine", "gender-neutral styling"] },
       { key: "age", type: "slider", label: "Age (adult)", min: 18, max: 80, step: 1, defaultValue: 30, help: "Changing age updates skin texture automatically. New images use age-specific facial detail; hair color and cosmetic finishes stay separate." },
       { key: "ethnicity", type: "chips", label: "Ethnicity", groups: HERITAGE_GROUPS, optionLabels: HERITAGE_LABELS },
       { key: "archetype", type: "chips", label: "Character vibe (optional)", help: "Choose a personality or mood, or leave this blank. Boudoir & portrait choices describe presence only. Older themed presets may also suggest styling.", optionLabels: Object.fromEntries(characterVibeOptions.map(option=>[option.value,option.label])), groups: [
         { name: "Boudoir & portrait", options: characterVibeOptions.map(option=>option.value) },
         { name: "Everyday", options: ["girl next door", "athlete", "artist", "socialite", "scholar"] },
+        { name: "Professional & leadership", options: ["creative director", "entrepreneur", "executive", "diplomat", "researcher", "educator", "physician", "architect", "attorney", "journalist", "mentor"] },
+        { name: "Creative & cultural", options: ["photographer", "fashion designer", "dancer", "musician", "painter", "novelist", "filmmaker", "chef", "stylist", "curator", "ceramic artist"] },
+        { name: "Adventure & athletics", options: ["endurance athlete", "climber", "martial artist", "equestrian", "surfer", "mountaineer", "explorer", "outdoor guide", "runner", "swimmer"] },
+        { name: "Personality & presence", options: ["warm and approachable", "witty and observant", "analytical and composed", "quietly confident", "charismatic and expressive", "optimistic and energetic", "rebellious and independent", "thoughtful and reserved", "curious and adventurous", "calm and grounded"] },
         { name: "Royal & cinematic", options: ["queen", "Bollywood princess", "Indian royal", "Arabian princess", "desert queen", "regal heroine"] },
         { name: "Fantasy & action", options: ["warrior", "pirate", "superheroine", "sorceress", "space explorer"] },
         { name: "Style", options: ["femme fatale", "cyberpunk", "goth", "cottagecore", "vintage starlet"] },
       ] },
       { key: "name", type: "text", label: "Name" },
+      { key: "identity_details", type: "text", label: "Distinctive identity details", help: "Optional short cues such as profession, signature style, or recognizable personal details." },
     ],
   },
   {
     key: "physique",
     title: "Physique",
     fields: [
-      { key: "height", type: "chips", label: "Height", options: ["petite", "short", "average", "tall", "statuesque"] },
-      { key: "body_type", type: "chips", label: "Body type", options: ["slim", "athletic", "curvy", "voluptuous", "plus size", "hourglass", "pear", "apple", "bombshell", "amazonian"] },
+      { key: "height", type: "chips", label: "Height", options: ["very petite", "petite", "short", "slightly short", "average", "above average", "tall", "very tall", "statuesque", "towering"] },
+      { key: "body_type", type: "chips", label: "Body type", groups: [
+        { name: "Build", options: ["slim", "lean", "wiry", "lithe", "athletic", "soft athletic", "muscular", "stocky", "compact", "long-limbed", "powerlifter build", "bodybuilder build"] },
+        { name: "Silhouette", options: ["curvy", "voluptuous", "plus size", "rounded plus-size", "hourglass", "petite hourglass", "athletic hourglass", "pear", "pear-shaped", "apple", "apple-shaped", "rectangle", "inverted triangle", "broad-shouldered", "bombshell", "amazonian"] },
+      ] },
       { key: "muscularity", type: "slider", label: "Muscularity", min: 0, max: 100, step: 1 },
       { key: "bust", type: "chips", label: "Bust size", options: ["flat", "small", "medium", "large", "very large", "huge", "enormous", "hyper"] },
       { key: "bust_scale", type: "slider", label: "Bust size", min: 0, max: 2000, step: 1, defaultValue: 0 },
-      { key: "bust_shape", type: "chips", label: "Bust shape", options: ["natural", "perky", "round", "teardrop", "athletic", "augmented", "gravity-defying"] },
+      { key: "bust_shape", type: "chips", label: "Bust shape", options: ["natural", "soft natural", "full lower pole", "rounded upper fullness", "wide-set", "close-set", "asymmetric", "perky", "round", "teardrop", "athletic", "augmented", "gravity-defying"] },
       { key: "implant_volume", type: "slider", label: "Implant visual size (cc reference; 0 = none)", min: 0, max: 5000, step: 50, defaultValue: 0, help: "Prompts include the selected visual-size value and projection description. This is a visual reference, not a medical measurement." },
-      { key: "butt", type: "chips", label: "Butt", options: ["flat", "small", "toned", "round", "bubble", "large", "very large", "huge", "hyper"] },
-      { key: "butt_scale", type: "slider", label: "Glute size", min: 0, max: 2000, step: 1, defaultValue: 0, help: "0 keeps the Butt preset. 1–100 sets size; 101–300 retains the original fantasy scale; 301–500 adds surreal fantasy volume; 501–1000 enables Beyond Extreme. Shape is controlled separately. A rear or three-quarter view makes the silhouette easier to see." },
+      { key: "butt", type: "chips", label: "Butt", options: ["flat", "small", "toned", "compact rounded", "heart-shaped", "wide and soft", "low-set full", "high-set lifted", "shelf-shaped", "projected", "round", "bubble", "large", "very large", "huge", "hyper"] },
+      { key: "butt_scale", type: "slider", label: "Glute size", min: 0, max: 2000, step: 1, defaultValue: 0, help: "0 keeps the Butt preset. 1–100 sets size; 101–300 retains the original fantasy scale; 301–500 adds surreal fantasy volume; 501–1000 moves into Beyond Extreme; 1001–2000 reaches the upper fantasy range. Shape is controlled separately. A rear or three-quarter view makes the silhouette easier to see." },
       { key: "glute_shape", type: "chips", label: "Glute shape / augmentation look", groups: [
         { name: "Natural contours", options: ["natural rounded", "athletic lifted", "soft pear-shaped", "heart-shaped", "gentle teardrop glutes", "soft lower fullness", "natural low-set fullness", "compact rounded glutes", "wide natural glute contour", "subtle side curvature"] },
         { name: "Round & sculpted", options: ["bubble-round glutes", "spherical rounded glutes", "high and tight rounded glutes", "full upper and lower roundness", "deep rounded lower curve", "smooth dome-like projection", "firm athletic roundness", "pronounced upper shelf", "defined glute separation"] },
@@ -60,11 +89,11 @@ export const SECTIONS = [
         { name: "Width & distribution", options: ["broad lateral glute flare", "narrow high-projection glutes", "wide heart-shaped silhouette", "bottom-heavy glute fullness", "upper-heavy glute fullness", "evenly distributed rounded fullness", "strong outer glute curve", "full side-to-rear transition"] },
         { name: "Fantasy & stylized", options: ["fantasy oversized glutes", "extreme round projection", "hyper-round fantasy glutes", "monumental rearward projection", "impossibly broad rounded silhouette", "fantasy bubble shape", "extreme shelf-like upper fullness", "colossal heart-shaped lower silhouette", "surreal spherical projection"] },
       ] },
-      { key: "thighs", type: "chips", label: "Thighs", options: ["slim", "toned", "athletic", "thick", "very thick", "massive"] },
+      { key: "thighs", type: "chips", label: "Thighs", options: ["slim", "lean", "toned", "athletic", "muscular", "full", "thick", "very thick", "massive"] },
       { key: "thigh_scale", type: "slider", label: "Thigh size", min: 0, max: 750, step: 1, defaultValue: 0 },
-      { key: "hips", type: "chips", label: "Hips", options: ["narrow", "average", "wide", "very wide", "extreme"] },
+      { key: "hips", type: "chips", label: "Hips", options: ["narrow", "slightly narrow", "average", "rounded", "wide", "very wide", "pear-shaped", "broad pelvic frame", "extreme"] },
       { key: "hip_scale", type: "slider", label: "Hip width", min: 0, max: 2000, step: 1, defaultValue: 0 },
-      { key: "waist", type: "chips", label: "Waist", options: ["thick", "average", "slim", "cinched", "tiny", "wasp-thin"] },
+      { key: "waist", type: "chips", label: "Waist", options: ["thick", "soft full", "average", "straight", "slim", "defined", "cinched", "tiny", "wasp-thin"] },
       { key: "waist_scale", type: "slider", label: "Waist width", min: 0, max: 500, step: 1, defaultValue: 0 },
       { key: "bust_projection", type: "slider", label: "Bust forward projection", min: 0, max: 100, step: 1, defaultValue: 0, help: "Independent of bust volume. Zero leaves projection unspecified." },
       { key: "glute_projection", type: "slider", label: "Glute rear projection", min: 0, max: 100, step: 1, defaultValue: 0, help: "Independent of glute volume. Zero leaves projection unspecified." },
@@ -72,8 +101,8 @@ export const SECTIONS = [
       { key: "thigh_fullness", type: "slider", label: "Thigh lateral fullness", min: 0, max: 100, step: 1, defaultValue: 0 },
       { key: "waist_narrowness", type: "slider", label: "Waist narrowness", min: 0, max: 100, step: 1, defaultValue: 0, help: "Narrowness is independent of the waist width control; avoid setting both to maximum." },
       ...PHYSIQUE_DETAIL_KEYS.map(key=>({key,type:"slider",label:key.replace(/_/g," "),min:0,max:100,step:1,defaultValue:0})),
-      { key: "shoulders", type: "chips", label: "Shoulders", options: ["narrow", "average", "broad", "athletic"] },
-      { key: "legs", type: "chips", label: "Legs", options: ["short", "average", "long", "endless"] },
+      { key: "shoulders", type: "chips", label: "Shoulders", options: ["very narrow", "narrow", "sloped", "average", "gently squared", "broad", "broad athletic", "strongly squared", "athletic"] },
+      { key: "legs", type: "chips", label: "Legs", options: ["short", "compact", "average", "long", "long-limbed", "slender", "full", "muscular", "endless"] },
       { key: "proportions", type: "text", label: "Extra proportions notes" },
     ],
   },
@@ -192,6 +221,7 @@ export const SECTIONS = [
       { key: "pedicure", type: "chips", label: "Pedicure", options: ["natural nails", "painted red", "painted black", "painted french", "painted pink", "chipped polish", "long nails", "sharp claws", "glitter polish"] },
       { key: "foot_size", type: "chips", label: "Foot size", options: ["petite", "average", "large", "size queen"] },
       { key: "foot_state", type: "chips_multi", label: "Foot state (pick many)", options: ["bare", "sweaty", "oiled", "dirty", "muddy", "freshly washed", "in nylons", "in socks", "stinky", "cum on feet", "cum on soles"], exclusiveGroups: [["bare", "in nylons", "in socks"], ["dirty", "muddy", "freshly washed"]] },
+      { key: "skin_finish", type: "chips", label: "Foot skin finish", options: ["natural matte", "soft lotion sheen", "light massage oil sheen", "glossy body oil finish"], help: "Cosmetic skin-finish wording for adult editorial beauty photography." },
       { key: "hosiery", type: "chips", label: "Hosiery", groups: [
         { name: "Bare / sheer", options: ["bare", "sheer stockings", "toeless stockings", "footed stockings", "pantyhose", "ripped pantyhose"] },
         { name: "Fishnet", options: ["fishnet stockings", "toeless fishnets", "ripped fishnets"] },
@@ -207,8 +237,8 @@ export const SECTIONS = [
       { key: "framing", type: "chips", label: "Framing", options: ["full body", "waist-down", "knees-down", "feet close-up", "sole close-up", "POV under foot", "low angle sole", "ankle and arch close-up", "pedicure close-up", "both soles in foreground"] },
       { key: "foot_pose", type: "chips", label: "Foot pose", groups: [
         { name: "Relaxed", options: ["feet side by side", "ankles crossed", "feet resting on a cushion", "one foot over the other", "toes resting on floor"] },
-        { name: "Active", options: ["heels raised", "one foot lifted", "toes pointed", "toes flexed", "feet dangling", "walking barefoot", "standing on tiptoe"] },
-        { name: "Detail", options: ["soles facing lens", "one sole toward lens", "arches visible in profile", "heels together", "toes toward lens"] },
+        { name: "Active", options: ["heels raised", "one foot lifted", "toes pointed", "toes flexed", "feet dangling", "walking barefoot", "standing on tiptoe", "one heel resting on a low riser"] },
+        { name: "Detail", options: ["soles facing lens", "one sole toward lens", "arches visible in profile", "heels together", "toes toward lens", "pedicure detail with relaxed toes"] },
       ] },
       { key: "toe_length", type: "chips", label: "Toe shape", options: ["even toe line", "long second toe", "tapered toe line", "short rounded toes", "long slender toes"] },
       { key: "sole_texture", type: "chips", label: "Sole texture", options: ["smooth soles", "natural sole creases", "pronounced arch creases", "slightly calloused heels", "soft heel pads", "light dust on soles", "water droplets on soles"] },
@@ -229,7 +259,7 @@ export const SECTIONS = [
     title: "Wardrobe",
     fields: [
       { key: "outfit_mode", type: "chips", label: "Outfit mode", options: ["full", "custom"], optionLabels: { full: "Full set", custom: "Custom" }, help: "Full set uses one coordinated outfit. Custom enables separate clothing, hosiery, shoes and accessories." },
-      { key: "exposure_mode", type: "chips", label: "Clothing coverage", options: SIMPLE_COVERAGE_OPTIONS.map(option=>option.value), optionLabels: Object.fromEntries(SIMPLE_COVERAGE_OPTIONS.map(option=>[option.value,option.label])),
+      { key: "exposure_mode", type: "chips", label: "Clothing coverage", options: SIMPLE_COVERAGE_OPTIONS.map(option=>option.value), optionLabels: Object.fromEntries(SIMPLE_COVERAGE_OPTIONS.map(option=>[option.value,option.label])), groups: [...new Set(SIMPLE_COVERAGE_OPTIONS.map(option=>option.group))].map(name=>({name,options:SIMPLE_COVERAGE_OPTIONS.filter(option=>option.group===name).map(option=>option.value)})),
         help: "Choose how clothing is worn or removed. Topless and bottomless keep the opposite garments; barefoot and only choices remove conflicting footwear, hosiery or accessories. Clear the choice to follow your selected outfit." },
       { key: "outfit_preset", type: "chips", label: "Outfit preset", groups: [
         { name: "Bare", options: ["nude", "topless", "bottomless", "just panties", "just a shirt", "boyfriend's shirt"] },
@@ -248,11 +278,13 @@ export const SECTIONS = [
         { name: "Arabian inspired", options: ["embroidered kaftan", "formal abaya with matching headscarf", "ornate jalabiya", "beaded evening kaftan"] },
       ]},
       { key: "outfit_set", type: "chips", label: "Complete outfit set", optionLabels: { ...OUTFIT_SET_LABELS, ...WARDROBE_ITEM_LABELS }, groups: [
-        ...WARDROBE_CATEGORY_GROUPS,
+        ...uniqueOptionGroups([
+          ...WARDROBE_CATEGORY_GROUPS,
         { name: "Lingerie sets", options: ["lace balconette set with matching panties, garter belt, stockings and heels", "satin push-up bra set with matching briefs, sheer thigh-highs and stilettos", "embroidered bralette and high-waist panties with seamed stockings and pumps", "sheer mesh bra and thong with fishnet stockings and platform heels", "silk corset and matching panties with garters, lace stockings and heels"] },
         { name: "Costume sets", options: ["French maid dress with apron, matching lingerie, stockings and heels", "classic maid dress with lace headpiece, stockings and pumps", "superheroine bodysuit with matching cape, gloves and boots", "armored heroine suit with matching cape, belt and boots", "royal princess gown with matching jewelry, veil and heels"] },
         { name: "Cultural fashion sets", options: ["Bollywood royal lehenga choli with dupatta, jewelry and embroidered heels", "Indian silk sari with matching blouse, bangles and sandals", "embroidered anarkali with dupatta, earrings and embellished flats", "formal embroidered kaftan with matching jewelry and sandals", "ornate abaya with matching scarf, jewelry and shoes"] },
-        HERITAGE_OUTFIT_GROUP, ...ADDITIONAL_OUTFIT_GROUPS, LAYERED_OUTFIT_GROUP,
+          HERITAGE_OUTFIT_GROUP, ...ADDITIONAL_OUTFIT_GROUPS, LAYERED_OUTFIT_GROUP,
+        ]),
       ] },
       { key: "set_lingerie_mode", type: "chips", label: "Underneath layer", options: ["matching", "none"], defaultValue: "matching",
         optionLabels: { matching: "Include lingerie", none: "No lingerie underneath" }, help: "Optional for complete sets. No lingerie underneath keeps the selected outer outfit and disables lingerie-only coverage. A lingerie set selected as the main outfit stays on." },
@@ -272,13 +304,18 @@ export const SECTIONS = [
       ]},
       { key: "underwear", type: "chips", label: "Lingerie", options: [
         "none", "thong", "g-string", "lace panties", "sheer panties", "crotchless", "microkini", "boy shorts", "high-waist briefs",
-        "teddy", "babydoll", "chemise", "bodysuit", "mesh bodysuit", "corset with garters", "harness lingerie", "leather harness", "bikini set"
+        "teddy", "babydoll", "chemise", "bodysuit", "mesh bodysuit", "corset with garters", "harness lingerie", "leather harness", "bikini set",
+        "lace longline bra and high-waist briefs", "plunge balconette bra and matching briefs", "embroidered corset and garter set",
+        "silk bralette and French knickers", "velvet bustier and high-waist panties", "bridal lace corset and briefs",
+        "sheer babydoll and matching briefs", "rhinestone stage bra and matching briefs"
       ]},
       { key: "footwear", type: "chips", label: "Footwear", options: [
         "barefoot", "stiletto heels", "stripper heels", "thigh-high boots", "over-the-knee boots", "ankle boots", "combat boots", "sneakers", "platform heels", "sandals", "kitten heels", "cowgirl boots"
       ]},
       { key: "hosiery_type", type: "chips", label: "Pantyhose & stockings", options: [
-        "sheer pantyhose", "opaque tights", "fishnet tights", "patterned tights", "seamed stockings", "lace-top thigh-high stockings", "stay-up stockings", "garter stockings", "ultra-sheer tights", "semi-opaque tights", "toeless tights", "footless tights", "hold-up stockings", "back-seam stockings", "knee-high nylons", "ankle socks", "over-the-knee socks"
+        "sheer pantyhose", "opaque tights", "fishnet tights", "patterned tights", "seamed stockings", "lace-top thigh-high stockings", "stay-up stockings", "garter stockings", "ultra-sheer tights", "semi-opaque tights", "toeless tights", "footless tights", "hold-up stockings", "back-seam stockings", "knee-high nylons", "ankle socks", "over-the-knee socks",
+        "sheer black back-seam stockings", "polka-dot sheer tights", "diamond fishnet tights", "wide-net fishnet stockings",
+        "lace-top thigh-highs", "opaque ribbed tights", "seamed hold-up stockings", "shimmer pantyhose"
       ]},
       { key: "hosiery_color", type: "chips", label: "Pantyhose / stocking color", groups: [
         { name: "Neutral", options: ["nude", "tan", "espresso", "black", "white", "gray", "brown"] },
@@ -288,6 +325,7 @@ export const SECTIONS = [
         { name: "Pumps", options: ["pointed-toe stilettos", "round-toe pumps", "platform pumps", "slingback heels", "kitten heels", "block heels", "d'Orsay pumps", "Mary Jane heels", "T-strap heels", "square-toe pumps"] },
         { name: "Sandals", options: ["strappy sandals", "ankle-strap heels", "open-toe heels", "peep-toe heels", "wedge sandals", "mule heels", "gladiator heels", "slide heels", "wraparound lace-up sandals"] },
         { name: "Statement", options: ["sculptural heels", "clear platform heels", "lace-up heels", "thigh-high heeled boots", "cone heels", "cork wedges", "chunky platform boots", "metallic heeled boots"] },
+        { name: "Stage & Pole Heels", options: ["7-inch clear platform stripper heels", "ankle-strap platform stripper heels", "rhinestone platform stripper heels", "lace-up knee-high platform boots", "open-toe clear platform heels", "glitter platform dance heels", "over-the-knee stiletto boots", "pole-dance platform boots"] },
       ] },
       { key: "heel_color", type: "chips", label: "Heel color", groups: [
         { name: "Neutral", options: ["black", "white", "ivory", "nude", "tan", "brown", "clear"] },
@@ -334,6 +372,15 @@ export const SECTIONS = [
       { key: "accessories", type: "chips_multi", label: "Accessories (pick many)", options: [
         "choker", "leather collar", "leash", "handcuffs", "gloves", "opera gloves", "fishnet gloves", "garters", "stockings", "veil", "cat ears", "bunny ears", "devil horns", "angel wings", "sunglasses", "jewelry", "body chain", "belly chain"
       ]},
+      { key: "layering_piece", type: "chips", label: "Boudoir layer", options: [
+        "silk kimono robe", "satin dressing gown", "lace-trim peignoir", "oversized cotton button-down", "soft cashmere cardigan", "velvet wrap robe", "embroidered sheer duster", "feather-trim shrug", "tailored tuxedo jacket", "bridal morning robe"
+      ], help: "Adds one clear outer layer to the selected look. Choose Custom outfit mode when you want to edit each garment separately." },
+      { key: "lingerie_cut", type: "chips", label: "Lingerie silhouette detail", options: [
+        "longline balconette silhouette", "soft-cup bralette silhouette", "structured bustier silhouette", "high-waisted brief silhouette", "French-knicker silhouette", "bias-cut slip silhouette", "underbust corset silhouette", "opaque lace bodysuit silhouette", "satin chemise silhouette"
+      ]},
+      { key: "trim_detail", type: "chips", label: "Garment finish detail", options: [
+        "scalloped lace edging", "satin contrast piping", "fine embroidered floral trim", "delicate ribbon details", "pearl-button accents", "geometric lace panels", "subtle beaded trim", "tonal embroidered motifs", "clean minimalist seams"
+      ]},
       { key: "material", type: "chips", label: "Material", options: ["cotton", "silk", "satin", "leather", "denim", "lace", "linen", "latex", "PVC", "wet look", "sheer mesh", "fishnet", "chainmail", "chrome", "velvet"] },
       { key: "palette", type: "chips", label: "Palette", options: ["monochrome black", "blood red", "hot pink", "neon", "pastel", "white bridal", "gold and black", "silver", "leopard print", "zebra print"] },
       { key: "fit", type: "chips", label: "Fit", options: ["skin-tight", "fitted", "loose", "cropped", "oversized", "torn", "wet and clinging"] },
@@ -350,15 +397,11 @@ export const SECTIONS = [
         { name: "Seated portraits", options: ["perched on stool", "sideways on chaise lounge", "cross-legged on floor cushion", "seated with elbow on knee", "sitting on windowsill", "lounging in armchair", "seated on staircase", "sitting on ottoman"] },
         { name: "Movement & dance", options: ["twirling with flowing skirt", "mid-step walking toward camera", "walking away looking back", "slow dance dip", "ballet-inspired arabesque", "turning in doorway", "windblown hair movement", "reaching upward in motion"] },
         { name: "Retro pin-up", options: ["1950s calendar pose", "retro hand on hip", "pin-up seated on vintage car", "playful over shoulder glance", "reclining on vintage chaise", "standing beside jukebox", "retro beach towel pose", "classic magazine cover pose"] },
-        { name: "Boudoir editorial", options: ["reclining on velvet sofa", "seated at vanity mirror", "silhouette beside sheer curtains", "kneeling on cushioned bench", "standing in doorway with robe", "looking back over shoulder", "sitting on edge of bed", "reclining against pillows"] },
         { name: "Two-person editorial", options: ["back to back standing", "walking side by side", "mirrored standing poses", "one seated one standing", "facing each other in profile", "shared over shoulder glance", "seated together on sofa", "staggered fashion portrait"] },
         { name: "Standing", options: ["standing", "standing hip out", "standing hands on hips", "standing arms up", "standing back arched", "standing legs apart", "standing splits", "walking"] },
         { name: "Leaning", options: ["leaning wall", "leaning forward", "bending over"] },
         { name: "Sitting", options: ["sitting legs crossed", "sitting legs open", "sitting reverse chair", "sitting on edge"] },
-        { name: "Kneeling", options: ["kneeling upright", "kneeling back arched", "kneeling hands floor"] },
         { name: "Lying", options: ["lying back", "lying side", "lying stomach", "lying legs spread", "lying legs up", "on back legs up"] },
-        { name: "All Fours", options: ["all fours", "doggy arched", "doggy low"] },
-        { name: "Squatting", options: ["squatting", "squatting spread", "squatting deep"] },
         { name: "Cinematic", options: ["over shoulder look", "arched on knees", "hands on knees", "hair flip", "dancing", "reverse view"] },
       ]},
       { key: "angle", type: "chips", label: "View of subject", options: ["front", "3/4", "profile", "back", "over-shoulder", "from above", "from below", "pov", ...Object.keys(EXTRA_SUBJECT_VIEWS), ...Object.keys(SPHERICAL_SUBJECT_VIEWS)] },
@@ -1207,13 +1250,6 @@ function expandedBustPrompt(value) {
   return `${tier} bust (bust volume intensity ${Math.round(n)}/500)`;
 }
 
-function expandedWaistPrompt(value) {
-  const n = Math.max(0, Math.min(500, Number(value) || 0));
-  if (n <= 100) return visualScale(n, "waist", ["very narrow", "narrow", "average width", "wide", "very wide"]);
-  if (n > 200) return `${n <= 350 ? "hyper-fantasy broad" : "beyond extreme impossible-width"} waist with monumental lateral torso width (waist width intensity ${Math.round(n)}/500)`;
-  return `${n <= 150 ? "dramatically broad" : "surreal fantasy-scale broad"} waist with exaggerated lateral torso width (waist width intensity ${Math.round(n)}/200)`;
-}
-
 function visualScale(value, noun, labels) {
   const n = Number(value) || 0;
   if (!n) return "";
@@ -1260,7 +1296,7 @@ function _veniceSubjectBlock(dna = {}, opts = {}) {
   const height = ph.height && ph.height !== "average" ? `${ph.height} height` : "";
   const musc = ph.muscularity > 85 ? "highly muscular fitness physique"
              : ph.muscularity > 60 ? "athletic toned build" : "";
-  const curveBuiltIn = ["curvy", "voluptuous", "plus size", "hourglass", "bombshell"].includes(ph.body_type);
+  const curveBuiltIn = ["curvy", "voluptuous", "plus size", "rounded plus-size", "hourglass", "petite hourglass", "athletic hourglass", "pear", "pear-shaped", "apple", "apple-shaped", "bombshell", "amazonian"].includes(ph.body_type);
   const curveModifier = ph.curves > 85 && !curveBuiltIn ? "pronounced feminine curves"
                       : ph.curves > 60 && !curveBuiltIn ? "curved feminine silhouette" : "";
   const bodyProfileBase = join([bodyType, curveModifier]);
@@ -1283,7 +1319,7 @@ function _veniceSubjectBlock(dna = {}, opts = {}) {
     physiqueDetailPrompt(ph),
     ph.thigh_scale ? physiqueScalePrompt("thighs",ph.thigh_scale,750) : regionalPhysiquePrompt("thighs",ph.thighs),
     ph.hip_scale ? physiqueScalePrompt("hips",ph.hip_scale,2000) : regionalPhysiquePrompt("hips",ph.hips),
-    ph.waist_scale ? expandedWaistPrompt(ph.waist_scale) : exp("physique", "waist"),
+    ph.waist_scale ? physiqueScalePrompt("waist",ph.waist_scale,500) : exp("physique", "waist"),
     ph.bust_projection > 0 && `independent bust forward projection: ${Number(ph.bust_projection) > 70 ? 'extraordinary forward depth' : Number(ph.bust_projection) > 35 ? 'pronounced forward depth' : 'subtle forward depth'} (projection intensity ${ph.bust_projection}/100)`,
     ph.glute_projection > 0 && `independent rearward glute projection: ${Number(ph.glute_projection) > 70 ? 'monumental rearward depth' : Number(ph.glute_projection) > 35 ? 'pronounced rearward depth' : 'subtle rearward depth'} (projection intensity ${ph.glute_projection}/100)`,
     ph.hip_flare > 0 && `independent lateral hip flare: ${Number(ph.hip_flare) > 70 ? 'dramatically extended outer hip contour' : 'defined outward hip contour'} (flare intensity ${ph.hip_flare}/100)`,
@@ -1316,7 +1352,7 @@ function _veniceSubjectBlock(dna = {}, opts = {}) {
       : skin.glow > 60 ? "dewy glowing luminous skin, healthy sheen" : "",
   ]);
   const nameTag = id.name ? `portrait of ${id.name}` : "";
-  const subject = join([nameTag, subjectHead, subjectBody, subjectFace, hairStr, hairExtras, skinDetails]);
+  const subject = join([nameTag, subjectHead, id.presentation, id.archetype && id.archetype !== "none" ? `${id.archetype} character presence` : "", id.identity_details, subjectBody, subjectFace, hairStr, hairExtras, skinDetails]);
 
   // -------- Wardrobe --------
   const wd = resolveWardrobeMode(dna.wardrobe || {});
@@ -1339,6 +1375,7 @@ function _veniceSubjectBlock(dna = {}, opts = {}) {
     accs.filter((a) => a && a !== "none").forEach((a) => outfitPieces.push(exp("wardrobe", "accessories") ? expandPrompt("wardrobe", "accessories", a) : a));
   }
   }
+  if (!nudity.suppressClothing && wd.layering_piece) outfitPieces.push(exp("wardrobe", "layering_piece"));
   const outfitCore = outfitPieces.length ? `wearing ${outfitPieces.join(", ")}` : "";
   const outfitTail = join([
     !nudity.suppressClothing && exp("wardrobe", "material"),
@@ -1346,6 +1383,8 @@ function _veniceSubjectBlock(dna = {}, opts = {}) {
     !nudity.suppressClothing && wd.garment_pattern && wd.garment_pattern !== "solid" && `${wd.garment_pattern} fabric pattern`,
     !nudity.suppressClothing && wd.palette && `${wd.palette} color palette`,
     !nudity.suppressClothing && wd.fit && `${wd.fit} fit`,
+    !nudity.suppressClothing && wd.lingerie_cut && exp("wardrobe", "lingerie_cut"),
+    !nudity.suppressClothing && wd.trim_detail && exp("wardrobe", "trim_detail"),
     !nudity.suppressClothing && wd.state && wd.state !== "fully clothed" && exp("wardrobe", "state"),
     wd.nail_color && `${wd.nail_color} fingernails`,
     wd.nail_shape && `${wd.nail_shape} nail shape`,
@@ -1404,7 +1443,7 @@ function _veniceSubjectBlock(dna = {}, opts = {}) {
   // -------- Feet --------
   const ft = dna.feet || {};
   const feetActive = !!(ft.foot_size || ft.sole_presentation || (Array.isArray(ft.toes) && ft.toes.length) || ft.arch || ft.pedicure ||
-    (Array.isArray(ft.foot_state) && ft.foot_state.length) || ft.hosiery ||
+    (Array.isArray(ft.foot_state) && ft.foot_state.length) || ft.hosiery || ft.skin_finish ||
     (Array.isArray(ft.foot_act) && ft.foot_act.length) || ft.framing || ft.foot_pose ||
     ft.toe_length || ft.sole_texture || ft.pedicure_art || ft.toenail_shape ||
     (Array.isArray(ft.foot_accessories) && ft.foot_accessories.length) || ft.ground_surface);
@@ -1413,6 +1452,7 @@ function _veniceSubjectBlock(dna = {}, opts = {}) {
     expArr("feet", "toes"),
     ft.arch && exp("feet", "arch"),
     ft.pedicure && exp("feet", "pedicure"),
+    ft.skin_finish && exp("feet", "skin_finish"),
     ft.foot_size && ft.foot_size !== "average" && exp("feet", "foot_size"),
     expArr("feet", "foot_state"),
     ft.hosiery && ft.hosiery !== "bare" && exp("feet", "hosiery"),

@@ -8,8 +8,8 @@ jest.mock('react-router-dom',()=>({Link:({to,children,...props})=><a href={to} {
 jest.mock('@/lib/api',()=>({endpoints:{settings:jest.fn(),listWorkflows:jest.fn(),listCharacters:jest.fn(),createCharacter:jest.fn(),dispatchRender:jest.fn(),pollRender:jest.fn(),uploadReferenceImage:jest.fn(),comfyLoras:jest.fn()}}));
 let root,container;
 const buttons=()=>[...document.querySelectorAll('button')];
-const click=async text=>{await act(async()=>{const button=buttons().find(item=>item.textContent===text);if(!button)throw new Error(`Missing button ${text}`);button.click();});};
-const paint=async()=>{await act(async()=>root.render(<StudioWorkspace/>));};
+const click=async text=>{await act(async()=>{const button=buttons().find(item=>item.textContent.trim()===text);if(!button)throw new Error(`Missing button ${text}`);button.click();});};
+const paint=async({fresh=false,resume=!fresh}={})=>{if(!fresh && !sessionStorage.getItem('ultra-studio-canvas-draft-v1'))sessionStorage.setItem('ultra-studio-canvas-draft-v1',JSON.stringify({version:1,mode:'character',people:[previewPerson()],relationship:'Choose later',description:'',instruction:'',count:1,shape:'Portrait',sceneOverrides:{}}));await act(async()=>root.render(<StudioWorkspace/>));if(resume && !fresh)await click('Resume your saved draft');};
 const input=(selector,value)=>act(()=>{const element=document.querySelector(selector);Object.getOwnPropertyDescriptor(element.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype,'value').set.call(element,value);element.dispatchEvent(new Event('input',{bubbles:true}));});
 beforeEach(()=>{
   global.IS_REACT_ACT_ENVIRONMENT=true;sessionStorage.clear();container=document.createElement('div');document.body.appendChild(container);root=createRoot(container);jest.clearAllMocks();
@@ -17,16 +17,29 @@ beforeEach(()=>{
   endpoints.comfyLoras.mockResolvedValue({loras:[]});
 });
 afterEach(()=>{act(()=>root.unmount());container.remove();});
-test('opens a canvas workspace with app navigation and one inspector instead of a wizard',async()=>{
+test('first launch offers one Create hub for image, editing, shoots and video',async()=>{
+  await paint({fresh:true});expect(container.querySelector('.cs-start-hub')).not.toBeNull();expect(container.querySelector('.cs-inspector')).toBeNull();expect(container.querySelector('.cs-generate-bar')).toBeNull();
+  expect(container.textContent).toContain('What are we creating?');expect(container.querySelectorAll('.cs-start-group')).toHaveLength(3);
+  expect(container.querySelector('a[href="/create/guided?start=build"]')).not.toBeNull();
+  expect(container.querySelector('a[href="/create/text-video"]')).not.toBeNull();expect(container.querySelector('a[href="/create/video"]')).not.toBeNull();
+  expect(container.querySelector('a[href="/character/new"]')).not.toBeNull();expect(container.textContent).toContain('Edit a personal photo');await click('Text to image');expect(container.querySelector('.cs-start-hub')).toBeNull();expect(container.querySelector('.cs-inspector')).not.toBeNull();
+});
+test('Create opens the workflow hub first and offers saved draft resume',async()=>{
+  await paint({fresh:false,resume:false});
+  expect(container.querySelector('.cs-start-hub')).not.toBeNull();
+  expect(buttons().some(button=>button.textContent.includes('Resume your saved draft'))).toBe(true);
+  await click('Resume your saved draft');expect(container.querySelector('.cs-inspector')).not.toBeNull();
+});
+test('a saved draft opens the canvas workspace with app navigation and one inspector',async()=>{
   await paint();expect(container.querySelector('.cs-stage')).not.toBeNull();expect(container.querySelector('.cs-inspector')).not.toBeNull();
   expect(container.querySelector('nav[aria-label="Studio navigation"] a[href="/gallery"]')).not.toBeNull();
   expect(container.textContent).not.toContain('Continue');expect(container.textContent).not.toContain('Step 1');
-  expect(container.querySelector('a[href="/create/guided"]')).not.toBeNull();
+  expect(container.querySelector('nav[aria-label="Studio navigation"] a[href="/projects"] span').textContent).toBe('Dashboard');
 });
 test('all body and outfit collections remain accessible through the inspector',async()=>{
   await paint();await click('Physical features');await click('Glutes');
   const glutes=buttons().find(button=>button.textContent.includes('Glute size · slider'));await act(async()=>glutes.click());
-  expect(document.querySelector('input[type="range"]').max).toBe('300');await click('Done');
+  expect(document.querySelector('input[type="range"]').max).toBe('2000');await click('Done');
   await click('Outfit');
   await act(async()=>buttons().find(button=>button.textContent.includes('Choose an outfit')).click());
   await act(async()=>buttons().find(button=>button.textContent.includes('Complete outfit set')).click());
@@ -39,10 +52,42 @@ test('switches to prompt creation and queues the reviewed text through the selec
   expect(endpoints.dispatchRender).toHaveBeenCalledTimes(1);expect(endpoints.dispatchRender.mock.calls[0][0].workflow_id).toBe('image');
   expect(container.querySelector('img[alt="Generated result"]').getAttribute('src')).toBe('result.png');
 });
+test('editing stays available and another render can be queued while a job is pending',async()=>{
+  endpoints.dispatchRender.mockResolvedValue({id:'queued-render',status:'queued'});
+  await paint();await click('Generate');
+  expect(container.textContent).toContain('Changes here are ready for the next render.');
+  expect(document.querySelector('select[aria-label="Selected person"]').disabled).toBe(false);
+  expect(container.querySelector('.cs-generate').disabled).toBe(false);
+  expect(container.querySelector('.cs-generate').textContent).toContain('Queue more');
+  input('.cs-label input','Edited while rendering');
+  expect(document.querySelector('.cs-label input').value).toBe('Edited while rendering');
+});
+test('a new queue request uses the latest prompt and keeps prior jobs visible',async()=>{
+  endpoints.dispatchRender.mockResolvedValueOnce({id:'queued-one',status:'queued'}).mockResolvedValueOnce({id:'queued-two',status:'queued'});
+  await paint();await click('Text to image');input('textarea[aria-label="Image description"]','First prompt');await click('Generate');
+  expect(container.textContent).toContain('Changes here are ready for the next render.');
+  input('textarea[aria-label="Image description"]','Updated prompt');await click('Queue more');
+  expect(endpoints.dispatchRender).toHaveBeenCalledTimes(2);
+  expect(endpoints.dispatchRender.mock.calls[0][0].prompt_positive).toContain('First prompt');
+  expect(endpoints.dispatchRender.mock.calls[1][0].prompt_positive).toContain('Updated prompt');
+  expect(container.querySelectorAll('.cs-generating')).toHaveLength(1);
+  expect(container.querySelector('.cs-generating').textContent).toContain('keep editing and add another job');
+});
 test('loads saved characters without updating the original and saves explicit copies',async()=>{
   endpoints.listCharacters.mockResolvedValue([{id:'source',name:'Alex',dna:previewPerson().dna}]);endpoints.createCharacter.mockResolvedValue({id:'copy',name:'Alex'});
   await paint();await click('Use saved character');await click('Alex');await click('Save a copy');
   expect(endpoints.createCharacter.mock.calls[0][0].name).toBe('Alex');expect(container.querySelector('a[href="/character/copy"]')).not.toBeNull();
+});
+test('multi-person setup restores relationship choices and compiles the selected pairing',async()=>{
+  endpoints.dispatchRender.mockResolvedValue({id:'group-result',status:'done'});
+  await paint();await act(async()=>container.querySelector('[aria-label="Add another person"]').click());
+  const relationship=document.querySelector('select[aria-label="Relationship"]');expect(relationship).not.toBeNull();
+  expect([...relationship.options].map(option=>option.textContent)).toContain('Adult sisters · family portrait');
+  await act(async()=>{relationship.value='sisters';relationship.dispatchEvent(new Event('change',{bubbles:true}));});
+  expect(container.textContent).toContain('Family preset aligns heritage, skin tone, hair color and texture, and key facial traits.');
+  await click('Generate');
+  expect(endpoints.dispatchRender.mock.calls[0][0].subjects).toHaveLength(2);
+  expect(endpoints.dispatchRender.mock.calls[0][0].subjects[0].dna.scenario).toMatchObject({cast_size:'duo',cast_type:'sisters'});
 });
 test('mobile inspector detail choices return to the sheet rather than losing the editing panel',async()=>{
   await paint();await act(async()=>container.querySelector('.cs-mobile-panels button').click());
@@ -50,6 +95,14 @@ test('mobile inspector detail choices return to the sheet rather than losing the
   await act(async()=>[...dialog.querySelectorAll('button')].find(button=>button.textContent.includes('Gender')).click());
   expect(document.querySelector('[aria-label="Find an option"]')).not.toBeNull();await click('male');
   dialog=document.querySelector('[role="dialog"]');expect(dialog.className).toContain('cs-sheet');expect(dialog.textContent).toContain('Your character');
+});
+test('age can be typed directly as well as adjusted with the slider',async()=>{
+  await paint();await act(async()=>buttons().find(button=>button.textContent.includes('Age (adult)')).click());
+  const numberInput=document.querySelector('input[aria-label="Age (adult) value"]');expect(numberInput).not.toBeNull();
+  input('input[aria-label="Age (adult) value"]','47');
+  expect(container.querySelector('.cs-field-list').textContent).not.toContain('47');
+  await act(async()=>numberInput.dispatchEvent(new FocusEvent('focusout',{bubbles:true})));
+  expect(container.querySelector('.cs-field-list').textContent).toContain('47');
 });
 test('invalid source files never upload and leave a clear error',async()=>{
   await paint();await click('Image edit');const upload=document.querySelector('input[type="file"]');
@@ -72,9 +125,11 @@ test('image edit uploads the chosen reference and uses the edit workflow',async(
   const createURL=URL.createObjectURL,revokeURL=URL.revokeObjectURL;URL.createObjectURL=jest.fn(()=> 'blob:reference');URL.revokeObjectURL=jest.fn();
   try {
     await paint();await click('Image edit');const upload=document.querySelector('input[type="file"]');
+    expect(container.querySelector('.cs-preserve-toggle input').checked).toBe(true);
     Object.defineProperty(upload,'files',{value:[new File(['image'],'photo.png',{type:'image/png'})]});
     await act(async()=>upload.dispatchEvent(new Event('change',{bubbles:true})));input('textarea[aria-label="Image description"]','Change the jacket to navy');await click('Generate');
     expect(endpoints.dispatchRender.mock.calls[0][0]).toMatchObject({workflow_id:'edit',reference_image:'input/uploaded.png',preserve_unmentioned:true});
+    expect(endpoints.dispatchRender.mock.calls[0][0].edit_instruction).toContain('face, identity, hair, expression, and camera framing unchanged');
     await act(async()=>root.unmount());root=createRoot(container);expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:reference');
   } finally {URL.createObjectURL=createURL;URL.revokeObjectURL=revokeURL;}
 });

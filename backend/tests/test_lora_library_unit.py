@@ -56,13 +56,29 @@ class LibraryTests(unittest.TestCase):
         from typing import Any,Dict,Optional
         ns=dict(Any=Any,Dict=Dict,Optional=Optional,httpx=SimpleNamespace(AsyncClient=Client),signed_strength=signed_strength,
                 _all_lora_options=lambda x:['light.safetensors'],_resolve_installed_lora=lambda a,b:a,
-                _next_workflow_node_id=lambda w:str(max(map(int,w))+1))
+                _next_workflow_node_id=lambda w:str(max(map(int,w))+1),
+                _normalized_lora_name=lambda value:str(value or '').replace('\\','/').strip().lower())
         exec(compile(ast.Module(body=[fn],type_ignores=[]),'server.py','exec'),ns)
         graph={'1':{'class_type':'UNETLoader'},'2':{'class_type':'KSampler','inputs':{'model':['1',0]}},'3':{'class_type':'BasicGuider','inputs':{'model':['1',0]}}}
         result=asyncio.run(ns[fn.name](graph,'http://comfy','light.safetensors',-.7))
         self.assertEqual(result,('light.safetensors',1,None))
         self.assertEqual(graph['4']['inputs']['strength_model'],-.7)
         self.assertEqual(graph['2']['inputs']['model'],graph['3']['inputs']['model'])
+
+        ns['_normalized_lora_name'] = lambda value: str(value).replace('\\\\', '/').split('/')[-1].lower()
+        embedded_graph = {
+            '1': {'class_type': 'UNETLoader'},
+            '2': {'class_type': 'LoraLoaderModelOnly', 'inputs': {
+                'model': ['1', 0], 'lora_name': 'light.safetensors', 'strength_model': .5}},
+            '3': {'class_type': 'LoraLoaderModelOnly', 'inputs': {
+                'model': ['2', 0], 'lora_name': 'light.safetensors', 'strength_model': 0}},
+            '4': {'class_type': 'KSampler', 'inputs': {'model': ['3', 0]}},
+        }
+        existing = asyncio.run(ns[fn.name](embedded_graph, 'http://comfy', 'light.safetensors', .9))
+        self.assertEqual(existing, ('light.safetensors', 1, None))
+        self.assertEqual(embedded_graph['2']['inputs']['strength_model'], .9)
+        self.assertEqual(embedded_graph['3']['inputs']['strength_model'], 0)
+        self.assertEqual(len(embedded_graph), 4)
 
 if __name__=='__main__': unittest.main()
 

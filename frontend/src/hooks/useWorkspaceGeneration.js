@@ -1,6 +1,8 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {endpoints} from '@/lib/api';
 import {workspaceWorkflows,workspacePrompt,workspacePayload,workspaceSubjects} from '@/lib/workspaceGeneration';
+import {smartPhotoshootVariation} from '@/lib/batchSmartPhotoshoot';
+import {batchSeed} from '@/lib/batchSeeds';
 const terminal=r=>['done','failed','offline','cancelled'].includes(r.status);
 const message=e=>{const detail=e?.response?.data?.detail || e.message;return typeof detail==='string'?detail:'The request failed. Please try again.';};
 export function useWorkspaceGeneration(values) {
@@ -30,14 +32,14 @@ export function useWorkspaceGeneration(values) {
     const timer=setInterval(async()=>{
       if(polling)return;polling=true;
       try {const updates=await Promise.all(renders.map(r=>terminal(r)?r:endpoints.pollRender(r.id)));
-        if(!stopped){setRenders(updates);setPollError('');}}
+        if(!stopped){const byId=new Map(updates.map(render=>[render.id,render]));setRenders(current=>current.map(render=>byId.get(render.id) || render));setPollError('');}}
       catch{if(!stopped)setPollError('Connection interrupted. Retrying progress updates; your queued images are kept.');}
       finally{polling=false;}
     },2500);
     return()=>{stopped=true;clearInterval(timer);};
   },[pending,renders]);
   async function generate(){
-    if(operation.current || pending)return;
+    if(operation.current)return;
     operation.current=true;setBusy('Generating');setError('');
     const queued=[];
     try {
@@ -61,9 +63,20 @@ export function useWorkspaceGeneration(values) {
       const base=workspacePayload({...preliminary,source});
       const firstSeed=seed===''?Math.floor(Math.random()*2147483647):Number(seed);
       for(let i=0;i<values.count;i++){
-        const result=await endpoints.dispatchRender({...base,seed:(firstSeed+i)%2147483647});
+        const smartShoot=values.smartShootEnabled && values.mode==='character'
+          ? smartPhotoshootVariation({subjects:values.people,promptCatalog:values.promptCatalog,index:i,
+              seed:values.smartPlanSeed || 1,options:values.smartShootOptions,preset:values.smartPreset,
+              plan:values.smartPlan,strength:values.smartStrength})
+          : null;
+        const shotPrompt=smartShoot
+          ? workspacePrompt({...values,people:smartShoot.subjects,workflow,settings,negative,lora})
+          : prompt;
+        const shotPayload=smartShoot
+          ? workspacePayload({...preliminary,people:smartShoot.subjects,prompt:shotPrompt,source})
+          : base;
+        const result=await endpoints.dispatchRender({...shotPayload,seed:batchSeed(firstSeed,i,smartShoot?'smart':'nearby')});
         if(!result.id || ['failed','offline'].includes(result.status))throw new Error(result.error || 'Generation could not start. Check ComfyUI and the selected workflow.');
-        queued.push(result);if(live.current)setRenders([...queued]);
+        queued.push(result);if(live.current)setRenders(current=>[...current,...queued.filter(item=>!current.some(existing=>existing.id===item.id))]);
       }
     }catch(e){if(live.current)setError(`${queued.length?`${queued.length} of ${values.count} images queued. `:''}${message(e)}`);}
     finally{operation.current=false;if(live.current)setBusy('');}

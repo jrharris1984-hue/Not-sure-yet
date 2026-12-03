@@ -13,7 +13,7 @@ import { heritagePrompt } from "./heritageProfiles";
 import { ageAppearancePrompt } from './ageAppearance';
 import { buildCompactNarrative } from './compactNarrative';
 import { resolveWardrobeMode } from "./wardrobeMode";
-import { catalogSections, catalogDna, catalogSelection, catalogControl, customCatalogPrompt, getPromptCatalog, applyCatalogRules } from "./promptCatalog";
+import { catalogSections, catalogDna, catalogSelection, catalogControl, customCatalogPrompt, customCatalogRecipe, getPromptCatalog, applyCatalogRules } from "./promptCatalog";
 import { applyPhotographicGuidance } from "./photographicGuidance";
 import { resolveBuilderControls, sliderPromptSignature } from "./builderControlResolution";
 import { footVisibility } from './footVisibility';
@@ -28,6 +28,7 @@ import { buildPonyPrompts, buildMultiPonyPrompts } from "@/lib/ponyPrompts";
 import { buildPromptPriorityPlan, emptyPromptPriorityPlan, prioritizePrompt, requirementPresent } from "@/lib/promptPriority";
 import { implantVisualPrompt } from "@/lib/implantVisualScale";
 import { wardrobeNudity, withCoveragePrompt } from "@/lib/wardrobeNudity";
+import { physiqueDetailPrompt } from "@/lib/physiqueDetails";
 
 const ZIMAGE_NEGATIVE = [
   "low quality, blurry, out of focus, jpeg artifacts, oversharpened",
@@ -59,13 +60,22 @@ const basePrompts = ({ dna, subjects, isMulti, raunch }) => (
 
 const lower = (value) => clean(value).toLowerCase();
 const arrayValue = (value) => Array.isArray(value) ? value.filter(Boolean) : (value ? [value] : []);
+const withPhysiqueDetails = (prompts, targets = []) => {
+  const details=targets.map((subject,index)=>{
+    const phrase=physiqueDetailPrompt(subject?.dna?.physique || {});
+    if(!phrase)return '';
+    const label=targets.length>1?(subject?.label||String.fromCharCode(65+index)):'';
+    return `${label?`Subject ${label} `:''}selected physique shape details: ${phrase}.`;
+  }).filter(Boolean).join(' ');
+  return details?{...prompts,positive:[prompts.positive,details].filter(Boolean).join(' ')}:prompts;
+};
 
 
-const chromaProgressiveScale = (value, noun, levels) => {
-  const n = Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
+const chromaProgressiveScale = (value, noun, levels, max=100, axis='size') => {
+  const n = Math.max(0, Math.min(max, Math.round(Number(value) || 0)));
   if (!n) return "";
-  const step = Math.min(levels.length - 1, Math.max(0, Math.ceil(n / 10) - 1));
-  return `${levels[step]} ${noun} (size intensity ${n}/100)`;
+  const step = Math.min(levels.length - 1, Math.max(0, Math.ceil(n / max * levels.length) - 1));
+  return `${levels[step]} ${noun} (${axis} intensity ${n}/${max})`;
 };
 
 function hasDetailedBodyScale(dna = {}) {
@@ -129,7 +139,7 @@ function chromaBodyPriority(dna = {}) {
     clauses.push(chromaProgressiveScale(ph.bust_scale, "bust", [
       "compact rounded, minimal volume", "compact rounded, light volume", "rounded, modest volume", "rounded, moderate volume", "rounded, noticeable volume",
       "rounded, moderately strong volume", "rounded, strong volume", "rounded, very strong volume", "rounded, pronounced volume", "rounded, maximum volume emphasis",
-    ]));
+    ], 2000, 'breast volume'));
   }
   if (ph.bust_shape) {
     clauses.push(`BREAST SHAPE: ${breastShapePrompt(ph.bust_shape)}; make this contour visibly distinct at the selected volume`);
@@ -145,19 +155,19 @@ function chromaBodyPriority(dna = {}) {
     clauses.push(chromaProgressiveScale(ph.hip_scale, "hips", [
       "very narrow", "narrow", "moderate width", "slightly wide", "wide",
       "very wide", "oversized wide", "dramatically wide", "extremely wide fantasy-scale", "maximum fantasy-scale width",
-    ]));
+    ], 2000, 'lateral hip width'));
   }
   if (Number(ph.thigh_scale) > 0) {
     clauses.push(chromaProgressiveScale(ph.thigh_scale, "thighs", [
       "very slim", "slim", "moderate thickness", "full", "thick",
       "very thick", "oversized thick", "extremely thick fantasy-scale", "dramatically oversized fantasy-scale", "maximum fantasy-scale thickness",
-    ]));
+    ], 750, 'upper-thigh volume'));
   }
   if (Number(ph.waist_scale) > 0) {
     clauses.push(chromaProgressiveScale(ph.waist_scale, "waist", [
       "defined, minimal width", "defined, light width", "defined, modest width", "defined, moderate width", "defined, noticeable width",
       "defined, moderately strong width", "defined, strong width", "defined, very strong width", "defined, pronounced width", "defined, maximum width emphasis",
-    ]));
+    ], 500, 'waist width'));
   }
 
   if (!clauses.length) return "";
@@ -220,6 +230,8 @@ function chromaLeanSingleSubjectPrompt(dna = {}, primaryGuard = {}, sourceDna = 
   const subject = [
     age ? `${age}-year-old adult ${gender}` : `adult ${gender}`,
     ageAppearancePrompt(age),
+    id.presentation,
+    id.identity_details,
     id.gender && id.gender !== catalogSelection(dna, "identity", "gender") ? id.gender : "",
     id.archetype && id.archetype !== "none" ? `${id.archetype} character archetype` : "",
     heritagePrompt(id.ethnicity, dna),
@@ -502,7 +514,11 @@ export function resolveZImageComposition(dna = {}, options = {}) {
       ? "PRIMARY COMPOSITION — full character visible head to feet, both complete feet visible at realistic perspective, feet prominent without filling the frame"
       : `PRIMARY COMPOSITION — ${resolved.feet.framing || "feet and ankles"} is the visual priority, coherent foot anatomy and perspective`;
   } else if (["butt", "hips"].includes(focus) && fullBody) {
-    composition = "PRIMARY COMPOSITION — full-body view with lower body prominent; preserve the explicitly selected subject orientation and coherent anatomy";
+    const selectedView=lower(catalogControl(resolved,"pose","angle"));
+    const explicitOrientation=/^(front|profile|left profile|right profile|back|rear)/.test(selectedView);
+    composition = explicitOrientation
+      ? "PRIMARY COMPOSITION — full-body view with the lower body prominent and complete feet visible; preserve the explicitly selected subject orientation and coherent anatomy"
+      : "PRIMARY COMPOSITION — rear three-quarter full-body view with the lower body prominent and complete feet visible; preserve coherent anatomy";
   } else if (["butt", "hips"].includes(focus)) {
     composition = "PRIMARY COMPOSITION — rear three-quarter view, lower body is the single visual priority, moderate perspective and connected limbs";
   } else if (focus === "face") {
@@ -584,7 +600,7 @@ function kreaSubjectSentence(dna = {}, label = "") {
   const skin = dna.skin || {};
   const age = Number(id.age || 0);
   const person = kreaGenderLabel(catalogSelection(dna, "identity", "gender"));
-  const head = [age ? `${age}-year-old adult ${person}` : `adult ${person}`, ageAppearancePrompt(age)].filter(Boolean).join(', ');
+  const head = [age ? `${age}-year-old adult ${person}` : `adult ${person}`, ageAppearancePrompt(age), id.presentation, id.archetype && id.archetype !== "none" ? `${id.archetype} character presence` : "", id.identity_details].filter(Boolean).join(', ');
   const body = kreaList(
     heritagePrompt(id.ethnicity, dna),
     ph.height && ph.height !== "average" ? `${ph.height} height` : "",
@@ -1105,7 +1121,8 @@ function compileModelPromptsRaw({
 
   }
   if (compiler === "pony") return withPriorityGuard(
-    isMulti ? buildMultiPonyPrompts(guardedSubjects, { raunch }) : buildPonyPrompts(primaryGuard.dna, { raunch }),
+    withPhysiqueDetails(isMulti ? buildMultiPonyPrompts(guardedSubjects, { raunch }) : buildPonyPrompts(primaryGuard.dna, { raunch }),
+      isMulti?guardedSubjects:[{dna:primaryGuard.dna}]),
     "pony"
   );
   if (compiler === "sdxl" || compiler === "sdxl_dmd2") {
@@ -1120,7 +1137,7 @@ function compileModelPromptsRaw({
     };
   }
   if (compiler === "chroma" && isMulti) {
-    const prompts = buildMultiChromaPrompts(guardedSubjects, { raunch });
+    const prompts = withPhysiqueDetails(buildMultiChromaPrompts(guardedSubjects, { raunch }),guardedSubjects);
     return {
       ...prompts,
       priorityPlan,
@@ -1135,7 +1152,7 @@ function compileModelPromptsRaw({
   if (compiler === "chroma") {
     const sourceDna = primaryGuard.dna;
     const chromaDna = chromaDnaWithAuthoritativeScales(sourceDna);
-    const prompts = chromaLeanSingleSubjectPrompt(chromaDna, primaryGuard, sourceDna);
+    const prompts = withPhysiqueDetails(chromaLeanSingleSubjectPrompt(chromaDna, primaryGuard, sourceDna),[{dna:sourceDna}]);
     return {
       ...prompts,
       priorityPlan,
@@ -1148,12 +1165,12 @@ function compileModelPromptsRaw({
     };
   }
   if (compiler === "krea2") {
-    const prompts = buildKrea2Prompts({
+    const prompts = withPhysiqueDetails(buildKrea2Prompts({
       dna: primaryGuard.dna,
       subjects: guardedSubjects,
       isMulti,
       priorityPlan,
-    });
+    }),isMulti?guardedSubjects:[{dna:primaryGuard.dna}]);
     return {
       ...prompts,
       priorityPlan,
@@ -1201,6 +1218,20 @@ function compileModelPromptsRaw({
 export function compileModelPrompts(options = {}) {
   const auditSources = options.subjects?.length > 1 ? options.subjects : [{dna:options.dna || options.subjects?.[0]?.dna || {}}];
   const promptCatalog = options.promptCatalog || getPromptCatalog();
+  const promptSourceDna = options.dna || options.subjects?.[0]?.dna || {};
+  const recipeCompiler = resolvePromptCompiler(options);
+  const supportsFullSceneRecipe = recipeCompiler === 'moss' && !['edit','enhance','video','text_video'].includes(options.workflowKind || '');
+  const fullSceneRecipe = supportsFullSceneRecipe && (options.subjects?.length ?? 1) <= 1 ? customCatalogRecipe(promptSourceDna, promptCatalog) : null;
+  if (fullSceneRecipe) {
+    const fullPrompt = fullSceneRecipe.prompt;
+    return applyCatalogRules({
+      positive: fullPrompt, negative: '', profile: 'full-scene-recipe',
+      promptMode: 'replace', promptRecipe: fullSceneRecipe.label,
+      priorityPlan: emptyPromptPriorityPlan(), droppedClauses: [], promptBudget: null,
+      promptWords: clean(fullPrompt).split(/\s+/).filter(Boolean).length,
+      omittedClauseCount: 0, guardAdjustments: [], negativeStrategy: 'text',
+    }, options.workflowKind || 'image', promptCatalog);
+  }
   if (['flux2_klein_edit','qwen_reference'].includes(options.promptStyle)) {
     return applyCatalogRules({positive:clean(options.editInstruction),negative:'',profile:'reference-edit-instructions',
       negativeStrategy:options.promptStyle === 'flux2_klein_edit' ? 'zeroed' : 'text'}, options.workflowKind || 'edit', promptCatalog);
@@ -1304,7 +1335,15 @@ export function compileModelPrompts(options = {}) {
     if (photographic) prompts = preserveWardrobeLayerGuidance(prompts, resolvedSubjects);
     if (castPose.sharedPose) prompts = {...prompts, positive:`Shared pose for all ${castPose.subjects.length} adults: ${castPose.sharedPose}. ${prompts.positive}`} ;
     const ruled = applyCatalogRules(prompts, options.workflowKind || 'image', promptCatalog);
-    const final = {...ruled, positive:protectModelPromptOrder(ruled.positive, compiler)};
+    const singleFrameGuard = isMulti
+      ? `SINGLE-FRAME GROUP COMPOSITION: exactly ${resolvedSubjects.length} adult people physically together in one uninterrupted scene, one shared background and one camera frame at the same moment; each person appears once. This is one photograph, not a diptych, split screen, collage, contact sheet, grid, separate panels or a bordered layout.`
+      : '';
+    const panelNegative = isMulti ? 'diptych, split screen, collage, contact sheet, multi-panel grid, separate image panels, divider between panels, border separating images' : '';
+    const final = {
+      ...ruled,
+      positive:protectModelPromptOrder([singleFrameGuard,ruled.positive].filter(Boolean).join(' '), compiler),
+      negative:[ruled.negative,panelNegative].filter(Boolean).join(', '),
+    };
     const manifest = buildSelectionManifest({sources:auditSources, prepared:fidelitySubjects, resolved:resolvedSubjects,
       sections:catalogSections(SECTIONS, promptCatalog), raunch:options.raunch, compactRequirements:final.compactRequirements});
     if (castPose.sharedPose) manifest.push({key:'shared-pose', label:'Shared cast pose', value:castPose.sharedPose,

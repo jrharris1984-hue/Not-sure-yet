@@ -1,37 +1,60 @@
 import { Link } from "react-router-dom";
-import { FolderKanban, Images, Users, Camera, ArrowUpRight } from "lucide-react";
+import { ArrowRight, Camera, FileText, Images, Layers3, Plus, Search, Sparkles, UserRound, WandSparkles } from "lucide-react";
+import "./Projects.css";
 
-const destinations = [
-  { to: "/gallery", title: "Images", detail: "Browse and continue with your renders", Icon: Images },
-  { to: "/library", title: "Characters", detail: "Manage your saved characters", Icon: Users },
-  { to: "/shoots", title: "Photoshoots", detail: "Continue your existing shoots", Icon: Camera },
+const startActions = [
+  { to: "/create", title: "Open Studio", detail: "Create or edit images and video in one workspace.", Icon: WandSparkles, primary: true },
+  { to: "/create/guided?start=build", title: "Create a character", detail: "Follow the guided setup, then continue into a photoshoot.", Icon: UserRound },
+  { to: "/shoots", title: "Plan a photoshoot", detail: "Choose a saved character and open the storyboard.", Icon: Camera },
+];
+
+const workspaces = [
+  { to: "/gallery", title: "Gallery", detail: "Find renders, compare results, and continue editing.", Icon: Images },
+  { to: "/library", title: "Characters", detail: "Open saved characters and their creative history.", Icon: UserRound },
+  { to: "/create", title: "Control library", detail: "Search detailed character, wardrobe, and scene controls in Studio.", Icon: Search },
+  { to: "/settings/prompts", title: "Prompt library", detail: "Search, organize, and manage reusable prompt entries.", Icon: FileText },
 ];
 
 export default function Projects() {
   return (
-    <section className="mx-auto max-w-5xl px-4 py-8 sm:px-8" data-testid="projects-workspace">
-      <div className="mb-8 flex items-start gap-4">
-        <div className="rounded-2xl border border-white/10 bg-white/5 p-3"><FolderKanban size={28} /></div>
+    <main className="projects-dashboard studio-page" data-testid="projects-workspace">
+      <header className="projects-hero">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-cyan-300">Ultra Studio 2.0</p>
-          <h1 className="mt-1 text-3xl font-bold">Projects</h1>
-          <p className="mt-2 text-zinc-400">A home for your creative work. Existing images, characters, and shoots remain in their original libraries.</p>
+          <p className="projects-eyebrow">ULTRA STUDIO · PROJECT DASHBOARD</p>
+          <h1>Your creative workspace</h1>
+          <p>Start with a character, an image, or a shoot. Your detailed controls are available when you need them.</p>
         </div>
-      </div>
-      <div className="mb-6 rounded-2xl border border-white/10 bg-white/5 p-5">
-        <h2 className="text-lg font-semibold">Project collections are coming</h2>
-        <p className="mt-1 text-sm text-zinc-400">Nothing has been moved or deleted. Use the shortcuts below to access your current work.</p>
-        <button disabled className="mt-4 cursor-not-allowed rounded-xl border border-white/10 px-4 py-2 text-sm text-zinc-500">New Project — Coming Soon</button>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-3">
-        {destinations.map(({to,title,detail,Icon}) => (
-          <Link key={to} to={to} className="rounded-2xl border border-white/10 bg-white/5 p-5 transition hover:border-cyan-400/40 hover:bg-white/10">
-            <div className="flex items-center justify-between"><Icon size={24} /><ArrowUpRight size={18} className="text-zinc-400" /></div>
-            <h2 className="mt-5 font-semibold">{title}</h2>
-            <p className="mt-1 text-sm text-zinc-400">{detail}</p>
-          </Link>
-        ))}
-      </div>
-    </section>
+        <Link to="/create" className="projects-primary-action">
+          <Plus size={18} /> Open Studio
+        </Link>
+      </header>
+
+      <section aria-labelledby="start-project-heading" className="projects-section">
+        <div className="projects-section-title"><Sparkles size={17}/><h2 id="start-project-heading">Start something new</h2></div>
+        <div className="projects-start-grid">
+          {startActions.map(({to,title,detail,Icon,primary}) => (
+            <Link key={title} to={to} className={`projects-action${primary ? " projects-action-primary" : ""}`}>
+              <span className="projects-action-icon"><Icon size={21}/></span>
+              <span className="projects-action-copy"><strong>{title}</strong><small>{detail}</small></span>
+              <ArrowRight size={17} className="projects-arrow"/>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      <section aria-labelledby="continue-heading" className="projects-section projects-continue-section">
+        <div className="projects-section-title projects-section-secondary"><Layers3 size={17}/><h2 id="continue-heading">Your libraries</h2></div>
+        <div className="projects-library-grid">
+          {workspaces.map(({to,title,detail,Icon}) => (
+            <Link key={title} to={to} className="projects-library-link">
+              <span className="projects-library-icon"><Icon size={18}/></span>
+              <span><strong>{title}</strong><small>{detail}</small></span>
+              <ArrowRight size={15} className="projects-arrow"/>
+            </Link>
+          ))}
+        </div>
+        <p className="mt-4 text-xs text-zinc-500">Project collections and saved project timelines are not yet available; these shortcuts open your existing Studio libraries.</p>
+      </section>
+    </main>
   );
 }

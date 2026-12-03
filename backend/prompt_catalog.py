@@ -24,7 +24,7 @@ def validate_prompt_catalog(value):
         if sid in section_keys: raise ValueError('Duplicate category.')
         section_keys.add(sid)
         fields=section.get('fields')
-        if not isinstance(fields,list) or len(fields)>80: raise ValueError('Invalid subcategories.')
+        if not isinstance(fields,list) or len(fields)>150: raise ValueError('Invalid subcategories.')
         clean_fields=[]; field_keys=set()
         for field in fields:
             if not isinstance(field,dict): raise ValueError('Invalid subcategory.')
@@ -41,7 +41,11 @@ def validate_prompt_catalog(value):
                 oid=text(option,'value',200)
                 if oid in option_keys: raise ValueError('Duplicate choice.')
                 option_keys.add(oid)
-                clean_options.append({'value':oid,'label':text(option,'label',200),'keywords':text(option,'keywords',1500,True),'group':text(option,'group',200,True)})
+                clean_options.append({'value':oid,'label':text(option,'label',200),'keywords':text(option,'keywords',12000,True),'group':text(option,'group',200,True)})
+                if 'prompt_mode' in option:
+                    if option['prompt_mode'] not in {'append', 'replace'}:
+                        raise ValueError('Invalid prompt mode.')
+                    clean_options[-1]['prompt_mode'] = option['prompt_mode']
                 if 'coverage_mode' in option:
                     modes = {'use selected outfit', 'slightly revealing', 'revealing outfit', 'lingerie showing', 'lingerie only', 'open or shifted outfit', 'partially nude', 'nude', 'replace outfit', 'topless', 'bottomless', 'topless and barefoot', 'hosiery only', 'heels only', 'jewelry only'}
                     if sid != 'wardrobe' or fid != 'exposure_mode' or not isinstance(option['coverage_mode'], str) or option['coverage_mode'] not in modes:

@@ -1,5 +1,5 @@
 // Normalized, additive wardrobe catalog. Keep prompt strings stable: saved DNA stores prompt values.
-export const WARDROBE_CATALOG_VERSION = 1;
+export const WARDROBE_CATALOG_VERSION = 3;
 export const WARDROBE_ITEMS = [
   {
     "id": "everyday-essentials-tailored-weekend",
@@ -910,7 +910,624 @@ export const WARDROBE_ITEMS = [
     "sorceress"
   ],
   "version": 1
-}
+},
+  {
+    "id": "activewear-movement-studio-set",
+    "category": "Activewear & Movement",
+    "label": "Studio training set",
+    "prompt": "sculpted high-support sports bra, matching high-waisted leggings, lightweight zip jacket and clean training sneakers",
+    "tags": ["activewear","studio","training"],
+    "version": 2
+  },
+  {
+    "id": "activewear-movement-tennis-editorial",
+    "category": "Activewear & Movement",
+    "label": "Tennis editorial",
+    "prompt": "pleated tennis skirt, fitted polo shirt, ribbed athletic socks, visor and white court sneakers",
+    "tags": ["activewear","tennis","editorial"],
+    "version": 2
+  },
+  {
+    "id": "activewear-movement-trackside",
+    "category": "Activewear & Movement",
+    "label": "Trackside layers",
+    "prompt": "cropped track jacket over a fitted performance top, tapered track pants and retro running shoes",
+    "tags": ["activewear","track","streetwear"],
+    "version": 2
+  },
+  {
+    "id": "activewear-movement-dance-rehearsal",
+    "category": "Activewear & Movement",
+    "label": "Dance rehearsal",
+    "prompt": "wrap-front dance cardigan, fitted unitard, leg warmers and soft ballet flats",
+    "tags": ["activewear","dance","layered"],
+    "version": 2
+  },
+  {
+    "id": "modern-formal-satin-suit",
+    "category": "Modern Formal",
+    "label": "Satin lapel suit",
+    "prompt": "tailored single-button tuxedo jacket with satin lapels, silk camisole, straight-leg trousers and pointed heels",
+    "tags": ["formal","tailoring","evening"],
+    "version": 2
+  },
+  {
+    "id": "modern-formal-velvet-gown",
+    "category": "Modern Formal",
+    "label": "Velvet column gown",
+    "prompt": "floor-length velvet column gown with a sculpted waist, long gloves and understated metallic heels",
+    "tags": ["formal","gown","velvet"],
+    "version": 2
+  },
+  {
+    "id": "modern-formal-sculpted-jumpsuit",
+    "category": "Modern Formal",
+    "label": "Sculpted evening jumpsuit",
+    "prompt": "one-shoulder crepe jumpsuit with a defined waist, draped sash and minimalist heels",
+    "tags": ["formal","jumpsuit","evening"],
+    "version": 2
+  },
+  {
+    "id": "modern-formal-cocktail-set",
+    "category": "Modern Formal",
+    "label": "Cocktail tailoring",
+    "prompt": "cropped structured blazer over a satin midi dress with a narrow belt and slingback heels",
+    "tags": ["formal","cocktail","layered"],
+    "version": 2
+  },
+  {
+    "id": "wedding-ceremony-modern-bride",
+    "category": "Wedding & Ceremony",
+    "label": "Modern bride",
+    "prompt": "structured ivory satin gown with a clean neckline, detachable overskirt, sheer veil and satin pumps",
+    "tags": ["wedding","bridal","satin"],
+    "version": 2
+  },
+  {
+    "id": "wedding-ceremony-garden-guest",
+    "category": "Wedding & Ceremony",
+    "label": "Garden ceremony guest",
+    "prompt": "floral organza midi dress over a fitted lining, cropped shawl and low block heels",
+    "tags": ["wedding","garden","guest"],
+    "version": 2
+  },
+  {
+    "id": "wedding-ceremony-evening-guest",
+    "category": "Wedding & Ceremony",
+    "label": "Evening ceremony guest",
+    "prompt": "deep jewel-tone wrap gown with a softly draped sleeve, delicate clutch and polished heels",
+    "tags": ["wedding","evening","formal"],
+    "version": 2
+  },
+  {
+    "id": "wedding-ceremony-modern-suit",
+    "category": "Wedding & Ceremony",
+    "label": "Modern ceremony suit",
+    "prompt": "ivory tailored vest over a silk blouse, wide-leg trousers, fine belt and pointed pumps",
+    "tags": ["wedding","suit","modern"],
+    "version": 2
+  },
+  {
+    "id": "seasonal-layers-autumn-coat",
+    "category": "Seasonal Layers",
+    "label": "Autumn city coat",
+    "prompt": "double-breasted wool coat over a fine-gauge turtleneck, pleated midi skirt, tights and leather boots",
+    "tags": ["seasonal","autumn","coat"],
+    "version": 2
+  },
+  {
+    "id": "seasonal-layers-winter-knit",
+    "category": "Seasonal Layers",
+    "label": "Winter knit layers",
+    "prompt": "oversized cable-knit sweater over a fitted thermal top, wool trousers, scarf and lug-sole boots",
+    "tags": ["seasonal","winter","knit"],
+    "version": 2
+  },
+  {
+    "id": "seasonal-layers-spring-trench",
+    "category": "Seasonal Layers",
+    "label": "Spring trench",
+    "prompt": "lightweight belted trench coat over a striped knit top, cropped straight-leg jeans and loafers",
+    "tags": ["seasonal","spring","trench"],
+    "version": 2
+  },
+  {
+    "id": "seasonal-layers-summer-linen",
+    "category": "Seasonal Layers",
+    "label": "Summer linen set",
+    "prompt": "linen vest layered over a sleeveless shell, matching tailored shorts, woven belt and leather sandals",
+    "tags": ["seasonal","summer","linen"],
+    "version": 2
+  },
+  {
+    "id": "creative-workshop-denim-apron",
+    "category": "Creative Workwear",
+    "label": "Artist's workshop",
+    "prompt": "utility chore jacket over a cotton tee, straight-leg work trousers, canvas apron and practical boots",
+    "tags": ["creative","workwear","layered"],
+    "version": 2
+  },
+  {
+    "id": "creative-workshop-gallery-opening",
+    "category": "Creative Workwear",
+    "label": "Gallery opening",
+    "prompt": "minimal black sleeveless jumpsuit with a cropped sculptural jacket, geometric earrings and ankle boots",
+    "tags": ["creative","gallery","modern"],
+    "version": 2
+  },
+  {
+    "id": "creative-workshop-camera-ready",
+    "category": "Creative Workwear",
+    "label": "Camera-ready layers",
+    "prompt": "soft draped blouse under a fitted vest, tailored cigarette trousers and low-profile leather pumps",
+    "tags": ["creative","studio","tailoring"],
+    "version": 2
+  },
+  {
+    "id": "creative-workshop-travel-capsule",
+    "category": "Creative Workwear",
+    "label": "Travel capsule",
+    "prompt": "fine-knit polo under a relaxed blazer, stretch trousers, compact crossbody bag and clean sneakers",
+    "tags": ["creative","travel","smart casual"],
+    "version": 2
+  },
+{
+    "id": "lingerie-emerald-lace-garter-set",
+    "category": "Lingerie Sets",
+    "label": "Emerald lace garter set",
+    "prompt": "emerald lace balconette bra with matching high-waisted briefs, garter belt and sheer thigh-high stockings",
+    "tags": [
+      "lingerie",
+      "emerald",
+      "lace",
+      "garter",
+      "stockings"
+    ],
+    "version": 1
+  },
+{
+    "id": "lingerie-plum-satin-longline",
+    "category": "Lingerie Sets",
+    "label": "Plum satin longline set",
+    "prompt": "plum satin longline bra and matching high-waisted briefs with a coordinating lightweight robe",
+    "tags": [
+      "lingerie",
+      "plum",
+      "satin",
+      "longline"
+    ],
+    "version": 1
+  },
+{
+    "id": "lingerie-ivory-bridal-corset",
+    "category": "Lingerie Sets",
+    "label": "Ivory bridal corset set",
+    "prompt": "ivory lace corset with matching briefs, detachable garters and sheer seamed stockings",
+    "tags": [
+      "lingerie",
+      "bridal",
+      "ivory",
+      "corset"
+    ],
+    "version": 1
+  },
+{
+    "id": "lingerie-crimson-velvet-bustier",
+    "category": "Lingerie Sets",
+    "label": "Crimson velvet bustier set",
+    "prompt": "crimson velvet bustier and matching high-waisted briefs beneath a sheer black robe",
+    "tags": [
+      "lingerie",
+      "crimson",
+      "velvet",
+      "bustier"
+    ],
+    "version": 1
+  },
+{
+    "id": "lingerie-champagne-silk-chemise",
+    "category": "Lingerie Sets",
+    "label": "Champagne silk chemise set",
+    "prompt": "champagne silk chemise with delicate lace edging, matching briefs and satin slippers",
+    "tags": [
+      "lingerie",
+      "champagne",
+      "silk",
+      "chemise"
+    ],
+    "version": 1
+  },
+{
+    "id": "lingerie-retro-pinup-seamed",
+    "category": "Lingerie Sets",
+    "label": "Retro pin-up seamed set",
+    "prompt": "1950s satin bullet bra with matching high-waisted briefs, garter belt and back-seam stockings",
+    "tags": [
+      "lingerie",
+      "retro",
+      "pin-up",
+      "1950s",
+      "seamed"
+    ],
+    "version": 1
+  },
+{
+    "id": "lingerie-cobalt-lace-corset",
+    "category": "Lingerie Sets",
+    "label": "Cobalt lace corset set",
+    "prompt": "cobalt-blue lace corset with matching briefs, garter straps and sheer stockings",
+    "tags": [
+      "lingerie",
+      "cobalt",
+      "lace",
+      "corset"
+    ],
+    "version": 1
+  },
+{
+    "id": "lingerie-rose-mesh-babydoll",
+    "category": "Lingerie Sets",
+    "label": "Rose mesh babydoll set",
+    "prompt": "rose-colored mesh babydoll with matching briefs and a soft satin wrap robe",
+    "tags": [
+      "lingerie",
+      "rose",
+      "mesh",
+      "babydoll"
+    ],
+    "version": 1
+  },
+{
+    "id": "hosiery-black-seamed-garter-look",
+    "category": "Stocking Looks",
+    "label": "Black seamed stocking look",
+    "prompt": "black back-seam stockings with a satin garter belt, lace bodysuit and pointed pumps",
+    "tags": [
+      "stockings",
+      "hosiery",
+      "back seam",
+      "garter"
+    ],
+    "version": 1
+  },
+{
+    "id": "hosiery-polka-dot-sheer-look",
+    "category": "Stocking Looks",
+    "label": "Polka-dot sheer tights",
+    "prompt": "fine polka-dot sheer tights paired with a tailored black mini dress and slingback heels",
+    "tags": [
+      "hosiery",
+      "tights",
+      "polka dot",
+      "sheer"
+    ],
+    "version": 1
+  },
+{
+    "id": "hosiery-diamond-fishnet-stage-look",
+    "category": "Stocking Looks",
+    "label": "Diamond fishnet stage look",
+    "prompt": "diamond fishnet stockings with a red performance bodysuit, matching gloves and platform heels",
+    "tags": [
+      "hosiery",
+      "fishnet",
+      "stage",
+      "performance"
+    ],
+    "version": 1
+  },
+{
+    "id": "hosiery-lace-top-thigh-high-look",
+    "category": "Stocking Looks",
+    "label": "Lace-top thigh-high set",
+    "prompt": "lace-top thigh-high stockings with coordinating garter straps, satin lingerie and ankle-strap heels",
+    "tags": [
+      "hosiery",
+      "thigh-high",
+      "lace",
+      "garter"
+    ],
+    "version": 1
+  },
+{
+    "id": "hosiery-opaque-ribbed-tights-look",
+    "category": "Stocking Looks",
+    "label": "Opaque ribbed tights look",
+    "prompt": "opaque ribbed tights with a fitted knit mini dress, longline cardigan and block heels",
+    "tags": [
+      "hosiery",
+      "opaque",
+      "ribbed",
+      "tights"
+    ],
+    "version": 1
+  },
+{
+    "id": "hosiery-bridal-ivory-stockings-look",
+    "category": "Stocking Looks",
+    "label": "Ivory bridal stocking set",
+    "prompt": "ivory sheer stockings with a lace garter, bridal slip dress and satin pumps",
+    "tags": [
+      "hosiery",
+      "bridal",
+      "ivory",
+      "stockings"
+    ],
+    "version": 1
+  },
+{
+    "id": "stage-clear-platform-show-look",
+    "category": "Stage & Dancewear",
+    "label": "Clear platform show look",
+    "prompt": "crystal-trim performance bodysuit with clear ankle-strap platform stage heels",
+    "tags": [
+      "stage",
+      "dancewear",
+      "clear platform",
+      "heels"
+    ],
+    "version": 1
+  },
+{
+    "id": "stage-rhinestone-lace-up-look",
+    "category": "Stage & Dancewear",
+    "label": "Rhinestone lace-up platforms",
+    "prompt": "black rhinestone performance set with lace-up platform dance heels and detachable ankle cuffs",
+    "tags": [
+      "stage",
+      "rhinestone",
+      "platform",
+      "dance"
+    ],
+    "version": 1
+  },
+{
+    "id": "stage-velvet-over-knee-look",
+    "category": "Stage & Dancewear",
+    "label": "Velvet over-knee stage look",
+    "prompt": "deep blue velvet mini dress with over-the-knee stiletto boots and a matching choker",
+    "tags": [
+      "stage",
+      "velvet",
+      "over-knee",
+      "stiletto"
+    ],
+    "version": 1
+  },
+{
+    "id": "stage-neon-platform-performance",
+    "category": "Stage & Dancewear",
+    "label": "Neon platform performance",
+    "prompt": "neon sequin bodysuit with tall clear platform performance heels and coordinated wrist cuffs",
+    "tags": [
+      "stage",
+      "neon",
+      "platform",
+      "performance"
+    ],
+    "version": 1
+  },
+{
+    "id": "stage-red-patent-platform-look",
+    "category": "Stage & Dancewear",
+    "label": "Red patent platform look",
+    "prompt": "red patent mini dress with matching red platform pumps and sheer black tights",
+    "tags": [
+      "stage",
+      "red",
+      "patent",
+      "platform"
+    ],
+    "version": 1
+  },
+{
+    "id": "stage-silver-glitter-dance-look",
+    "category": "Stage & Dancewear",
+    "label": "Silver glitter dance look",
+    "prompt": "silver glitter two-piece performance outfit with ankle-strap platform dance heels",
+    "tags": [
+      "stage",
+      "silver",
+      "glitter",
+      "dance"
+    ],
+    "version": 1
+  },
+{
+    "id": "stage-pole-dance-platform-look",
+    "category": "Stage & Dancewear",
+    "label": "Pole dance platform set",
+    "prompt": "high-neck stretch performance bodysuit with secure ankle-wrap platform pole-dance heels",
+    "tags": [
+      "stage",
+      "pole dance",
+      "platform",
+      "performance"
+    ],
+    "version": 1
+  },
+{
+    "id": "stage-satin-slingback-evening-look",
+    "category": "Stage & Dancewear",
+    "label": "Satin slingback evening look",
+    "prompt": "one-shoulder satin evening mini dress with crystal slingback stilettos and a compact clutch",
+    "tags": [
+      "stage",
+      "satin",
+      "slingback",
+      "stilettos"
+    ],
+    "version": 1
+  }
+,
+  {
+    "id": "adult-editorial-black-lace-robe",
+    "category": "Adult Editorial",
+    "label": "Black lace and satin robe",
+    "prompt": "black lace bodysuit layered under a sheer satin robe, back-seam stockings and pointed stilettos",
+    "tags": ["adult editorial", "black lace", "robe", "back seam", "stilettos"],
+    "version": 1
+  },
+  {
+    "id": "adult-editorial-crimson-pinup",
+    "category": "Adult Editorial",
+    "label": "Crimson satin pin-up set",
+    "prompt": "crimson satin bustier with matching high-waisted briefs, seamed black stockings and platform heels",
+    "tags": ["adult editorial", "pin-up", "crimson", "stockings", "platform heels"],
+    "version": 1
+  },
+  {
+    "id": "adult-editorial-champagne-boudoir",
+    "category": "Adult Editorial",
+    "label": "Champagne silk boudoir",
+    "prompt": "champagne silk robe over a lace camisole and briefs, sheer stockings and nude slingback heels",
+    "tags": ["adult editorial", "boudoir", "champagne", "silk", "slingbacks"],
+    "version": 1
+  },
+  {
+    "id": "adult-editorial-velvet-garter",
+    "category": "Adult Editorial",
+    "label": "Burgundy velvet garter look",
+    "prompt": "burgundy velvet corset with matching briefs, garter belt, sheer black stockings and red patent heels",
+    "tags": ["adult editorial", "velvet", "garter", "burgundy", "patent heels"],
+    "version": 1
+  },
+  {
+    "id": "adult-editorial-tuxedo-corset",
+    "category": "Adult Editorial",
+    "label": "Tuxedo corset editorial",
+    "prompt": "black tuxedo-style corset blazer over lace lingerie, sheer stockings and ankle-strap heels",
+    "tags": ["adult editorial", "tailored", "corset", "lace", "ankle strap"],
+    "version": 1
+  },
+  {
+    "id": "adult-editorial-latex-mini",
+    "category": "Adult Editorial",
+    "label": "Gloss latex night editorial",
+    "prompt": "glossy black latex mini dress with sheer black tights and over-the-knee heeled boots",
+    "tags": ["adult editorial", "latex", "black", "tights", "over-the-knee boots"],
+    "version": 1
+  },
+  {
+    "id": "boudoir-wardrobe-borrowed-shirt", "category": "Boudoir Wardrobe", "label": "Borrowed shirt and satin",
+    "prompt": "oversized white cotton button-down over a champagne satin camisole and matching tap shorts",
+    "tags": ["boudoir", "layered", "shirt", "satin", "covered"], "version": 1
+  },
+  {
+    "id": "boudoir-wardrobe-cashmere-slip", "category": "Boudoir Wardrobe", "label": "Cashmere and slip dress",
+    "prompt": "soft oversized cashmere cardigan over an opaque bias-cut satin slip dress",
+    "tags": ["boudoir", "knitwear", "slip", "soft", "covered"], "version": 1
+  },
+  {
+    "id": "boudoir-wardrobe-silk-peignoir", "category": "Boudoir Wardrobe", "label": "Silk peignoir set",
+    "prompt": "long silk peignoir over an opaque lace-trim camisole and matching tap shorts",
+    "tags": ["boudoir", "silk", "robe", "peignoir", "layered"], "version": 1
+  },
+  {
+    "id": "boudoir-wardrobe-velvet-wrap", "category": "Boudoir Wardrobe", "label": "Velvet wrap lounge set",
+    "prompt": "velvet wrap robe over an opaque matching camisole and lounge shorts",
+    "tags": ["boudoir", "velvet", "robe", "loungewear"], "version": 1
+  },
+  {
+    "id": "boudoir-wardrobe-bridal-morning", "category": "Boudoir Wardrobe", "label": "Bridal morning layers",
+    "prompt": "ivory satin dressing gown over a structured lace longline bra and high-waisted briefs",
+    "tags": ["boudoir", "bridal", "ivory", "satin", "layered"], "version": 1
+  },
+  {
+    "id": "boudoir-wardrobe-lounge-cardigan", "category": "Boudoir Wardrobe", "label": "Ribbed cardigan and camisole",
+    "prompt": "soft ribbed cardigan worn open over a satin camisole and tailored lounge shorts",
+    "tags": ["boudoir", "cardigan", "camisole", "loungewear", "covered"], "version": 1
+  },
+  {
+    "id": "boudoir-wardrobe-lace-bodysuit-duster", "category": "Boudoir Wardrobe", "label": "Lace bodysuit and embroidered duster",
+    "prompt": "opaque lace bodysuit layered under a long embroidered sheer duster",
+    "tags": ["boudoir", "bodysuit", "duster", "embroidered", "layered"], "version": 1
+  },
+  {
+    "id": "boudoir-wardrobe-satin-pajama", "category": "Boudoir Wardrobe", "label": "Satin pajama tailoring",
+    "prompt": "coordinated satin pajama shirt and shorts with contrast piping and a loosely tied waist",
+    "tags": ["boudoir", "satin", "pajama", "piping", "tailored"], "version": 1
+  },
+  {
+    "id": "boudoir-lingerie-longline-balconette", "category": "Boudoir Lingerie", "label": "Longline balconette set",
+    "prompt": "structured longline balconette bra and matching high-waisted briefs with a coordinating garter belt",
+    "tags": ["boudoir", "lingerie", "balconette", "longline", "high-waisted"], "version": 1
+  },
+  {
+    "id": "boudoir-lingerie-soft-cup-french-knickers", "category": "Boudoir Lingerie", "label": "Soft cup and French knickers",
+    "prompt": "soft-cup silk bralette and matching French knickers with lace trim",
+    "tags": ["boudoir", "lingerie", "silk", "soft cup", "French knickers"], "version": 1
+  },
+  {
+    "id": "boudoir-lingerie-underbust-corset", "category": "Boudoir Lingerie", "label": "Embroidered underbust corset",
+    "prompt": "embroidered underbust corset styled over an opaque matching bra and high-waisted briefs",
+    "tags": ["boudoir", "lingerie", "corset", "embroidered", "high-waisted"], "version": 1
+  },
+  {
+    "id": "boudoir-lingerie-satin-slip", "category": "Boudoir Lingerie", "label": "Bias-cut satin slip",
+    "prompt": "opaque bias-cut satin slip with lace-trim neckline and a coordinating short robe",
+    "tags": ["boudoir", "lingerie", "satin", "slip", "robe"], "version": 1
+  },
+  {
+    "id": "boudoir-lingerie-mesh-panel-bodysuit", "category": "Boudoir Lingerie", "label": "Geometric mesh-panel bodysuit",
+    "prompt": "tailored opaque bodysuit with geometric sheer-mesh panels and a matching wrap",
+    "tags": ["boudoir", "lingerie", "bodysuit", "mesh", "geometric"], "version": 1
+  },
+  {
+    "id": "boudoir-lingerie-vintage-high-waist", "category": "Boudoir Lingerie", "label": "Vintage high-waist set",
+    "prompt": "vintage-inspired satin bra and high-waisted briefs with a coordinating suspender belt",
+    "tags": ["boudoir", "lingerie", "vintage", "satin", "suspender"], "version": 1
+  },
+  {
+    "id": "hosiery-editorial-seamed-stockings", "category": "Hosiery Editorial", "label": "Seamed stockings and pumps",
+    "prompt": "black seamed stockings with a satin garter belt, coordinated lace lingerie and classic pointed pumps",
+    "tags": ["hosiery", "stockings", "garter", "pumps", "editorial"], "version": 1
+  },
+  {
+    "id": "hosiery-editorial-pattern-tights", "category": "Hosiery Editorial", "label": "Patterned tights and bodysuit",
+    "prompt": "fine geometric patterned tights with an opaque high-neck bodysuit, tailored robe and ankle-strap heels",
+    "tags": ["hosiery", "tights", "patterned", "bodysuit", "heels"], "version": 1
+  },
+  {
+    "id": "hosiery-editorial-lace-hold-ups", "category": "Hosiery Editorial", "label": "Lace-top hold-ups and slingbacks",
+    "prompt": "lace-top hold-up stockings with a matching satin lingerie set and elegant slingback heels",
+    "tags": ["hosiery", "stockings", "lace", "slingbacks", "editorial"], "version": 1
+  },
+  {
+    "id": "hosiery-editorial-fishnet-velvet", "category": "Hosiery Editorial", "label": "Fine fishnet and velvet bustier",
+    "prompt": "fine fishnet tights with a structured velvet bustier, matching briefs and platform pumps",
+    "tags": ["hosiery", "fishnet", "velvet", "bustier", "platform"], "version": 1
+  },
+  {
+    "id": "hosiery-editorial-neutral-sheer", "category": "Hosiery Editorial", "label": "Neutral sheer hosiery look",
+    "prompt": "ultra-sheer neutral stockings with an ivory lace-trim slip, silk robe and nude heels",
+    "tags": ["hosiery", "sheer", "neutral", "ivory", "heels"], "version": 1
+  },
+  {
+    "id": "vintage-boudoir-old-hollywood", "category": "Vintage Boudoir", "label": "Old Hollywood peignoir",
+    "prompt": "Old Hollywood satin peignoir with feather-trim cuffs over an opaque lace slip",
+    "tags": ["vintage", "boudoir", "Hollywood", "satin", "peignoir"], "version": 1
+  },
+  {
+    "id": "vintage-boudoir-1940s-seamed", "category": "Vintage Boudoir", "label": "1940s seamed stocking set",
+    "prompt": "1940s-inspired high-waisted satin lingerie with a structured garter belt and seamed stockings",
+    "tags": ["vintage", "boudoir", "1940s", "garter", "stockings"], "version": 1
+  },
+  {
+    "id": "vintage-boudoir-1950s-polka-dot", "category": "Vintage Boudoir", "label": "1950s polka-dot playsuit",
+    "prompt": "1950s polka-dot satin playsuit with a matching short robe, seamed stockings and kitten heels",
+    "tags": ["vintage", "boudoir", "1950s", "pin-up", "playsuit"], "version": 1
+  },
+  {
+    "id": "vintage-boudoir-french-chemise", "category": "Vintage Boudoir", "label": "French-inspired chemise",
+    "prompt": "French-inspired opaque lace-trim chemise with a coordinating dressing gown and delicate jewelry",
+    "tags": ["vintage", "boudoir", "chemise", "lace", "dressing gown"], "version": 1
+  },
+  {
+    "id": "vintage-boudoir-art-deco", "category": "Vintage Boudoir", "label": "Art deco beaded lounge set",
+    "prompt": "art-deco beaded satin camisole and tap shorts with a long bias-cut robe",
+    "tags": ["vintage", "boudoir", "art deco", "beaded", "satin"], "version": 1
+  }
 ];
 export const WARDROBE_CATEGORY_GROUPS = Object.entries(WARDROBE_ITEMS.reduce((acc, item) => { (acc[item.category] ||= []).push(item); return acc; }, {})).map(([name, items]) => ({ name, options: items.map(item => item.prompt) }));
 export const WARDROBE_ITEM_LABELS = Object.fromEntries(WARDROBE_ITEMS.map(item => [item.prompt, item.label]));

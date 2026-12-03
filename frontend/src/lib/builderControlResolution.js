@@ -1,11 +1,12 @@
 import {EXTRA_CAMERA_ANGLES} from './cameraViewChoices';
+import { SECTIONS } from './dna';
 import { normalizeAnatomyDetails } from "./anatomyDetailControls";
 import { POSE_ACTION_PROMPTS } from './photographyPoses';
 import { catalogSelection, catalogControl, getPromptCatalog } from './promptCatalog';
 import { resolveAgeSkin } from './ageAppearance';
 import { resolveWardrobeMode } from "./wardrobeMode";
 import {wardrobeStateResolution} from './wardrobeCompatibility';
-import { wardrobeNudity } from "./wardrobeNudity";
+import { coverageControlsClothingState, wardrobeNudity } from "./wardrobeNudity";
 import { footVisibility } from './footVisibility';
 import { concealedAnatomyFields, hasCoveringOuterOutfit } from './coveredOutfitDetails';
 // Resolve shared visual controls on a copy. Saved selections remain editable.
@@ -32,6 +33,20 @@ export function resolveBuilderControls(source = {}) {
   };
   dna.wardrobe = resolveWardrobeMode(dna.wardrobe);
   const p = dna.pose, f = dna.feet, w = dna.wardrobe, ws = dna.watersports;
+  // Visibility switches affect the render copy, while saved garment choices remain restorable.
+  const hiddenLayerFields = {
+    upper: ['top'], lower: ['bottom', 'skirt_style'], dress: ['dress_style'],
+    underwear: ['underwear'], hosiery: ['hosiery_type'], shoes: ['footwear', 'heel_type'],
+    accessories: ['accessories', 'glasses_style', 'glasses_color'],
+  };
+  for (const [layer, fields] of Object.entries(hiddenLayerFields)) {
+    if (w._layerVisibility?.[layer] === false) {
+      for (const field of fields) omit('wardrobe', field, `The ${layer} layer is hidden. Its saved selection stays available when the layer is turned back on.`);
+    }
+  }
+  if (Object.values(w._layerVisibility || {}).some(visible => visible === false)) {
+    omit('wardrobe', 'outfit_preset', 'An outfit preset can contain several garments, so it is inactive while individual layer visibility is customized.');
+  }
   // A named pose with defined arm placement owns the hands; do not ask the
   // same arms to occupy a second position. Custom wording remains untouched.
   const selectedPose = catalogSelection(dna, 'pose', 'action');
@@ -248,10 +263,11 @@ export function resolveBuilderControls(source = {}) {
     omit('wardrobe', 'skirt_style', 'The selected dress replaces the separate skirt.');
   } else if (w.skirt_style) omit('wardrobe', 'bottom', 'The selected skirt replaces the separate bottom.');
   const exposure = wardrobeNudity(w);
-  // Any active coverage choice owns how clothing is worn. Resolve this before
-  // garment compatibility and visibility, on the render copy only.
-  if (exposure.selection !== 'use selected outfit') {
-    omit('wardrobe', 'state', 'Clothing coverage overrides Clothing state. Your state stays saved; clear coverage or choose Use selected outfit to use it.');
+  // Coverage only takes precedence over the separate state control when its
+  // behavior also positions or removes garments. Appearance modifiers such as
+  // wet, sheer, or slightly revealing can be combined with a compatible state.
+  if (coverageControlsClothingState(w)) {
+    omit('wardrobe', 'state', 'This coverage choice controls garment position or removal. Your clothing state stays saved and becomes active again when coverage allows it.');
   }
   if (exposure.mode !== 'use selected outfit' && ['nude', 'topless', 'bottomless'].includes(w.outfit_preset)) {
     omit('wardrobe', 'outfit_preset', 'Clothing coverage overrides the conflicting Bare preset. Choose Use selected outfit to follow that preset.');
@@ -468,19 +484,17 @@ export function resolveBuilderControls(source = {}) {
 
 // Exact values survive each compiler's word budget. Numbers express a requested
 // visual direction; they do not guarantee a measurable change in the image.
-const sliders = [
-  ['identity', 'age', 'age', 80], ['physique', 'muscularity', 'muscularity', 100],
-  ['physique', 'bust_scale', 'bust size', 100], ['physique', 'implant_volume', 'implant visual size', 5000],
-  ['physique', 'butt_scale', 'glute size', 300], ['physique', 'thigh_scale', 'thigh size', 100],
-  ['physique', 'hip_scale', 'hip width', 100], ['physique', 'waist_scale', 'waist width', 100],
-  ['skin', 'glow', 'skin glow', 100],
-  ['scenario', 'explicit_level', 'scenario intensity', 100],
-];
+const specialSliderLabels={age:'age',implant_volume:'implant visual size',bust_scale:'bust size',butt_scale:'glute size',thigh_scale:'thigh size',hip_scale:'hip width',waist_scale:'waist width',glow:'skin glow',explicit_level:'scenario intensity'};
+const primarySliderKeys=new Set(['identity.age','physique.muscularity','physique.bust_scale','physique.implant_volume','physique.butt_scale','physique.thigh_scale','physique.hip_scale','physique.waist_scale','skin.glow','scenario.explicit_level']);
+const sliders=SECTIONS.flatMap(section=>section.fields.filter(field=>field.type==='slider'&&field.key!=='cast_age_gap').map(field=>[
+  section.key,field.key,specialSliderLabels[field.key]||field.label.replace(/\s*\([^)]*\)/g,'').toLowerCase(),Number(field.max)||100,field.defaultValue??Math.round(((Number(field.min)||0)+(Number(field.max)||100))/2),
+]));
 export function sliderPromptSignature(dna = {}, existing = "") {
-  return sliders.flatMap(([section, key, label, max]) => {
+  return sliders.flatMap(([section, key, label, max, defaultValue]) => {
     const raw = dna[section]?.[key];
     if (!Number.isFinite(Number(raw)) || raw === '' || raw === undefined || raw === null) return [];
     const value = Math.max(0, Math.min(max, Number(raw)));
+    if(!primarySliderKeys.has(`${section}.${key}`)&&value===Number(defaultValue))return [];
     if (key !== 'age' && !value) return []; // 0 restores the preset.
     if (['bust_scale'].includes(key) && Number(dna.physique?.implant_volume) > 0) return [];
     if (key === 'implant_volume' && !value) return [];

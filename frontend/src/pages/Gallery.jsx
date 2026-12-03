@@ -10,6 +10,7 @@ import ImageRecoveryPanel from "@/components/ImageRecoveryPanel";
 import PostGenerationActions from "@/components/PostGenerationActions";
 import { loadBodyCreationRecipe } from "@/lib/bodyCreationRecipe";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { API_BASE, endpoints } from "@/lib/api";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -118,6 +119,18 @@ export default function Gallery() {
     refetchOnMount: "always",
   });
   const [lightbox, setLightbox] = useState(null); // render object
+  const lightboxOpen = !!lightbox;
+  useEffect(() => {
+    if (!lightboxOpen) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    const previousOverscroll = document.documentElement.style.overscrollBehavior;
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overscrollBehavior = "none";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.documentElement.style.overscrollBehavior = previousOverscroll;
+    };
+  }, [lightboxOpen]);
   const [retrySelection, setRetrySelection] = useState(null);
   const [retryPreview, setRetryPreview] = useState(null);
   useEffect(() => { setRetrySelection(null); setRetryPreview(null); }, [lightbox?.id, lightbox?.alignment_review?.reviewed_at]);
@@ -713,15 +726,18 @@ export default function Gallery() {
       )}
 
       {/* Lightbox modal */}
-      {lightbox && (
+      {lightbox && createPortal((
         <div
           onClick={() => { setLightbox(null); setShowDetails(false); }}
           data-testid="gallery-lightbox"
-          className="fixed inset-0 z-50 bg-black/95 backdrop-blur-md p-0 sm:p-6 flex items-center justify-center"
+          role="dialog" aria-modal="true" aria-label="Selected Gallery media"
+          className="fixed inset-0 z-[9999] flex h-screen min-h-screen w-screen items-center justify-center overflow-hidden overscroll-contain bg-black/95 p-0 backdrop-blur-md sm:p-6 [height:100dvh]"
+          style={{ position: "fixed", inset: 0, width: "100vw" }}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full h-full md:h-auto max-w-6xl md:max-h-full flex flex-col md:flex-row md:gap-4"
+            data-testid="gallery-lightbox-content"
+            className="relative flex h-full min-h-0 w-full max-w-6xl flex-col md:flex-row md:gap-4"
           >
             {/* Mobile controls float over the image instead of covering it with metadata. */}
             {returnTo && (
@@ -1123,7 +1139,7 @@ export default function Gallery() {
             </aside>
           </div>
         </div>
-      )}
+      ), document.documentElement)}
 
       {compareOpen && compared.length === 2 && (
         <div className="fixed inset-0 z-[60] bg-black/95 p-4 sm:p-8" onClick={() => setCompareOpen(false)} data-testid="gallery-compare-modal">

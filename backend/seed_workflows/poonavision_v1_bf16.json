@@ -1,0 +1,140 @@
+{
+  "1": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "Fucktoy Poonavision V1_BF16.safetensors",
+      "weight_dtype": "default"
+    },
+    "_meta": {
+      "title": "Load Poonavision V1 BF16 · MOSS Image"
+    }
+  },
+  "2": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "qwen3.5_9b_w4a8_gptq.safetensors",
+      "type": "moss_image"
+    },
+    "_meta": {
+      "title": "Load Qwen 3.5 9B · MOSS Image"
+    }
+  },
+  "3": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "flux2-vae_small.safetensors"
+    },
+    "_meta": {
+      "title": "Load FLUX.2 Small VAE"
+    }
+  },
+  "4": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "text": "1960's Panavision movie style glamour shot, colorful. Photographic adult editorial portrait of one adult woman, classic Hollywood evening glamour, elegant satin evening gown, sculpted 1960s hairstyle, refined cat-eye makeup, confident relaxed expression, rich jewel-tone set, dramatic warm key light and subtle cool rim light, cinematic color, crisp photographic detail, subtle 35mm film grain, sophisticated composition.",
+      "clip": [
+        "2",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Positive prompt · Panavision glamour"
+    }
+  },
+  "5": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "text": "worst quality, low quality, bad anatomy, malformed hands, extra fingers, blurry, watermark, jpeg artifacts, plastic skin, excessive retouching",
+      "clip": [
+        "2",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Negative prompt"
+    }
+  },
+  "6": {
+    "class_type": "EmptyFlux2LatentImage",
+    "inputs": {
+      "width": 1152,
+      "height": 1440,
+      "batch_size": 1
+    },
+    "_meta": {
+      "title": "FLUX.2 portrait latent · 1152 × 1440"
+    }
+  },
+  "7": {
+    "class_type": "ModelSamplingAuraFlow",
+    "inputs": {
+      "shift": 5,
+      "model": [
+        "1",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "MOSS sampling shift · 5"
+    }
+  },
+  "8": {
+    "class_type": "KSampler",
+    "inputs": {
+      "seed": 624026630065907,
+      "steps": 25,
+      "cfg": 2.5,
+      "sampler_name": "er_sde",
+      "scheduler": "simple",
+      "denoise": 1.0,
+      "model": [
+        "7",
+        0
+      ],
+      "positive": [
+        "4",
+        0
+      ],
+      "negative": [
+        "5",
+        0
+      ],
+      "latent_image": [
+        "6",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Poonavision baseline · 25 steps / CFG 2.5"
+    }
+  },
+  "9": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": [
+        "8",
+        0
+      ],
+      "vae": [
+        "3",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Decode image"
+    }
+  },
+  "10": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "filename_prefix": "UltraStudio_PoonavisionV1_BF16",
+      "images": [
+        "9",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Save Poonavision render"
+    }
+  }
+}

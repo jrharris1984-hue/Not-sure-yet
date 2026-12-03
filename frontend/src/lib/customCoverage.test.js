@@ -47,8 +47,11 @@ test('custom upper and lower garment removal preserves separate remaining garmen
 test('disabled underneath layers apply to custom coverage behaviors too',()=>{
   setPromptCatalog(config([option('custom_layer','lingerie only','selected underneath layer only')]));
   const wardrobe={outfit_mode:'full',outfit_set:'pantsuit',set_lingerie_mode:'none',exposure_mode:'use selected outfit'};
-  expect(editWardrobeField(wardrobe,'exposure_mode','custom_layer')).toBe(wardrobe);
-  expect(wardrobeExposure({...wardrobe,exposure_mode:'custom_layer'})).toBe('use selected outfit');
+  const selected=editWardrobeField(wardrobe,'exposure_mode','custom_layer');
+  expect(selected.exposure_mode).toBe('custom_layer');
+  expect(wardrobeExposure(selected)).toBe('custom_layer');
+  expect(resolveBuilderControls(source({...selected, set_lingerie:'saved lace layer'})).dna.wardrobe.set_lingerie_mode).toBe('matching');
+  expect(wardrobe.exposure_mode).toBe('use selected outfit');
 });
 
 test.each([['qwen_image','soft draped wrap'],['pony','draped wrap']])('%s supports custom compact coverage wording', (promptStyle, phrase)=>{

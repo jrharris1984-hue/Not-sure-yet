@@ -1,4 +1,4 @@
-import {Children,Fragment,isValidElement,useEffect,useRef,useState} from 'react';
+import {Children,Fragment,isValidElement,useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {SlidersHorizontal,Shuffle,Image as Picture,ScanFace,ChevronDown,ChevronLeft,ChevronRight,Play} from 'lucide-react';
 import useTabPreference from '@/hooks/useTabPreference';
 import {useLocation} from 'react-router-dom';
@@ -35,10 +35,11 @@ export default function CreationWorkbench({compact=false,section,sections,stages
     } catch {return {key:navigationKey,sections:{}};}
   });
   const lastSectionByCategory=categoryMemory.key===navigationKey?categoryMemory.sections:{};
-  const setLastSectionByCategory=update=>setCategoryMemory(previous=>{
+  const setLastSectionByCategory=useCallback(update=>setCategoryMemory(previous=>{
     const current=previous.key===navigationKey?previous.sections:{};
-    return {key:navigationKey,sections:typeof update==='function'?update(current):update};
-  });
+    const sections=typeof update==='function'?update(current):update;
+    return previous.key===navigationKey && sections===current ? previous : {key:navigationKey,sections};
+  }),[navigationKey]);
   useEffect(()=>{
     if(categoryMemory.key!==navigationKey)return;
     try {window.sessionStorage.setItem(navigationKey,JSON.stringify({sections:categoryMemory.sections}));}catch{/* Navigation persistence is optional. */}
@@ -83,35 +84,44 @@ export default function CreationWorkbench({compact=false,section,sections,stages
   const activeMobileStep=Math.max(0,mobileSteps.findIndex(g=>g.sections.includes(section)));
   const mobileStep=mobileSteps[activeMobileStep];
   const mobileStepSections=mobileStep?.sections.map(key=>sections.find(item=>item.key===key)).filter(Boolean)||[];
-  const dashboardCategories=[
-    {key:'identity',title:'Identity',description:'People and presets',keys:['scenario','identity']},
-    {key:'appearance',title:'Appearance',description:'Body, face and skin',keys:['physique','feet','face','skin']},
-    {key:'hair',title:'Hair',description:'Styles and colors',keys:['hair']},
-    {key:'wardrobe',title:'Wardrobe',description:'Clothing and accessories',keys:['wardrobe']},
-    {key:'pose',title:'Pose',description:'Position and framing',keys:['pose']},
-    {key:'scene',title:'Scene',description:'Setting, lighting and style',keys:['scene','lighting','style']},
-    {key:'camera',title:'Camera',description:'Angles and composition',keys:['camera']},
-    {key:'advanced',title:'Advanced',description:'Additional character controls',keys:['intimate','watersports']},
-  ];
   // Guided mode groups the same underlying sections into a few approachable choices.
   // Advanced mode keeps the original categories and every editor available.
-  const guidedCategoryDefinitions=[
-    {key:'person',title:'Person & Appearance',description:'Identity, face, body and hair',keys:['scenario','identity','physique','feet','face','skin','hair']},
-    {key:'outfit',title:'Clothing & Accessories',description:'Choose an outfit and accessories',keys:['wardrobe']},
-    {key:'framing',title:'Pose & Camera',description:'Position, framing and viewpoint',keys:['pose','camera']},
-    {key:'environment',title:'Scene & Lighting',description:'Background, lighting and style',keys:['scene','lighting','style']},
-  ];
-  const guidedAssigned=new Set(guidedCategoryDefinitions.flatMap(item=>item.keys));
-  const guidedCategories=guidedCategoryDefinitions.map(item=>({...item,items:item.keys.map(key=>sections.find(section=>section.key===key)).filter(Boolean)})).filter(item=>item.items.length);
-  const guidedExtras=sections.filter(item=>!guidedAssigned.has(item.key));
-  if(guidedExtras.length)guidedCategories.push({key:'additional',title:'More Customization',description:'Additional settings and options',items:guidedExtras});
-  const assigned=new Set(dashboardCategories.flatMap(item=>item.keys));
-  const unmatched=sections.filter(item=>!assigned.has(item.key));
-  const categories=dashboardCategories.map(item=>({...item,items:item.keys.map(key=>sections.find(section=>section.key===key)).filter(Boolean)})).filter(item=>item.items.length);
-  if(unmatched.length)categories.push({key:'more',title:'More',description:'Other available settings',items:unmatched});
-  const visibleCategories=guided?guidedCategories:categories;
+  const guidedCategories=useMemo(()=>{
+    const definitions=[
+      {key:'person',title:'Person & Appearance',description:'Identity, face, body and hair',keys:['scenario','identity','physique','feet','face','skin','hair']},
+      {key:'outfit',title:'Clothing & Accessories',description:'Choose an outfit and accessories',keys:['wardrobe']},
+      {key:'framing',title:'Pose & Camera',description:'Position, framing and viewpoint',keys:['pose','camera']},
+      {key:'environment',title:'Scene & Lighting',description:'Background, lighting and style',keys:['scene','lighting','style']},
+    ];
+    const assigned=new Set(definitions.flatMap(item=>item.keys));
+    const result=definitions.map(item=>({...item,items:item.keys.map(key=>sections.find(section=>section.key===key)).filter(Boolean)})).filter(item=>item.items.length);
+    const extras=sections.filter(item=>!assigned.has(item.key));
+    if(extras.length)result.push({key:'additional',title:'More Customization',description:'Additional settings and options',items:extras});
+    return result;
+  },[sections]);
+  const categories=useMemo(()=>{
+    const definitions=[
+      {key:'identity',title:'Identity',description:'People and presets',keys:['scenario','identity']},
+      {key:'appearance',title:'Appearance',description:'Body, face and skin',keys:['physique','feet','face','skin']},
+      {key:'hair',title:'Hair',description:'Styles and colors',keys:['hair']},
+      {key:'wardrobe',title:'Wardrobe',description:'Clothing and accessories',keys:['wardrobe']},
+      {key:'pose',title:'Pose',description:'Position and framing',keys:['pose']},
+      {key:'scene',title:'Scene',description:'Setting, lighting and style',keys:['scene','lighting','style']},
+      {key:'camera',title:'Camera',description:'Angles and composition',keys:['camera']},
+      {key:'advanced',title:'Advanced',description:'Additional character controls',keys:['intimate','watersports']},
+    ];
+    const assigned=new Set(definitions.flatMap(item=>item.keys));
+    const unmatched=sections.filter(item=>!assigned.has(item.key));
+    const result=definitions.map(item=>({...item,items:item.keys.map(key=>sections.find(section=>section.key===key)).filter(Boolean)})).filter(item=>item.items.length);
+    if(unmatched.length)result.push({key:'more',title:'More',description:'Other available settings',items:unmatched});
+    return result;
+  },[sections]);
+  const visibleCategories=useMemo(()=>guided?guidedCategories:categories,[guided,guidedCategories,categories]);
   // Remember the current section even when users arrive via Back, Next, or a deep link.
-  useEffect(()=>{const owner=visibleCategories.find(item=>item.items.some(entry=>entry.key===section));if(owner)setLastSectionByCategory(previous=>previous[owner.key]===section?previous:{...previous,[owner.key]:section});},[section,mode]);
+  useEffect(()=>{
+    const owner=visibleCategories.find(item=>item.items.some(entry=>entry.key===section));
+    if(owner)setLastSectionByCategory(previous=>previous[owner.key]===section?previous:{...previous,[owner.key]:section});
+  },[section,visibleCategories,setLastSectionByCategory]);
   const openCategory=(item)=>{const target=item.items.find(x=>x.key===lastSectionByCategory[item.key])||item.items[0];if(!target)return;setDesignView('editor');onSection(target.key);};
   const selectSection=(key)=>{const owner=visibleCategories.find(item=>item.items.some(x=>x.key===key));if(owner)setLastSectionByCategory(previous=>({...previous,[owner.key]:key}));onSection(key);};
   const backToDashboard=()=>{setDesignView('dashboard');onDashboard?.();};
@@ -121,7 +131,7 @@ export default function CreationWorkbench({compact=false,section,sections,stages
   const categoryPrevious=categorySections[categoryIndex-1];
   const categoryNext=categorySections[categoryIndex+1];
   const utilities=<><SettingFinder sections={sections} onSelect={onFind}/><label>Controls<select aria-label="Controls" value={mode} onChange={e=>onMode(e.target.value)}><option value="simple">Essentials</option><option value="advanced">All details</option></select></label></>;
-  return <section className="creation-bench" aria-label="Creation workspace">
+  return <section className="creation-bench" data-mode={guided?'guided':'advanced'} aria-label="Creation workspace">
     <header className="bench-title"><div><small>CREATION STUDIO</small><input aria-label="Character name" value={name} placeholder="Untitled character" onChange={e=>onName(e.target.value)}/></div><button onClick={onSave} disabled={saving}>{saving?'Saving…':saveError?'Retry save':'Save character'}</button></header>
     <nav className="bench-nav" aria-label="Creation tasks">{visiblePages.map(([key,label,Icon])=><button key={key} aria-current={key===page?'page':undefined} onClick={()=>setPage(key)}><Icon size={17}/>{label}</button>)}</nav>
     <div role="region" className="bench-scroll" ref={pane} aria-label={(visiblePages.find(p=>p[0]===page)?.[1]||pages.find(p=>p[0]===page)?.[1]||'Creation')+' workspace'}>
@@ -143,7 +153,7 @@ export default function CreationWorkbench({compact=false,section,sections,stages
         {compact && <div className="bench-dashboard-return"><button type="button" onClick={backToDashboard}><ChevronLeft size={17}/> {guided?'All categories':'Back to Categories'}</button><span>{guided?activeCategory?.title||category:category}</span></div>}
         {compact && subjectSwitcher && <div className="bench-subject-switcher bench-mobile-subject-switcher" aria-label="Edit individual subjects">{subjectSwitcher}</div>}
         {compact && guided && <div className="bench-guided-location" aria-live="polite"><strong>{category||'Character settings'}</strong><span>{categoryIndex+1} of {categorySections.length} in {activeCategory?.title||'Customization'}</span></div>}
-        {compact && <div className="bench-editor-actions" aria-label="Character editor actions"><label>Editing mode<select aria-label="Editing detail level" value={mode} onChange={e=>onMode(e.target.value)}><option value="simple">Essentials</option><option value="advanced">All details</option></select></label><button type="button" onClick={()=>setPage('preview')}>Preview character</button></div>}
+        {compact && <div className="bench-editor-actions" aria-label="Character editor actions"><label>Editing mode<select aria-label="Editing detail level" value={mode} onChange={e=>onMode(e.target.value)}><option value="simple">Essentials</option><option value="advanced">All details</option></select></label></div>}
         {!compact && <div className="bench-context"><label className="bench-desktop-category">Category<select aria-label="Category" value={section} onChange={e=>onSection(e.target.value)}>{sections.map(item=><option key={item.key} value={item.key}>{item.title}</option>)}</select></label>{utilities}</div>}
         {!compact && <details className="bench-people"><summary>People &amp; presets <ChevronDown size={15}/></summary>{people}</details>}
         {!compact && subjectSwitcher && <div className="bench-subject-switcher" aria-label="Edit individual subjects">{subjectSwitcher}</div>}
@@ -178,6 +188,11 @@ export default function CreationWorkbench({compact=false,section,sections,stages
         </details>}
       </>:page==='random'?<><h1>Randomize</h1><p className="bench-hint">Choose what to change. Generate when you like the selection.</p>{random}</>:page==='preview'?<><div className="bench-preview-heading"><div><h1>{guided?'Your creation':'Generation preview'}</h1><p className="bench-hint" role="status" aria-live="polite">{renderFailed?'Generation did not complete. Your character settings are still available.':renderPending?'Your image is being generated. You can return to editing while it runs.':renderFinished?'Generation finished. Review your result below.':submittedRender?'Check the render queue for the latest status.':'Your latest preview appears below when available.'}</p>{renderStatus&&<small>Render status: {renderStatus}</small>}</div><button type="button" onClick={()=>setPage('design')}>Back to editing</button></div>{renderFailed&&<div className="bench-render-recovery" role="alert"><p>Review your workflow and settings, then try again.</p><button type="button" onClick={()=>setPage('review')}>Review & retry</button></div>}{preview}</>:<><h1>Generation settings</h1><label className="bench-setting-label">Settings menu<select aria-label="Settings menu" value={group} onChange={e=>setGroup(e.target.value)}>{Object.keys(settings).map(k=><option key={k}>{k}</option>)}</select></label>{typeof settings[group]==="function"?settings[group](()=>setPage("design")):settings[group]}</>}
     </div>
+    {!compact && page==='design' && !generationStarted && <aside className="bench-live-design-preview" aria-label="Character preview and setup">
+      <div className="bench-live-design-preview-header"><strong>Preview &amp; setup</strong><span>Reference image</span></div>
+      <div className="bench-live-design-preview-content">{preview}</div>
+      <dl className="bench-live-design-preview-summary"><div><dt>Character</dt><dd>{name||'Untitled character'}</dd></div><div><dt>Editing</dt><dd>{category||'Character design'}</dd></div><div><dt>Workflow</dt><dd>{currentWorkflow?.name||currentWorkflow?.title||workflow||'Not selected'}</dd></div><div><dt>Images</dt><dd>{count||1}</dd></div></dl>
+    </aside>}
     {!compact && generationStarted && desktopPreviewOpen && <aside className="bench-desktop-preview" aria-label="Generated image preview">
       <div className="bench-desktop-preview-header"><strong>Generation preview</strong><div className="bench-desktop-preview-actions"><button type="button" className="bench-back-to-edit" onClick={()=>{setPage("design");setDesktopPreviewOpen(false);}}>← Back to Edit</button><button type="button" onClick={()=>setDesktopPreviewOpen(false)} aria-label="Close preview">Close</button></div></div>
       <div className="bench-desktop-preview-content">{preview}</div>

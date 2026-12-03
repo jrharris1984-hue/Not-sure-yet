@@ -68,11 +68,11 @@ test('each subject keeps its own clothing coverage', () => {
 test.each(families)('%s transitions from an outer outfit with visible lingerie to lingerie only', promptStyle => {
   const wardrobe = { outfit_preset: 'tailored pantsuit', underwear: 'lace panties', top: 'blouse', bottom: 'jeans', state: 'fully clothed' };
   const showing = compileModelPrompts({ promptStyle, dna: base({ ...wardrobe, exposure_mode: 'lingerie showing' }) }).positive;
-  expect(showing).toContain('lingerie underneath');
+  expect(showing).toContain('coordinated lingerie top and bottom clearly visible underneath');
   expect(showing).toMatch(/blouse/i);
   expect(showing).not.toContain('fully clothed');
   const only = compileModelPrompts({ promptStyle, dna: base({ ...wardrobe, exposure_mode: 'lingerie only' }) }).positive;
-  expect(only).toContain('lingerie only');
+  expect(only).toContain('coordinated lingerie set only');
   expect(only).toMatch(/lace panties/i);
   expect(only).not.toMatch(/blouse|jeans|tailored pantsuit|fully clothed/i);
   expect(wardrobe.top).toBe('blouse');
@@ -89,7 +89,7 @@ test('lingerie stage preserves an existing lingerie set or supplies an explicit 
 test.each(families)('%s keeps actual clothing in partial nudity and distinguishes full nudity', promptStyle => {
   const wardrobe = { exposure_mode: 'partially nude', bottom: 'jeans', state: 'fully clothed' };
   const partial = compileModelPrompts({ promptStyle, dna: base(wardrobe) }).positive;
-  expect(partial).toContain('some clothing remains');
+  expect(partial).toContain('substantial clothing remains on');
   expect(partial).toMatch(/jeans/i);
   expect(partial).not.toMatch(/fully nude|fully clothed/);
   const nude = compileModelPrompts({ promptStyle, dna: base({ ...wardrobe, exposure_mode: 'nude' }) }).positive;
@@ -102,4 +102,15 @@ test.each(families)('%s supplies remaining coverage when partial nudity has no s
   const { positive } = compileModelPrompts({ promptStyle, dna: base({ exposure_mode: 'partially nude', outfit_preset: 'nude' }) });
   expect(positive).toContain('plain briefs');
   expect(positive).not.toContain('fully nude');
+});
+
+test.each(families)('%s keeps expanded named coverage cues distinct in compiled prompts',promptStyle=>{
+ const neckline=SIMPLE_COVERAGE_OPTIONS.find(option=>option.label==='high neckline');
+ const slit=SIMPLE_COVERAGE_OPTIONS.find(option=>option.label==='high side slit');
+ const baseDna={...DEFAULT_DNA,identity:{...DEFAULT_DNA.identity,age:35},wardrobe:{top:'dress',bottom:'skirt'}};
+ const necklinePrompt=compileModelPrompts({promptStyle,dna:{...baseDna,wardrobe:{...baseDna.wardrobe,exposure_mode:neckline.value}}}).positive;
+ const slitPrompt=compileModelPrompts({promptStyle,dna:{...baseDna,wardrobe:{...baseDna.wardrobe,exposure_mode:slit.value}}}).positive;
+ expect(necklinePrompt).toContain('closed neckline');expect(necklinePrompt).toContain('opaque fabric covering the chest');
+ expect(slitPrompt).toContain('single high side slit');expect(slitPrompt).toContain('one leg to upper thigh');
+ expect(necklinePrompt).not.toBe(slitPrompt);
 });

@@ -22,7 +22,7 @@ export const STUDIO_PROFILES = {
     fieldGroups: [
       { label: "Framing", keys: ["composition_mode", "framing", "foot_pose", "sole_presentation", "ground_surface"] },
       { label: "Shape", keys: ["arch", "toe_length", "foot_size", "sole_texture", "toes"] },
-      { label: "Styling", keys: ["pedicure", "pedicure_art", "toenail_shape", "hosiery", "foot_accessories", "foot_state"] },
+      { label: "Styling", keys: ["pedicure", "pedicure_art", "toenail_shape", "hosiery", "skin_finish", "foot_accessories", "foot_state"] },
       { label: "Interaction", keys: ["foot_act"] },
     ],
     presets: [

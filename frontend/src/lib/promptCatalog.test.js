@@ -27,6 +27,15 @@ test('ordinary libraries still gain newly shipped fields', () => {
   expect(editableLibrarySection(base,saved).fields).toHaveLength(base.fields.length);
   expect(catalogSections([base],{sections:[saved]})[0].fields).toHaveLength(base.fields.length);
 });
+test('the shared-pose library ships forty new boudoir and editorial group compositions',()=>{
+  const pairs=sharedPoseGroups(2,{sections:[]}).flatMap(group=>group.poses);
+  const groups=sharedPoseGroups(4,{sections:[]}).flatMap(group=>group.poses);
+  expect(pairs).toHaveLength(45);
+  expect(groups).toHaveLength(28);
+  expect(pairs.filter(pose=>/^(two adults|one adult)/i.test(pose.value))).toHaveLength(20);
+  expect(groups.filter(pose=>/three or four adults/i.test(pose.value))).toHaveLength(20);
+  expect(new Set([...pairs,...groups].map(pose=>pose.value)).size).toBe(72);
+});
 test('category and selection names can change without mutating built-ins or stored option IDs', () => {
   const hair=editableSection(SECTIONS.find(section => section.key==='hair'));
   hair.title='Hair styling';const field=hair.fields.find(field => field.key==='color');field.options[0].label='Black hair';
@@ -105,7 +114,7 @@ test('Prompt Library ordering starts with Scenario then Identity and adds Shared
 });
 
 test('shared pose metadata is editable without becoming a character DNA section', () => {
-  const config={sections:[{key:'shared_poses',title:'Shared Poses',fields:[{key:'two_people',label:'2 people',type:'pose_chips',options:[
+  const config={sections:[{key:'shared_poses',title:'Shared Poses',exact_fields:true,fields:[{key:'two_people',label:'2 people',type:'pose_chips',options:[
     {value:'side by side',label:'Editorial Pair',keywords:'close editorial pairing',group:'Custom'},
   ]}]}]};
   const groups=sharedPoseGroups(2,config);
@@ -119,9 +128,25 @@ test('older libraries retain edits and expose newly shipped controls', () => {
   const base=SECTIONS.find(section=>section.key==='wardrobe');
   const saved={key:'wardrobe',title:'My outfits',fields:[{key:'outfit_set',label:'My sets',type:'chips',options:[]}]};
   const result=editableLibrarySection(base,saved);
-  expect(result.fields.find(field=>field.key==='exposure_mode').options).toHaveLength(22);
+  expect(result.fields.find(field=>field.key==='exposure_mode').options).toHaveLength(40);
   expect(result.fields.find(field=>field.key==='outfit_set').options).toEqual([]);
   expect(result.title).toBe('My outfits');
+});
+test('older prompt libraries gain shipped coverage choices while preserving edits and custom options',()=>{
+  const base=SECTIONS.find(section=>section.key==='wardrobe');
+  const wardrobe=editableSection(base);
+  const field=wardrobe.fields.find(item=>item.key==='exposure_mode');
+  const legacy={...field,options:field.options.slice(0,22).map(option=>({...option,keywords:option.label==='topless'?'my preferred wording':''}))};
+  legacy.options.push({value:'custom_coverage_mine',label:'My custom look',keywords:'custom styling',group:'My looks',coverage_mode:'use selected outfit'});
+  const saved={sections:[{key:'wardrobe',title:'My wardrobe',fields:[legacy]}]};
+  const merged=catalogSections([base],saved)[0].fields.find(item=>item.key==='exposure_mode');
+  expect(merged.options).toHaveLength(41);
+  expect(merged.optionLabels['custom_coverage_high_neckline']).toBe('high neckline');
+  expect(merged.optionLabels.custom_coverage_mine).toBe('My custom look');
+  expect(merged.groups.map(group=>group.name)).toContain('Necklines & coverage');
+  expect(merged.optionLabels.custom_coverage_topless).toBe('topless');
+  const exact={sections:[{key:'wardrobe',exact_fields:true,fields:[{...legacy,options:legacy.options.slice(0,1)}]}]};
+  expect(catalogSections([base],exact)[0].fields[0].options).toEqual(['custom_coverage_topless']);
 });
 test('full backup includes built-in wording without turning defaults into overrides', () => {
   const {exportPromptLibrary}=require('./promptCatalog');
@@ -131,6 +156,7 @@ test('full backup includes built-in wording without turning defaults into overri
   const option=full.sections.find(section=>section.key==='wardrobe').fields.find(field=>field.key==='exposure_mode').options[0];
   expect(option.label).toBe('topless');
   expect(option.keywords).toBe('top removed, bare breasts, bottoms still on');
+  expect(full.sections.find(section=>section.key==='wardrobe').fields.find(field=>field.key==='exposure_mode').options).toHaveLength(40);
   const dna={...DEFAULT_DNA,wardrobe:{exposure_mode:option.value,top:'blouse',bottom:'jeans'}};
   expect(compileModelPrompts({dna,promptStyle:'qwen_image',promptCatalog:full}).positive).toBe(compileModelPrompts({dna,promptStyle:'qwen_image',promptCatalog:{sections:[]}}).positive);
 });
