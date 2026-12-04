@@ -48,9 +48,9 @@ function App() {
             <Route path="/create/image-start" element={<Navigate to="/create" replace />} />
             <Route path="/research" element={<div className="mx-auto max-w-4xl p-6"><AIResearchPanel open /></div>} />
             <Route path="/create" element={<Suspense fallback={<div className="p-8">Loading workspace…</div>}><StudioWorkspace /></Suspense>} />
-            <Route path="/create/guided" element={<Suspense fallback={<div className="p-8">Loading guided editor…</div>}><WorkspacePreview /></Suspense>} />
+            <Route path="/create/guided" element={<Suspense fallback={<div className="p-8">Loading guided editor…</div>}><WorkspacePreview unifiedCharacterBuilder /></Suspense>} />
             <Route path="/create/tools" element={<Navigate to="/create" replace />} />
-            <Route path="/create/workspace-preview" element={<Suspense fallback={<div className="p-8 text-zinc-400">Loading workspace preview…</div>}><WorkspacePreview /></Suspense>} />
+            <Route path="/create/workspace-preview" element={<Suspense fallback={<div className="p-8 text-zinc-400">Loading workspace preview…</div>}><WorkspacePreview unifiedCharacterBuilder /></Suspense>} />
             <Route path="/create/character-preview" element={<CharacterPreviewLab />} />
             <Route path="/create/image" element={<FreeformCreate key="image" mode="image" />} />
             <Route path="/create/video" element={<FreeformCreate key="video" mode="video" />} />

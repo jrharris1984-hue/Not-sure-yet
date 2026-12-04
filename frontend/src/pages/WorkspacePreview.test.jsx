@@ -6,7 +6,8 @@ import { endpoints } from '@/lib/api';
 
 jest.setTimeout(15000);
 
-jest.mock('react-router-dom', () => ({ Link: ({to, children, ...props}) => <a href={to} {...props}>{children}</a> }), {virtual:true});
+const mockNavigate=jest.fn();
+jest.mock('react-router-dom', () => ({ Link: ({to, children, ...props}) => <a href={to} {...props}>{children}</a>, useNavigate: () => mockNavigate }), {virtual:true});
 jest.mock('@/lib/api', () => ({endpoints:{listCharacters:jest.fn(),listWorkflows:jest.fn(),settings:jest.fn(),createCharacter:jest.fn(),loraLibrary:jest.fn(),comfyLoras:jest.fn()}}));
 let root, container;
 beforeEach(() => {
@@ -18,7 +19,7 @@ beforeEach(() => {
   endpoints.comfyLoras.mockResolvedValue({loras:[]});
 });
 afterEach(() => {act(()=>root.unmount());container.remove();});
-const paint=async()=>{await act(async()=>root.render(<WorkspacePreview/>));};
+const paint=async(props={})=>{await act(async()=>root.render(<WorkspacePreview {...props}/>));};
 const click=async text=>{await act(async()=>[...document.querySelectorAll('button')].find(b=>b.textContent.includes(text)).click());};
 test('start screen offers four distinct tasks without loading the character library',async()=>{
   await paint();expect(container.querySelectorAll('main button')).toHaveLength(4);
@@ -26,6 +27,13 @@ test('start screen offers four distinct tasks without loading the character libr
   expect(container.querySelector('header a[href="/create"]')).not.toBeNull();
   expect(endpoints.listCharacters).not.toHaveBeenCalled();
 });
+test('unified character entry opens the full builder or saved character library',async()=>{
+  mockNavigate.mockClear();await paint({unifiedCharacterBuilder:true});await click('Create a new character');
+  expect(mockNavigate).toHaveBeenCalledWith('/character/new');
+  mockNavigate.mockClear();await paint({unifiedCharacterBuilder:true});await click('Use a saved character');
+  expect(mockNavigate).toHaveBeenCalledWith('/library');
+});
+
 test('gallery shortcut stays visible and opens separately to preserve the wizard draft',async()=>{
   await paint();
   const link=container.querySelector('header a[href="/gallery"]');
