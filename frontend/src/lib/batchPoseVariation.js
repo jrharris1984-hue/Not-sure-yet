@@ -1,3 +1,19 @@
+export const POSE_FOCUS_OPTIONS = [
+  { key: "standing", label: "Standing / model stance", pattern: /stand|portrait|editorial stance|power pose/i },
+  { key: "seated", label: "Seated / lounge", pattern: /seat|sitting|chair|stool|ottoman|lounge|cushion/i },
+  { key: "reclining", label: "Reclining / floor", pattern: /reclin|lying|lie down|floor|chaise|prone|supine|sideways/i },
+  { key: "kneeling", label: "Kneeling / low pose", pattern: /kneel|squat|crouch|all fours|hands and knees/i },
+  { key: "movement", label: "Walking / movement", pattern: /walk|movement|runway|dance|turn|stride|pivot/i },
+  { key: "leaning", label: "Leaning / supported", pattern: /lean|wall|railing|window|supported|armchair/i },
+  { key: "angles", label: "Profile / over-shoulder", pattern: /profile|over.?shoulder|reverse|back view|turned away/i },
+];
+
+export function matchesPoseFocus(value, selected = []) {
+  if (!Array.isArray(selected) || selected.length === 0) return true;
+  const option = POSE_FOCUS_OPTIONS.find(item => selected.includes(item.key));
+  return POSE_FOCUS_OPTIONS.some(item => selected.includes(item.key) && item.pattern.test(String(value || "")));
+}
+
 import { sharedPoseGroups } from "@/lib/promptCatalog";
 
 const normalize = value => String(value || "").replace(/\s+/g, " ").trim();
@@ -38,6 +54,7 @@ export function batchPoseVariation({
   promptCatalog,
   index = 0,
   seed = 0,
+  poseFocus = [],
 } = {}) {
   if (!subjects.length) return { subjects, pose: null };
 
@@ -46,7 +63,9 @@ export function batchPoseVariation({
   const source = count > 1
     ? sharedPoseChoices(count, promptCatalog)
     : singlePoseChoices(sections);
-  const choices = source.filter(choice => normalize(choice.value) !== current);
+  const eligible = source.filter(choice => normalize(choice.value) !== current);
+  const focused = eligible.filter(choice => matchesPoseFocus(`${choice.label} ${choice.value}`, poseFocus));
+  const choices = poseFocus.length && focused.length ? focused : eligible;
 
   if (!choices.length) return { subjects, pose: null };
 

@@ -172,7 +172,8 @@ export function useBuilderSessionState({ studio = "standard", queryClient } = {}
         setActiveRender(selected || draft.batchRenders[0]);
       }
     }
-    if (draft.renderCount) setRenderCount(draft.renderCount);
+    if (Number.isInteger(draft.renderCount)) setRenderCount(Math.max(1, Math.min(50, draft.renderCount)));
+    if (draft.batchSeedMode) setBatchSeedMode(draft.batchSeedMode);
     return true;
   };
 

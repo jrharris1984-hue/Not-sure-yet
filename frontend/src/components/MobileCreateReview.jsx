@@ -135,26 +135,18 @@ export default function MobileCreateReview({
             <Images className="h-4 w-4 text-cyan-300" />
             <div>
               <div className="text-xs font-bold text-zinc-200">How many images?</div>
-              <div className="text-[9px] text-zinc-600">Each image gets a different seed.</div>
+              <div className="text-[9px] text-zinc-600">Choose 1–50 images. Each gets a different seed.</div>
             </div>
           </div>
-          <div className="grid grid-cols-6 gap-1.5 p-2.5">
-            {[1, 2, 4, 6, 8, 10].map((count) => (
-              <button
-                key={count}
-                type="button"
-                onClick={() => onRenderCount(count)}
-                data-testid={`mobile-create-count-${count}`}
-                aria-pressed={renderCount === count}
-                className={`rounded-lg border py-2.5 text-xs font-bold transition-colors ${
-                  renderCount === count
-                    ? "border-cyan-400/70 bg-cyan-500/10 text-cyan-100"
-                    : "hairline bg-elevated text-zinc-500"
-                }`}
-              >
-                {count}
-              </button>
-            ))}
+          <div className="flex items-center gap-3 p-3">
+            <input type="range" min="1" max="50" step="1" value={renderCount}
+              aria-label="Number of images" aria-valuetext={`${renderCount} image${renderCount === 1 ? "" : "s"}`}
+              data-testid="mobile-create-count-slider"
+              onChange={(event) => onRenderCount(Number(event.target.value))}
+              className="min-w-0 flex-1 accent-cyan-400" />
+            <output aria-live="polite" className="min-w-20 rounded-lg border border-cyan-400/40 bg-cyan-500/10 px-3 py-2 text-center text-sm font-bold text-cyan-100">
+              {renderCount} image{renderCount === 1 ? "" : "s"}
+            </output>
           </div>
         </div>
       )}

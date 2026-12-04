@@ -30,9 +30,15 @@ export default function ImageSourceFlow({ title, animation = false, variation, s
         <div className="pane p-4 space-y-3">
           <div className="section-label">3 · Render</div>
           {variation && <label className="block text-xs text-zinc-400">Images
-            <select value={renderCount} onChange={event=>onRenderCount(Number(event.target.value))} disabled={busy || !ready} className="mt-1 w-full rounded-lg border hairline bg-elevated px-3 py-2 text-sm text-zinc-100">
-              {[1,2,4,6,8,10].map(count=><option key={count} value={count} label={`${count} image${count>1?"s":""}`}/>)}
-            </select>
+            <div className="mt-2 flex items-center gap-3">
+              <input type="range" min="1" max="50" step="1" value={renderCount}
+                aria-label="Number of images" aria-valuetext={`${renderCount} image${renderCount === 1 ? "" : "s"}`}
+                onChange={event=>onRenderCount(Number(event.target.value))}
+                disabled={busy || !ready} className="min-w-0 flex-1 accent-cyan-400" />
+              <output aria-live="polite" className="min-w-20 rounded-lg border border-cyan-400/40 bg-cyan-500/10 px-3 py-2 text-center text-sm font-bold text-cyan-100">
+                {renderCount} image{renderCount === 1 ? "" : "s"}
+              </output>
+            </div>
           </label>}
           <button type="button" onClick={onRender} disabled={!ready || !readyToRender || uploading || busy} data-testid="btn-source-workflow-render" className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-3 font-semibold text-black disabled:opacity-40">
             {busy ? <Loader2 className="h-4 w-4 animate-spin"/> : <Play className="h-4 w-4"/>}{animation ? "Create video" : variation ? "Create variations" : "Apply edit"}

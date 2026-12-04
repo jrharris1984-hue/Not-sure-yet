@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { photoshootPresetFromPlan, photoshootCatalog, resolvePhotoshootPreset, SMART_PHOTOSHOOT_PRESETS, SMART_VARIATION_STRENGTHS } from "@/lib/batchSmartPhotoshoot";
 import SmartPhotoshootDesigner from "@/components/SmartPhotoshootDesigner";
 import SmartPhotoshootProgress, { photoshootRunPending } from './SmartPhotoshootProgress';
+import { POSE_FOCUS_OPTIONS } from '@/lib/poseFocusOptions';
 
 const MODES = [
   ["explore", "New seeds only"],
@@ -10,6 +11,8 @@ const MODES = [
   ["pose", "New seed + different pose"],
   ["camera", "New seed + different camera"],
   ["pose_camera", "New seed + pose + camera"],
+  ["pose_expression", "New seed + pose + expression"],
+  ["pose_framing", "New seed + pose + framing"],
   ["smart", "Smart photoshoot"],
 ];
 
@@ -91,6 +94,33 @@ export default function BatchVariationControl({
       >
         {MODES.map(([mode, label]) => <option key={mode} value={mode}>{label}</option>)}
       </select>
+
+      {["pose", "pose_camera", "pose_expression", "pose_framing", "smart"].includes(value) && (
+        <details className="mt-2 rounded-xl border hairline bg-black/15 p-3" data-testid="batch-pose-focus">
+          <summary className="cursor-pointer text-xs font-semibold text-zinc-200">
+            Pose focus · {Array.isArray(smartOptions?.poseFocus) && smartOptions.poseFocus.length
+              ? POSE_FOCUS_OPTIONS.filter(option => smartOptions.poseFocus.includes(option.key)).map(option => option.label).join(", ")
+              : "All compatible poses"}
+          </summary>
+          <p className="mt-2 text-[11px] text-zinc-500">Choose one or more pose families. Leave all unchecked to use every compatible pose.</p>
+          <div className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+            {POSE_FOCUS_OPTIONS.map(option => (
+              <label key={option.key} className="flex min-h-11 items-center gap-2 rounded-lg border hairline px-3 py-2 text-xs text-zinc-300">
+                <input type="checkbox" checked={(smartOptions?.poseFocus || []).includes(option.key)}
+                  aria-label={`Pose focus: ${option.label}`}
+                  onChange={event => {
+                    const current = Array.isArray(smartOptions?.poseFocus) ? smartOptions.poseFocus : [];
+                    const next = event.target.checked
+                      ? [...new Set([...current, option.key])]
+                      : current.filter(key => key !== option.key);
+                    onSmartOptionsChange?.({ ...smartOptions, poseFocus: next });
+                  }} />
+                {option.label}
+              </label>
+            ))}
+          </div>
+        </details>
+      )}
 
       {value === 'smart' && <button ref={toggleRef} type="button" aria-expanded={directorOpen} aria-controls={directorId}
         onClick={() => setDirectorOpen(open => !open)} className="min-h-11 rounded-lg border border-cyan-500/30 px-3 py-2 text-xs text-cyan-200">

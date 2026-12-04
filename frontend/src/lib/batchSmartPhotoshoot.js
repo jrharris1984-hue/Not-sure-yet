@@ -1,6 +1,7 @@
 import { CAMERA_VARIATIONS } from "@/lib/batchCameraVariation";
 import { sharedPoseGroups } from "@/lib/promptCatalog";
 import { PHOTOGRAPHY_POSE_GROUPS, photographyPosePrompt } from "@/lib/photographyPoses";
+import { matchesPoseFocus } from "@/lib/poseFocusOptions";
 
 const EXPRESSIONS = ["neutral", "smirk", "smile", "serious", "sultry", "laughing", "smoldering", "playful", "confident", "relaxed", "soft smile", "serene"];
 
@@ -347,6 +348,25 @@ export const SMART_SHOOT_CATEGORIES = [
           shot("Quiet finale", /Boudoir editorial|Standing/i, "full body", /front|3\/4/i, "serene", { feet: { framing: "full body", foot_pose: "standing naturally with relaxed toes" } }),
         ],
       },
+      {
+        key: "editorial_pose_study",
+        label: "Editorial Pose Study",
+        description: "A 12-shot adult fashion-editorial study with controlled pose families, distinct framing and polished camera direction.",
+        sequence: [
+          shot("Cover stance", /Standing|Boudoir editorial/i, "full body", /front|3\/4/i, "confident"),
+          shot("Three-quarter portrait", /Standing|Seated portraits/i, "waist-up", /3\/4|eye-level/i, "soft smile"),
+          shot("Seated side pose", /Seated portraits/i, "thigh-up", /profile|eye-level/i, "serene"),
+          shot("Window-light lean", /Boudoir editorial|Seated portraits/i, "full body", /profile|3\/4/i, "relaxed"),
+          shot("Walking frame", /Movement & dance/i, "full body", /front|3\/4/i, "playful"),
+          shot("Over-shoulder turn", /Angles|Standing|Boudoir editorial/i, "waist-up", /over-shoulder|profile/i, "smoldering"),
+          shot("Reclining composition", /Seated portraits|Boudoir editorial/i, "full body", /high angle|3\/4/i, "serene"),
+          shot("Low seated portrait", /Seated portraits/i, "knees-up", /low angle|eye-level/i, "confident"),
+          shot("Profile silhouette", /Standing|Angles/i, "full body", /profile|low angle/i, "serious"),
+          shot("Movement detail", /Movement & dance|Seated portraits/i, "thigh-up", /3\/4|eye-level/i, "smile"),
+          shot("Relaxed close portrait", /Boudoir editorial|Seated portraits/i, "portrait", /eye-level|3\/4/i, "soft smile"),
+          shot("Final campaign frame", /Standing|Boudoir editorial/i, "full body", /front|low angle/i, "confident"),
+        ],
+      },
     ],
   },
   {
@@ -599,7 +619,7 @@ function poseGroupsFor(count, promptCatalog) {
     : soloPoseGroups();
 }
 
-function choosePose(groups, shotDef, used, seed, strength = "balanced", allowRepeat = false) {
+function choosePose(groups, shotDef, used, seed, strength = "balanced", allowRepeat = false, poseFocus = []) {
   if (Object.hasOwn(shotDef?.raw || {}, 'pose_prompt')) return shotDef.raw.pose_prompt
     ? { value: shotDef.raw.pose_prompt, label: shotDef.raw.pose_label || shotDef.raw.pose_prompt } : null;
   const matched = groups.filter(group => !shotDef?.poseGroup || shotDef.poseGroup.test(group.label || ""));
@@ -614,8 +634,10 @@ function choosePose(groups, shotDef, used, seed, strength = "balanced", allowRep
       label: pose.label || pose.value,
     }))
     .filter(pose => pose.value);
-  const unused = sourcePool.filter(pose => !used.has(normalize(pose.value)));
-  const pool = unused.length ? unused : allowRepeat ? sourcePool : [];
+  const focusedPool = poseFocus.length ? sourcePool.filter(pose => matchesPoseFocus(`${pose.label} ${pose.value}`, poseFocus)) : sourcePool;
+  const eligiblePool = focusedPool.length ? focusedPool : sourcePool;
+  const unused = eligiblePool.filter(pose => !used.has(normalize(pose.value)));
+  const pool = unused.length ? unused : allowRepeat ? eligiblePool : [];
   if (!pool.length) return null;
   return pool[Math.abs(Math.trunc(seed || 0)) % pool.length];
 }
@@ -657,7 +679,7 @@ export function buildSmartPhotoshootPlan({
   return Array.from({ length: count }, (_, index) => {
     const shotDef = definition.sequence[index % definition.sequence.length];
     const allowRepeat = index >= definition.sequence.length;
-    const pose = options.pose === false ? null : choosePose(groups, shotDef, usedPoses, seed + index * 104729, strength, allowRepeat);
+    const pose = options.pose === false ? null : choosePose(groups, shotDef, usedPoses, seed + index * 104729, strength, allowRepeat, options.poseFocus || []);
     if (pose) usedPoses.add(normalize(pose.value));
     const camera = options.camera === false ? null : chooseCamera(shotDef, usedCameras, seed + index * 7919, strength, allowRepeat);
     if (camera) usedCameras.add(camera.label);
@@ -695,7 +717,7 @@ export function regenerateSmartPhotoshootPlan({ plan = [], index = null, ...conf
     const allowRepeat = position >= definition.sequence.length;
     const seed = (config.seed || 0) + position * 104729;
     const pose = options.pose === false ? null : choosePose(groups, shotDef,
-      new Set([...usedPoses, normalize(shot.pose?.value)]), seed, config.strength, allowRepeat) || shot.pose;
+      new Set([...usedPoses, normalize(shot.pose?.value)]), seed, config.strength, allowRepeat, options.poseFocus || []) || shot.pose;
     const camera = options.camera === false ? null : chooseCamera(shotDef,
       new Set([...usedCameras, shot.camera?.label]), seed, config.strength, allowRepeat) || shot.camera;
     if (pose) usedPoses.add(normalize(pose.value));

@@ -36,14 +36,16 @@ export default function CreationOutputControls({ workflows, workflowId, onWorkfl
       </fieldset>
       {family === "image" && <fieldset disabled={busy || countLocked} className="space-y-2">
         <legend className="text-xs font-semibold text-zinc-300">How many images?</legend>
-        <div className="grid grid-cols-6 gap-2" aria-label="Image count">
-          {[1, 2, 4, 6, 8, 10].map((value) => <button type="button" key={value} onClick={() => onCount(value)}
-            aria-label={`${value} image${value === 1 ? "" : "s"}`} aria-pressed={count === value} disabled={busy || countLocked}
-            className={`min-h-11 rounded-lg border text-sm font-bold disabled:opacity-40 ${count === value ? "border-cyan-400/70 bg-cyan-400/10 text-cyan-100" : "hairline text-zinc-400 hover:border-white/30"}`}>
-            {value}
-          </button>)}
+        <div className="flex items-center gap-3" aria-label="Image count">
+          <input type="range" min="1" max="50" step="1" value={count}
+            aria-label="Number of images" aria-valuetext={`${count} image${count === 1 ? "" : "s"}`}
+            onChange={(event) => onCount(Number(event.target.value))}
+            className="min-w-0 flex-1 accent-cyan-400" />
+          <output aria-live="polite" className="min-w-20 rounded-lg border border-cyan-400/40 bg-cyan-500/10 px-3 py-2 text-center text-sm font-bold text-cyan-100">
+            {count} image{count === 1 ? "" : "s"}
+          </output>
         </div>
-        <p className="text-[11px] text-zinc-500">{countLocked ? "Pose Assist uses one image at a time. Turn it off to select a batch." : "Each image in a batch gets a different seed."}</p>
+        <p className="text-[11px] text-zinc-500">{countLocked ? "Pose Assist uses one image at a time. Turn it off to select a batch." : "Choose 1–50 images. Every image gets a different seed."}</p>
       </fieldset>}
       {family === "image" && <details className="rounded-xl border hairline bg-black/15 p-3">
         <summary className="cursor-pointer text-xs font-semibold text-zinc-300">Advanced generation settings</summary>

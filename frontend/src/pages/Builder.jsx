@@ -279,9 +279,22 @@ export default function Builder({ studio = "standard", imageToolId = "" }) {
     videoImageAnalysis, setVideoImageAnalysis, chromaSettings, setChromaSettings, restoreDraft,
   } = useBuilderSessionState({ studio: studioMode, queryClient: qc });
 
+  const restoreBatchDraft = draft => {
+    if (!draft) return;
+    setSmartBatchOptions({
+      pose: true, camera: true, framing: true, expression: false,
+      ...(draft.smartBatchOptions || {}),
+      poseFocus: Array.isArray(draft.smartBatchOptions?.poseFocus) ? draft.smartBatchOptions.poseFocus : [],
+    });
+    setSmartBatchPreset(draft.smartBatchPreset || "editorial");
+    setSmartBatchStrength(draft.smartBatchStrength || "balanced");
+  };
+
   useEffect(() => {
     if (!isNew || draftHydrated.current) return;
-    restoreDraft(readBuilderDraft(draftId));
+    const draft = readBuilderDraft(draftId);
+    restoreDraft(draft);
+    restoreBatchDraft(draft);
     // References are transient edit-session state. A fresh Builder route must
     // never resurrect a Gallery/source image just because Qwen was used before.
     setReferenceImage(null);
@@ -561,13 +574,25 @@ export default function Builder({ studio = "standard", imageToolId = "" }) {
   const isKrea2 = promptStyle === "krea2";
   const activeRecipeFamily = recipeFamily(activeCompiler);
   const activeRecipeStyle = renderRecipeStyle(promptStyle, activeCompiler);
+  const smartBatchMode = ["smart", "pose_expression", "pose_framing"].includes(batchSeedMode);
+  const plannedSmartOptions = useMemo(() => {
+    if (batchSeedMode === "pose_expression") return {
+      ...smartBatchOptions, pose: true, camera: false, framing: false, expression: true,
+      wardrobe: false, feet: false, scene: false, lighting: false,
+    };
+    if (batchSeedMode === "pose_framing") return {
+      ...smartBatchOptions, pose: true, camera: false, framing: true, expression: false,
+      wardrobe: false, feet: false, scene: false, lighting: false,
+    };
+    return smartBatchOptions;
+  }, [batchSeedMode, smartBatchOptions]);
   const { plan: smartPhotoshootPlan, toggleKeep: toggleKeepSmartShot, regenerate: regenerateSmartPlan } = useSmartPhotoshootPlan({
-    enabled: batchSeedMode === "smart" && renderCount > 1,
+    enabled: smartBatchMode && renderCount > 1,
     count: renderCount,
     subjects,
     promptCatalog,
     preset: smartBatchPreset,
-    options: smartBatchOptions,
+    options: plannedSmartOptions,
     customPresets: customPhotoshootPresets,
     strength: smartBatchStrength,
   });
@@ -887,7 +912,9 @@ export default function Builder({ studio = "standard", imageToolId = "" }) {
     const savedLanguage = character.prompt_language || (character.raunch ? "explicit" : "editorial");
     setPromptLanguage(savedLanguage);
     setRaunch(savedLanguage === "explicit");
-    restoreDraft(readBuilderDraft(id));
+    const draft = readBuilderDraft(id);
+    restoreDraft(draft);
+    restoreBatchDraft(draft);
     draftHydrated.current = true;
     setEditorHydrated(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -906,14 +933,22 @@ export default function Builder({ studio = "standard", imageToolId = "" }) {
       videoInstruction, videoFrames, videoFps, videoWidth, videoHeight,
       qualityTier, poseAssistEnabled, poseAssistStrength, poseAssistPolish,
       selectedLora, secondaryLora, showSecondLora, chromaSettings, activeRender,
-      batchRenders, selectedBatchRenderId, renderCount,
+      batchRenders, selectedBatchRenderId, renderCount, batchSeedMode,
+      smartBatchOptions, smartBatchPreset, smartBatchStrength,
     };
     const flush = () => writeBuilderDraft(draftId, snapshot);
+    const flushWhenHidden = () => { if (document.visibilityState === "hidden") flush(); };
     const timer = window.setTimeout(() => {
-      setDraftStatus(flush() ? "Draft saved in this tab" : "Draft in memory only — use Save before refreshing");
-    }, 350);
+      setDraftStatus(flush() ? "Draft saved on this device" : "Draft in memory only — use Save before leaving");
+    }, 200);
     window.addEventListener("pagehide", flush);
-    return () => { window.clearTimeout(timer); window.removeEventListener("pagehide", flush); flush(); };
+    document.addEventListener("visibilitychange", flushWhenHidden);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", flushWhenHidden);
+      flush();
+    };
   }, [
     editorHydrated, draftId, name, subjects, activeSubjectId, locks, collapsed, tags, raunch, promptLanguage,
     promptOverride, plainLanguage, negativePromptOverride, workflowId, loraOverrides,
@@ -924,7 +959,8 @@ export default function Builder({ studio = "standard", imageToolId = "" }) {
     videoInstruction, videoFrames, videoFps, videoWidth, videoHeight,
     qualityTier, poseAssistEnabled, poseAssistStrength, poseAssistPolish,
     selectedLora, secondaryLora, showSecondLora, chromaSettings, activeRender,
-    batchRenders, selectedBatchRenderId, renderCount,
+    batchRenders, selectedBatchRenderId, renderCount, batchSeedMode,
+    smartBatchOptions, smartBatchPreset, smartBatchStrength,
   ]);
 
   // Validate only restored subjects, never the temporary first-render placeholder.
@@ -1484,7 +1520,7 @@ export default function Builder({ studio = "standard", imageToolId = "" }) {
     if(surprise && (activeWorkflow?.kind!=='image' || poseAssistEnabled || promptFormat==='ollama' || promptOverride.trim() || negativePromptOverride.trim()))return;
     const surprisePrompts=surprise?compileBatchVariationPrompts(sourceSubjects):null;
     const dispatchAnalysis=surprise?analyzePromptQuality({positive:surprisePrompts.positive,dna:(sourceSubjects.find(s=>s.id===activeSubjectId)||sourceSubjects[0]).dna,workflow:activeWorkflow,context:preflightContext,compilerMeta:surprisePrompts.compilerMeta}):promptAnalysis;
-    if (batchSeedMode === "smart" && smartShootPending) {
+    if (smartBatchMode && smartShootPending) {
       toast.info("Your photoshoot is still in progress. Follow each shot in the director.");
       return;
     }
@@ -1692,14 +1728,14 @@ export default function Builder({ studio = "standard", imageToolId = "" }) {
     }
 
     if(surprise)setSubjects(sourceSubjects);
-    const isSmartShoot = !surprise && (activeRecipeFamily === "image" || isFaceWorkflow || isEditWorkflow || isVariationWorkflow) && renderCount > 1 && batchSeedMode === "smart";
+    const isSmartShoot = !surprise && (activeRecipeFamily === "image" || isFaceWorkflow || isEditWorkflow || isVariationWorkflow) && renderCount > 1 && smartBatchMode;
     setSmartShootRun(isSmartShoot ? {
       label: resolvePhotoshootPreset(smartBatchPreset, customPhotoshootPresets).label,
       shots: smartPhotoshootPlan.map(shot => ({ ...shot })), requests: [], queuing: true, error: '',
     } : null);
     setDispatching(true);
     try {
-      const requestedCount = isVideoSequence ? videoClips.length : !surprise && (activeRecipeFamily === "image" || (batchSeedMode === "smart" && (isFaceWorkflow || isEditWorkflow || isVariationWorkflow))) ? renderCount : 1;
+      const requestedCount = isVideoSequence ? videoClips.length : !surprise && (activeRecipeFamily === "image" || (smartBatchMode && (isFaceWorkflow || isEditWorkflow || isVariationWorkflow))) ? renderCount : 1;
       const baseSeed = activeRecipeFamily === "image" && chromaSettings.seed !== ""
         ? Number(chromaSettings.seed)
         : Math.floor(Math.random() * 2147483647);
@@ -1707,14 +1743,14 @@ export default function Builder({ studio = "standard", imageToolId = "" }) {
       let overBudgetBatchPrompts = 0;
       for (let imageIndex = 0; imageIndex < requestedCount; imageIndex += 1) {
         const uniqueSeed = batchSeed(baseSeed, imageIndex, batchSeedMode);
-        const smartVariation = requestedCount > 1 && batchSeedMode === "smart"
+        const smartVariation = requestedCount > 1 && smartBatchMode
           ? smartPhotoshootVariation({
               subjects,
               promptCatalog,
               index: imageIndex,
               preset: smartBatchPreset,
               plan: smartPhotoshootPlan,
-              options: smartBatchOptions,
+              options: plannedSmartOptions,
               customPresets: customPhotoshootPresets,
               strength: smartBatchStrength,
             })
@@ -1730,6 +1766,7 @@ export default function Builder({ studio = "standard", imageToolId = "" }) {
                 promptCatalog,
                 index: imageIndex,
                 seed: baseSeed,
+                poseFocus: smartBatchOptions.poseFocus || [],
               })
             : { subjects:sourceSubjects, pose: null };
         const cameraVariation = smartVariation
@@ -3549,18 +3586,20 @@ export default function Builder({ studio = "standard", imageToolId = "" }) {
             {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Save
           </button>
           {!isImageFirst && activeRecipeFamily === "image" && (
-            <select
-              data-testid="select-render-count"
-              value={poseAssistEnabled && !isVariationWorkflow && !isAnyVideoWorkflow ? 1 : renderCount}
-              onChange={(e) => setRenderCount(Number(e.target.value))}
-              disabled={dispatching || (poseAssistEnabled && !isVariationWorkflow && !isAnyVideoWorkflow)}
-              className="hidden md:block bg-elevated border border-hairline rounded-lg px-3 py-2 text-sm text-zinc-100 flex-1 sm:flex-none"
-              title="Number of images to queue with unique seeds"
-            >
-              {[1, 2, 4, 6, 8, 10].map((count) => (
-                <option key={count} value={count}>{count} image{count > 1 ? "s" : ""}</option>
-              ))}
-            </select>
+            <label className="hidden md:flex items-center gap-2 text-xs text-zinc-400" title="Choose 1–50 images with unique seeds">
+              <span>Images</span>
+              <input type="range" min="1" max="50" step="1"
+                data-testid="range-render-count"
+                aria-label="Number of images"
+                aria-valuetext={`${poseAssistEnabled && !isVariationWorkflow && !isAnyVideoWorkflow ? 1 : renderCount} images`}
+                value={poseAssistEnabled && !isVariationWorkflow && !isAnyVideoWorkflow ? 1 : renderCount}
+                onChange={(e) => setRenderCount(Number(e.target.value))}
+                disabled={dispatching || (poseAssistEnabled && !isVariationWorkflow && !isAnyVideoWorkflow)}
+                className="w-24 accent-cyan-400" />
+              <output aria-live="polite" className="min-w-14 text-right font-semibold text-cyan-100">
+                {poseAssistEnabled && !isVariationWorkflow && !isAnyVideoWorkflow ? 1 : renderCount}
+              </output>
+            </label>
           )}
           {!isImageFirst && activeRecipeFamily === "image" && renderCount > 1 && <div className="hidden md:block">
             <BatchVariationControl
