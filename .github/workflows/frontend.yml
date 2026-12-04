@@ -3,6 +3,7 @@ name: Frontend build and tests
 on:
   push:
     branches:
+      - main
       - feature/ultra-studio-3-foundation
     paths:
       - "frontend/**"
