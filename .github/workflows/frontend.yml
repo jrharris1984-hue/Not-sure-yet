@@ -7,6 +7,9 @@ on:
       - feature/ultra-studio-3-foundation
     paths:
       - "frontend/**"
+      - "backend/**"
+      - ".dockerignore"
+      - "docker-compose.studio3-production.yml"
       - ".github/workflows/frontend.yml"
   pull_request:
     branches:
@@ -14,6 +17,9 @@ on:
       - main
     paths:
       - "frontend/**"
+      - "backend/**"
+      - ".dockerignore"
+      - "docker-compose.studio3-production.yml"
       - ".github/workflows/frontend.yml"
   workflow_dispatch:
 
@@ -36,7 +42,7 @@ jobs:
       - name: Activate the project Yarn version
         run: corepack prepare yarn@1.22.22 --activate
       - name: Install frontend dependencies
-        run: yarn install --non-interactive --network-timeout 600000
+        run: yarn install --frozen-lockfile --non-interactive --network-timeout 600000
       - name: Run frontend tests
         env:
           CI: "true"
@@ -57,8 +63,21 @@ jobs:
       - name: Activate the project Yarn version
         run: corepack prepare yarn@1.22.22 --activate
       - name: Install frontend dependencies
-        run: yarn install --non-interactive --network-timeout 600000
+        run: yarn install --frozen-lockfile --non-interactive --network-timeout 600000
       - name: Build production frontend
         env:
           CI: "false"
         run: yarn build
+
+  production-containers:
+    name: Production Docker images and Compose validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      COMFYUI_HOST_OUTPUT_DIR: /tmp/comfyui-output
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Studio 3 production Compose
+        run: docker compose -f docker-compose.studio3-production.yml config --quiet
+      - name: Build production frontend and backend images
+        run: docker compose -f docker-compose.studio3-production.yml build frontend backend

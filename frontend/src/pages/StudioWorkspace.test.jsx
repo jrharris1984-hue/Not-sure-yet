@@ -95,7 +95,8 @@ test('mobile inspector choices keep search closed until explicitly opened and re
   await act(async()=>[...dialog.querySelectorAll('button')].find(button=>button.textContent.includes('Gender')).click());
   expect(document.querySelector('[aria-label="Find an option"]')).toBeNull();
   await click('Search options');
-  expect(document.querySelector('[aria-label="Find an option"]')).not.toBeNull();await click('male');
+  const search=document.querySelector('[aria-label="Find an option"]');
+  expect(search).not.toBeNull();expect(document.activeElement).not.toBe(search);await click('male');
   dialog=document.querySelector('[role="dialog"]');expect(dialog.className).toContain('cs-sheet');expect(dialog.textContent).toContain('Your character');
 });
 test('age can be typed directly as well as adjusted with the slider',async()=>{

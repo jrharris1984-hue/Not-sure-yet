@@ -4,6 +4,7 @@ frontend/.env
 
 # runtime data
 data/
+backups/
 backend/renders/*
 !backend/renders/.gitkeep
 

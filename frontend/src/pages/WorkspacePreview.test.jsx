@@ -185,6 +185,14 @@ test('new-character creation exposes identity choices and browsable appearance d
   await click('Done');expect(container.textContent).toContain('42');
 });
 
+test('mobile choice sheets keep search closed and unfocused until the user opens it',async()=>{
+  await paint();await click('Create a new character');await click('Heritage');
+  expect(document.querySelector('[aria-label="Search available choices"]')).toBeNull();
+  await click('Search options');
+  const search=document.querySelector('[aria-label="Search available choices"]');
+  expect(search).not.toBeNull();expect(document.activeElement).not.toBe(search);
+});
+
 test('body categories expose size sliders through the expanded glute maximum',async()=>{
   await paint();await click('Create a new character');await click('Next');await click('Body build');await click('Glutes');
   await click('Glute size (slider)');expect(document.querySelector('input[type="range"]').max).toBe('2000');await click('Done');
