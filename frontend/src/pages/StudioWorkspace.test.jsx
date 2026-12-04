@@ -89,10 +89,12 @@ test('multi-person setup restores relationship choices and compiles the selected
   expect(endpoints.dispatchRender.mock.calls[0][0].subjects).toHaveLength(2);
   expect(endpoints.dispatchRender.mock.calls[0][0].subjects[0].dna.scenario).toMatchObject({cast_size:'duo',cast_type:'sisters'});
 });
-test('mobile inspector detail choices return to the sheet rather than losing the editing panel',async()=>{
+test('mobile inspector choices keep search closed until explicitly opened and return to the sheet',async()=>{
   await paint();await act(async()=>container.querySelector('.cs-mobile-panels button').click());
   let dialog=document.querySelector('[role="dialog"]');expect(dialog.className).toContain('cs-sheet');
   await act(async()=>[...dialog.querySelectorAll('button')].find(button=>button.textContent.includes('Gender')).click());
+  expect(document.querySelector('[aria-label="Find an option"]')).toBeNull();
+  await click('Search options');
   expect(document.querySelector('[aria-label="Find an option"]')).not.toBeNull();await click('male');
   dialog=document.querySelector('[role="dialog"]');expect(dialog.className).toContain('cs-sheet');expect(dialog.textContent).toContain('Your character');
 });
