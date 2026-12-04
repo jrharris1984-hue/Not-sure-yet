@@ -34,8 +34,8 @@ test("upload passes the selected file to the shared uploader",()=>{
 
 test("variation image count remains available on mobile and uses the batch setting",()=>{
   const onRenderCount=jest.fn();render({variation:true,source:{name:"source.png"},onRenderCount});
-  const select=container.querySelector("select");
-  act(()=>{select.value="4";select.dispatchEvent(new Event("change",{bubbles:true}));});
+  const slider=container.querySelector('[aria-label="Number of images"]');
+  act(()=>{slider.value="4";slider.dispatchEvent(new Event("input",{bubbles:true}));});
   expect(onRenderCount).toHaveBeenCalledWith(4);
 });
 

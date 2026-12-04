@@ -69,7 +69,8 @@ test("Generate controls forward the model, quality and numeric image count to di
   const model = [...container.querySelectorAll('[aria-label="Available generation models"] button')].find((node) => node.textContent.includes("Model B"));
   act(() => model.click());
   act(() => container.querySelector('[aria-label="Quality: Quality"]').click());
-  act(() => container.querySelector('[aria-label="4 images"]').click());
+  const countSlider = container.querySelector('[aria-label="Number of images"]');
+  act(() => { countSlider.value = "4"; countSlider.dispatchEvent(new Event("input", { bubbles: true })); });
   expect(props.onWorkflow).toHaveBeenCalledWith("b");
   expect(props.onTier).toHaveBeenCalledWith("quality");
   expect(props.onCount).toHaveBeenCalledWith(4);
@@ -90,7 +91,7 @@ test("distilled models lock sampling while Pose Assist locks image count", () =>
   expect(container.querySelector('[aria-label="Sampling steps"]').disabled).toBe(true);
   expect(container.querySelector('[aria-label="Sampling CFG"]').disabled).toBe(true);
   expect(container.querySelector('[aria-label="Generation seed"]').disabled).toBe(false);
-  expect(container.querySelector('[aria-label="4 images"]').disabled).toBe(true);
+  expect(container.querySelector('[aria-label="Number of images"]').disabled).toBe(true);
 });
 
 test("non-image workflows omit image-specific settings", () => {
@@ -103,9 +104,9 @@ test("non-image workflows omit image-specific settings", () => {
 test("visual output choices show model recipes and block changes while busy", () => {
   render(<CreationOutputControls {...outputProps()} compiler="chroma" tier="balanced" count={4} busy />);
   expect(container.querySelector('[aria-label="Quality: Balanced"]').getAttribute("aria-pressed")).toBe("true");
-  expect(container.querySelector('[aria-label="4 images"]').getAttribute("aria-pressed")).toBe("true");
+  expect(container.querySelector('[aria-label="Number of images"]').value).toBe("4");
   expect(container.querySelector('[aria-label="Quality: Quality"]').disabled).toBe(true);
-  expect(container.querySelector('[aria-label="10 images"]').disabled).toBe(true);
+  expect(container.querySelector('[aria-label="Number of images"]').disabled).toBe(true);
   expect(container.querySelector('[aria-label="Quality: Balanced"]').textContent).toContain("26 steps");
 });
 

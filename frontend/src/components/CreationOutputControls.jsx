@@ -40,6 +40,7 @@ export default function CreationOutputControls({ workflows, workflowId, onWorkfl
           <input type="range" min="1" max="50" step="1" value={count}
             aria-label="Number of images" aria-valuetext={`${count} image${count === 1 ? "" : "s"}`}
             onChange={(event) => onCount(Number(event.target.value))}
+            disabled={busy || countLocked}
             className="min-w-0 flex-1 accent-cyan-400" />
           <output aria-live="polite" className="min-w-20 rounded-lg border border-cyan-400/40 bg-cyan-500/10 px-3 py-2 text-center text-sm font-bold text-cyan-100">
             {count} image{count === 1 ? "" : "s"}
