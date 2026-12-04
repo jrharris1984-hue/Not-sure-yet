@@ -26,7 +26,7 @@ export default function GenerationWorkflowPicker({ workflows = [], value, onChan
     {selected && <p className="mt-1 text-[11px] text-zinc-500">{KIND_LABELS[selected.kind] || "Custom workflow"}</p>}
     {open && <div id={panelId} className="mt-2 space-y-2 rounded-xl border hairline bg-black/20 p-3"
       onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); close(); } }}>
-      <input type="search" autoFocus aria-label="Search generation models" placeholder="Search models or workflow notes…"
+      <input type="search" aria-label="Search generation models" placeholder="Search models or workflow notes…"
         value={query} disabled={busy} onChange={(event) => setQuery(event.target.value)}
         className="min-h-11 w-full rounded-lg border hairline bg-elevated px-3 text-sm text-white focus:border-cyan-400 focus:outline-none disabled:opacity-40" />
       <p role="status" className="text-xs text-zinc-400">{!workflows.length ? "No visible workflows. Choose which workflows to show in Settings." : !matches.length ? "No workflows match. Try another name or clear your search." : `${matches.length} available workflow${matches.length === 1 ? "" : "s"}`}</p>

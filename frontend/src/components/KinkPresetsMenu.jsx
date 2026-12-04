@@ -187,7 +187,7 @@ export default function KinkPresetsMenu({ currentDna, onApply }) {
                   onChange={(e) => setQ(e.target.value)}
                   placeholder="Search (feet, cum, shibari, watersports...)"
                   className="pl-9 bg-elevated border-hairline"
-                  autoFocus
+                 
                 />
               </div>
             </div>}
