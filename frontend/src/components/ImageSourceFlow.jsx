@@ -33,7 +33,7 @@ export default function ImageSourceFlow({ title, animation = false, variation, s
             <div className="mt-2 flex items-center gap-3">
               <input type="range" min="1" max="50" step="1" value={renderCount}
                 aria-label="Number of images" aria-valuetext={`${renderCount} image${renderCount === 1 ? "" : "s"}`}
-                onChange={event=>onRenderCount(Number(event.target.value))}
+                onInput={event=>onRenderCount(Number(event.target.value))}
                 disabled={busy || !ready} className="min-w-0 flex-1 accent-cyan-400" />
               <output aria-live="polite" className="min-w-20 rounded-lg border border-cyan-400/40 bg-cyan-500/10 px-3 py-2 text-center text-sm font-bold text-cyan-100">
                 {renderCount} image{renderCount === 1 ? "" : "s"}

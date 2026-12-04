@@ -3593,7 +3593,7 @@ export default function Builder({ studio = "standard", imageToolId = "" }) {
                 aria-label="Number of images"
                 aria-valuetext={`${poseAssistEnabled && !isVariationWorkflow && !isAnyVideoWorkflow ? 1 : renderCount} images`}
                 value={poseAssistEnabled && !isVariationWorkflow && !isAnyVideoWorkflow ? 1 : renderCount}
-                onChange={(e) => setRenderCount(Number(e.target.value))}
+                onInput={(e) => setRenderCount(Number(e.target.value))}
                 disabled={dispatching || (poseAssistEnabled && !isVariationWorkflow && !isAnyVideoWorkflow)}
                 className="w-24 accent-cyan-400" />
               <output aria-live="polite" className="min-w-14 text-right font-semibold text-cyan-100">
