@@ -50,7 +50,7 @@ from media_library import router as media_library_router, configure_media_librar
 from generation_settings import normalize_generation_settings, apply_generation_settings
 from image_recovery import recovery_recipe, apply_recovery_strength, upgrade_chroma_variation_schedule
 from queue_reliability import submit_render, interrupted_submission_patch
-from ollama_prompt_models import configure_prompt_request
+from ollama_prompt_models import configure_prompt_request, DEFAULT_OLLAMA_TEXT_MODEL
 from media_corrections import normalize_values, clean_tags, overlay_item
 from shoot_planner import validate_shot_plan, apply_shot_controls
 from storage_paths import resolve_storage_paths
@@ -184,7 +184,7 @@ class Settings(BaseModel):
     openrouter_model: str = "cognitivecomputations/dolphin-mixtral-8x7b"
     ai_provider: str = "venice"  # venice | ollama
     ollama_url: str = "http://host.docker.internal:11434"
-    ollama_text_model: str = ""
+    ollama_text_model: str = DEFAULT_OLLAMA_TEXT_MODEL
     ollama_vision_model: str = ""
     queue_pause_high_vram: bool = False
     prompt_catalog: Dict[str, Any] = Field(default_factory=lambda: {"sections": []})
@@ -449,7 +449,9 @@ async def get_settings() -> Settings:
         s = Settings(workflows=_load_seed_workflows(), prompt_catalog={"sections": [_moss_beauty_v2_prompt_section()]})
         if s.workflows:
             s.default_workflow_id = s.workflows[0].id
-        await db.settings.insert_one(s.model_dump())
+        initial_settings = s.model_dump()
+        initial_settings["ollama_text_model_default_version"] = 1
+        await db.settings.insert_one(initial_settings)
         return s
     # Add the new HyperMoss seed to existing installs without replacing user-edited workflows.
     hypermoss_name = "MOSS Image · HyperMoss Lush Turbo INT8 (8 Step)"
@@ -563,6 +565,15 @@ async def get_settings() -> Settings:
     if saved_text_model.lower().startswith(("qwen3-vl", "qwen2.5vl", "llava")):
         await db.settings.update_one({"id": "singleton"}, {"$set": {"ollama_text_model": ""}})
         doc["ollama_text_model"] = ""
+    # Choose NeuralDaredevil once for existing installs that have never saved
+    # a text-assistant model. The migration marker lets the user later switch
+    # to Auto detect (an empty value) without this default being reapplied.
+    if doc.get("ollama_text_model_default_version", 0) < 1:
+        updates = {"ollama_text_model_default_version": 1}
+        if not str(doc.get("ollama_text_model") or "").strip():
+            updates["ollama_text_model"] = DEFAULT_OLLAMA_TEXT_MODEL
+            doc["ollama_text_model"] = DEFAULT_OLLAMA_TEXT_MODEL
+        await db.settings.update_one({"id": "singleton"}, {"$set": updates})
     return Settings(**doc)
 
 
