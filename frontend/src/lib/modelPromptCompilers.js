@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 18414)
-Total output lines: 1360
-
 import {cameraViewPrompt,subjectViewPrompt,subjectOrientationDirective,rearSubjectView} from './cameraViewChoices';
 import { normalizePromptStyle } from "./promptModelAliases";
 import { composeMossPrompt } from "./mossPromptProfile";
@@ -539,7 +536,272 @@ export function resolveZImageComposition(dna = {}, options = {}) {
       "thigh-up": "thigh-up framing",
       "knees-up": "knees-up framing",
     }[distance] || "balanced framing";
-    composition = `PRIMARY …3414 tokens truncated…ad = render.includes("analog") || render.includes("35mm")
+    composition = `PRIMARY COMPOSITION — ${crop}, coherent perspective`;
+  }
+
+  const selectedView = {
+    back: "REQUIRED VIEW — camera behind the subject, rear view of the body, subject facing away from the camera",
+    front: "REQUIRED VIEW — front view of the body, subject facing the camera",
+    profile: "REQUIRED VIEW — side profile of the body",
+  }[lower(resolved.pose?.angle)];
+  const orientation = subjectOrientationDirective(resolved.pose?.angle) || selectedView;
+  if (orientation && !options.forceMulti) composition = `${composition}; ${orientation}`;
+
+  const multiBodyGuard = options.forceMulti
+    ? "MULTI-SUBJECT ANATOMY — each adult is a separate complete person with one head, one torso and pelvis, two arms and two legs; keep visible separation between torsos and pelvises; no merged bodies, shared limbs, stacked torsos or duplicated anatomy"
+    : "";
+
+  const lead = [
+    humanLead,
+    solo && "exactly one adult person in the image, no background people or partial extra bodies",
+    multiBodyGuard,
+    composition,
+  ].filter(Boolean).join(", ");
+
+  return { dna: resolved, composition: lead, adjustments, controlNotes:builderGuard.notes, anatomyMode: mode };
+}
+
+
+const kreaValue = (value) => {
+  if (Array.isArray(value)) return value.filter(Boolean).join(", ");
+  const text = clean(value);
+  return ["", "none", "default", "off"].includes(text.toLowerCase()) ? "" : text;
+};
+
+const kreaList = (...values) => values
+  .flatMap((value) => Array.isArray(value) ? value : [value])
+  .map(kreaValue)
+  .filter(Boolean);
+
+const kreaSentence = (lead, parts) => {
+  const body = kreaList(parts).join(", ");
+  return body ? `${lead}${body}.` : "";
+};
+
+function kreaGenderLabel(value) {
+  const gender = lower(value);
+  if (gender === "male") return "man";
+  if (gender === "non-binary") return "non-binary adult";
+  if (gender === "androgynous") return "androgynous adult";
+  return "woman";
+}
+
+const kreaScale = (value, noun, labels) => {
+  const n = Number(value) || 0;
+  if (!n) return "";
+  return `${labels[Math.min(4, Math.floor(n / 20))]} ${noun}${n >= 80 ? " with stylized fantasy proportions" : ""}`;
+};
+
+function kreaSubjectSentence(dna = {}, label = "") {
+  const id = dna.identity || {};
+  const ph = dna.physique || {};
+  const face = dna.face || {};
+  const hair = dna.hair || {};
+  const skin = dna.skin || {};
+  const age = Number(id.age || 0);
+  const person = kreaGenderLabel(catalogSelection(dna, "identity", "gender"));
+  const head = [age ? `${age}-year-old adult ${person}` : `adult ${person}`, ageAppearancePrompt(age), id.presentation, id.archetype && id.archetype !== "none" ? `${id.archetype} character presence` : "", id.identity_details].filter(Boolean).join(', ');
+  const body = kreaList(
+    heritagePrompt(id.ethnicity, dna),
+    ph.height && ph.height !== "average" ? `${ph.height} height` : "",
+    ph.body_type && `${ph.body_type} body type`,
+    Number(ph.muscularity || 0) > 60 ? (Number(ph.muscularity) > 85 ? "highly muscular build" : "athletic toned build") : "",
+    Number(ph.curves || 0) > 60 ? (Number(ph.curves) > 85 ? "pronounced natural curves" : "curved silhouette") : "",
+    ph.implant_volume > 0 ? "" : kreaScale(ph.bust_scale, "bust", ["small", "moderate", "full", "very large", "extremely oversized"]) || (ph.bust && `${ph.bust} bust`),
+    ph.implant_volume > 0 ? "round augmented breast shape" : bustShapePrompt(ph.bust_shape),
+    kreaScale(ph.waist_scale, "waist", ["very narrow", "narrow", "average", "wide", "very wide"]) || (ph.waist && `${ph.waist} waist`),
+    regionalPhysiquePrompt("hips", ph.hips, ph.hip_scale),
+    (ph.butt_scale ? gluteSizePrompt(ph.butt_scale) : regionalPhysiquePrompt("butt", ph.butt)),
+    ph.glute_shape,
+    regionalPhysiquePrompt("thighs", ph.thighs, ph.thigh_scale),
+    ph.legs && ph.legs !== "average" ? `${ph.legs} legs` : "",
+    ph.proportions
+  );
+  const faceHair = kreaList(
+    face.eye_shape && `${face.eye_shape} eyes`,
+    face.eye_color && `${face.eye_color} eye color`,
+    face.jawline && `${face.jawline} jawline`,
+    face.nose && `${face.nose} nose`,
+    face.lips && `${face.lips} lips`,
+    face.expression && `${face.expression} expression`,
+    hair.color && `${hair.color} hair`,
+    hair.length && `${hair.length} hair length`,
+    hair.style && `${hair.style} hairstyle`,
+    hair.texture && `${hair.texture} hair texture`,
+    hair.bangs && hair.bangs !== "none" ? `${hair.bangs} bangs` : "",
+    skin.tone && `${skin.tone} skin`,
+    skin.texture && `${skin.texture} skin texture`,
+    skin.freckles && skin.freckles !== "none" ? `${skin.freckles} freckles` : "",
+    skin.tattoos
+  );
+  const prefix = label ? `Subject ${label}: ` : "";
+  // Lead with the selected silhouette. Long lists of face and styling details
+  // otherwise bury the change the user is trying to see.
+  return `${prefix}${[head, implantVisualPrompt(ph.implant_volume), ...body, ...faceHair].filter(Boolean).join(", ")}.`;
+}
+
+function kreaFeetVisible(dna = {}) {
+  const distance = lower(catalogControl(dna, "pose", "distance") || "full body");
+  if (["thigh-up", "knees-up", "waist-up", "portrait", "close-up"].includes(distance)) return false;
+  return ["full body", "wide shot"].includes(distance) || lower(catalogControl(dna, "pose", "focus")) === "feet" || Boolean(dna.feet?.framing);
+}
+
+function kreaWardrobeSentence(dna = {}, label = "") {
+  const w = dna.wardrobe || {};
+  const prefix = label ? `Subject ${label} wardrobe: ` : "Wardrobe: ";
+  const { direction: nudityDirection, suppressClothing } = wardrobeNudity(w);
+  const feetVisible = kreaFeetVisible(dna);
+  // A high nudity setting is an explicit wardrobe choice. Do not repeat a
+  // contradictory outfit or garment from the saved character DNA.
+  return kreaSentence(prefix, [
+    nudityDirection,
+    !suppressClothing && w.outfit_set ? `${w.outfit_set_color ? `${w.outfit_set_color} ` : ""}${w.outfit_set}` : "",
+    suppressClothing || w.outfit_set || w.dress_style || w.skirt_style ? "" : w.outfit_preset,
+    suppressClothing || w.outfit_set ? "" : w.dress_style,
+    suppressClothing || w.outfit_set ? "" : w.skirt_style,
+    !suppressClothing && !w.outfit_set && !w.dress_style && w.top && w.top !== "none" ? w.top : "",
+    !suppressClothing && !w.outfit_set && !w.dress_style && !w.skirt_style && w.bottom && w.bottom !== "none" ? w.bottom : "",
+    !suppressClothing && !w.outfit_set && w.underwear && w.underwear !== "none" ? w.underwear : "",
+    w.hosiery_type ? `${w.hosiery_color ? `${w.hosiery_color} ` : ""}${w.hosiery_denier ? `${w.hosiery_denier} ` : ""}${w.hosiery_pattern && w.hosiery_pattern !== "plain" ? `${w.hosiery_pattern} ` : ""}${w.hosiery_type}` : "",
+    feetVisible ? (w.heel_type ? `${w.heel_color ? `${w.heel_color} ` : ""}${w.heel_finish ? `${w.heel_finish} ` : ""}${w.heel_type}${w.heel_height ? `, ${w.heel_height} heel` : ""}` : w.footwear) : "",
+    w.glasses_style ? `${w.glasses_color ? `${w.glasses_color} ` : ""}${w.glasses_style}` : "",
+    w.nail_color ? `${w.nail_color} fingernails` : "",
+    w.nail_shape ? `${w.nail_shape} nail shape` : "",
+    w.accessories,
+    suppressClothing ? "" : w.material,
+    suppressClothing ? "" : w.garment_color && `${w.garment_color} outfit`,
+    suppressClothing ? "" : w.garment_pattern && w.garment_pattern !== "solid" && `${w.garment_pattern} fabric`,
+    suppressClothing ? "" : w.palette,
+    suppressClothing ? "" : w.fit,
+    suppressClothing ? "" : w.state,
+  ]);
+}
+
+function kreaPoseSentence(dna = {}, label = "") {
+  const p = dna.pose || {};
+  const feet = dna.feet || {};
+  const prefix = label ? `Subject ${label} pose and framing: ` : "Pose and framing: ";
+  const framing = lower(catalogControl(dna, "pose", "distance")) || "full body";
+  const feetPriority = kreaFeetVisible(dna) && (lower(catalogControl(dna, "pose", "focus")) === "feet" || kreaValue(feet.framing));
+  const bodyCrop = ["full body", "wide shot", "knees-up", "thigh-up", "waist-up"].includes(framing);
+  const cropDescription = {
+    "waist-up": "waist-up", "thigh-up": "head-to-mid-thigh", "knees-up": "head-to-knees",
+  }[framing] || "full-length";
+  return kreaSentence(prefix, [
+    photographyPosePrompt(p.action),
+    p.body_language && `${p.body_language} body language`,
+    p.angle && `${p.angle} view`,
+    p.focus && !(lower(catalogControl(dna, "pose", "focus")) === "feet" && !kreaFeetVisible(dna)) && (bodyCrop && lower(catalogControl(dna, "pose", "focus")) === "face"
+      ? `face clearly visible within the ${cropDescription} composition`
+      : `${p.focus} composition priority`),
+    arrayValue(p.hands).length ? `hands ${arrayValue(p.hands).slice(-1)[0]}` : "",
+    Number(dna.physique?.implant_volume || 0) >= 3000 && lower(p.action).includes("leaning")
+      ? "keep the projected chest silhouette visible rather than hidden behind the near arm" : "",
+    feetPriority ? feet.framing : "",
+    feetPriority ? feet.sole_presentation : "",
+    feetPriority && feet.pedicure ? `${feet.pedicure} pedicure` : "",
+    feetPriority ? feet.foot_pose : "",
+    feetPriority ? feet.toe_length : "",
+    feetPriority ? feet.sole_texture : "",
+    feetPriority ? feet.pedicure_art : "",
+    feetPriority ? feet.toenail_shape : "",
+    feetPriority ? feet.foot_accessories : "",
+    feetPriority ? feet.ground_surface : "",
+  ]);
+}
+
+function kreaFramingSentence(dna = {}) {
+  const framing = lower(catalogControl(dna, "pose", "distance")) || "full body";
+  const reclining = /\b(lying|reclining|on back|on stomach)\b/.test(lower(dna.pose?.action));
+  const directions = {
+    "full body": "Full-length photograph: show the entire subject from the top of the head to the soles of the feet, with space around the body in the frame.",
+    "wide shot": "Wide environmental photograph: show the entire subject from head to feet with the setting clearly visible around them.",
+    portrait: "Head-and-shoulders portrait: frame the face and shoulders; the rest of the body may be outside the image.",
+    "waist-up": "Waist-up photograph: show the head, torso and arms down to the waist.",
+    "thigh-up": "Thigh-up photograph: show the subject from the top of the head to mid-thigh, with the torso, hips and upper legs visible.",
+    "knees-up": "Knees-up photograph: show the subject from the top of the head to the knees, with space around the body.",
+    "close-up": "Close-up photograph: focus on the face and nearby details; the body may be outside the image.",
+    "detail shot": "Tight detail photograph: frame the selected detail rather than the whole body.",
+  };
+  const direction = reclining && ["full body", "wide shot"].includes(framing)
+    ? "Wide full-length photograph from a suitable elevated camera position: the reclining subject fits entirely inside the frame, from the top of the head to both feet, with visible floor or bed space on every side. Do not crop to the face or shoulders."
+    : directions[framing] || directions["full body"];
+  const bustVisible = Number(dna.physique?.implant_volume || 0) >= 3000
+    && ["full body", "wide shot", "waist-up", "thigh-up", "knees-up"].includes(framing);
+  return bustVisible
+    ? `${direction} Keep the torso and projected bust unmistakably visible, occupying substantial space in the frame.`
+    : direction;
+}
+
+function kreaAdultDetailSentence(dna = {}, label = "") {
+  const intimate = dna.intimate || {};
+  const scenario = dna.scenario || {};
+  const kink = dna.kink || {};
+  const ws = dna.watersports || {};
+  const prefix = label ? `Subject ${label} adult scene details: ` : "Adult scene details: ";
+  return kreaSentence(prefix, [
+    scenario.roleplay,
+    scenario.acts,
+    scenario.extra_acts,
+    intimate.pubic_hair,
+    intimate.pussy,
+    intimate.clit,
+    intimate.asshole,
+    !(intimate.nipple_size || intimate.nipple_shape) && intimate.nipples,
+    !(intimate.areola_size || intimate.areola_shape || intimate.areola_color || intimate.areola_detail) && intimate.areolas,
+    intimate.nipple_size,
+    intimate.nipple_shape,
+    intimate.areola_size,
+    intimate.areola_shape,
+    intimate.areola_color,
+    intimate.areola_detail,
+    intimate.piercings && intimate.piercings !== "none" ? intimate.piercings : "",
+    intimate.cum_state,
+    intimate.saliva,
+    intimate.squirt && intimate.squirt !== "none" ? intimate.squirt : "",
+    intimate.lactation && intimate.lactation !== "none" ? intimate.lactation : "",
+    intimate.sweat && intimate.sweat !== "none" ? intimate.sweat : "",
+    intimate.lube && intimate.lube !== "none" ? intimate.lube : "",
+    intimate.tears && intimate.tears !== "none" ? intimate.tears : "",
+    kink.restraint,
+    kink.gag,
+    kink.marks,
+    kink.sensation,
+    kink.humiliation,
+    kink.orgasm_control,
+    kink.power_dynamic && kink.power_dynamic !== "none" ? kink.power_dynamic : "",
+    kink.group_kink,
+    ws.source && ws.source !== "none" ? `${ws.source} watersports source` : "",
+    ws.direction,
+    ws.stream,
+    ws.container,
+    ws.wetness,
+    ws.desperation && ws.desperation !== "none" ? ws.desperation : "",
+    ws.aftermath,
+    ws.phase,
+    ws.stance,
+    ws.surface,
+    ws.garment_detail,
+    ws.liquid_visibility,
+    ws.camera_view,
+    ws.scene_props,
+    ws.scene_notes,
+    ws.urine_color,
+    ws.self_action,
+    ws.self_aim,
+    ws.flow_appearance,
+    ws.highlight,
+    selfStreamContinuityCue({...ws,source:catalogSelection(dna,"watersports","source"),phase:catalogSelection(dna,"watersports","phase")}),
+  ]);
+}
+
+function kreaSharedShotSentences(dna = {}) {
+  const scene = dna.scene || {};
+  const lighting = dna.lighting || {};
+  const camera = dna.camera || {};
+  const style = dna.style || {};
+  const render = lower(style.render);
+  const imageLead = render.includes("analog") || render.includes("35mm")
     ? "Photorealistic analog editorial photograph."
     : render === "cinematic"
       ? "Photorealistic cinematic still with editorial realism."
