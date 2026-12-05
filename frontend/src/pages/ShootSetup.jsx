@@ -16,7 +16,11 @@ import { sharedPoseGroups, usePromptCatalog } from "@/lib/promptCatalog";
 
 const POSE_SECTION = SECTIONS.find(section => section.key === "pose");
 const POSE_FIELD = POSE_SECTION?.fields.find(field => field.key === "action");
+const WARDROBE_FIELD = SECTIONS.find(section => section.key === "wardrobe")?.fields.find(field => field.key === "outfit_preset");
+const CAMERA_FIELD = SECTIONS.find(section => section.key === "camera")?.fields.find(field => field.key === "angle");
 const ALL_POSES = POSE_FIELD?.groups.flatMap(group => group.options) || [];
+const OUTFIT_GROUPS = WARDROBE_FIELD?.groups || [];
+const CAMERA_ANGLES = CAMERA_FIELD?.options || [];
 const EMPTY_SUBJECTS = [];
 
 function loadShootDraft(characterId) {
@@ -66,10 +70,13 @@ export default function ShootSetup() {
   const [baseSeed, setBaseSeed] = useState(() => initialDraft?.baseSeed || "");
   const [lockScenario, setLockScenario] = useState(() => initialDraft?.lockScenario ?? true);
   const [photoCount, setPhotoCount] = useState(() => Math.min(50, Math.max(10, Number(initialDraft?.photoCount) || 10)));
+  const [outfitPreset, setOutfitPreset] = useState(() => initialDraft?.outfitPreset || "");
   const [outfit, setOutfit] = useState(() => initialDraft?.outfit || "");
   const [name, setName] = useState(() => initialDraft?.name || "");
   const [poseMode, setPoseMode] = useState(() => initialDraft?.poseMode || "random");
   const [selectedPoses, setSelectedPoses] = useState(() => initialDraft?.selectedPoses || []);
+  const [cameraMode, setCameraMode] = useState(() => initialDraft?.cameraMode || "random");
+  const [selectedCameraAngles, setSelectedCameraAngles] = useState(() => initialDraft?.selectedCameraAngles || []);
   const [showAllPrompts, setShowAllPrompts] = useState(false);
   const selectedSubjects = character?.subjects || EMPTY_SUBJECTS;
   const castCount = selectedSubjects.length || 1;
@@ -107,20 +114,23 @@ export default function ShootSetup() {
     setBaseSeed(draft?.baseSeed || "");
     setLockScenario(draft?.lockScenario ?? true);
     setPhotoCount(Math.min(50, Math.max(10, Number(draft?.photoCount) || 10)));
+    setOutfitPreset(draft?.outfitPreset || "");
     setOutfit(draft?.outfit || "");
     setName(draft?.name || "");
     setPoseMode(draft?.poseMode || "random");
     setSelectedPoses(draft?.selectedPoses || []);
+    setCameraMode(draft?.cameraMode || "random");
+    setSelectedCameraAngles(draft?.selectedCameraAngles || []);
   }, [characterId]);
 
   useEffect(() => {
     try {
       window.sessionStorage.setItem(draftKey, JSON.stringify({
         version: 1, step, identityMode, workflowId, loraOverrides, seedMode, baseSeed,
-        lockScenario, photoCount, outfit, name, poseMode, selectedPoses,
+        lockScenario, photoCount, outfitPreset, outfit, name, poseMode, selectedPoses, cameraMode, selectedCameraAngles,
       }));
     } catch { /* Keep the in-memory shoot usable when browser storage is unavailable. */ }
-  }, [draftKey, step, identityMode, workflowId, loraOverrides, seedMode, baseSeed, lockScenario, photoCount, outfit, name, poseMode, selectedPoses]);
+  }, [draftKey, step, identityMode, workflowId, loraOverrides, seedMode, baseSeed, lockScenario, photoCount, outfitPreset, outfit, name, poseMode, selectedPoses, cameraMode, selectedCameraAngles]);
 
   const poseAssignments = useMemo(() => samplePoses({
     mode: poseMode,
@@ -129,11 +139,20 @@ export default function ShootSetup() {
     allPoses: posePool,
     shared: castCount > 1,
   }), [poseMode, selectedPoses, count, posePool, castCount]);
-  const outfitAssignments = useMemo(() => cycleOutfits(outfit.trim() ? [{ outfit_preset: outfit.trim() }] : [], count), [outfit, count]);
+  const cameraAssignments = useMemo(() => samplePoses({
+    mode: cameraMode === "manual" ? "manual" : "random",
+    manualPoses: selectedCameraAngles,
+    count,
+    allPoses: CAMERA_ANGLES,
+  }), [cameraMode, selectedCameraAngles, count]);
+  const savedOutfit = selectedSubjects[0]?.dna?.wardrobe?.outfit_set || selectedSubjects[0]?.dna?.wardrobe?.outfit_preset || character?.dna?.wardrobe?.outfit_set || character?.dna?.wardrobe?.outfit_preset || "";
+  const outfitDescription = [outfitPreset || (outfit.trim() ? savedOutfit : ""), outfit.trim()].filter(Boolean).join(", ");
+  const outfitAssignments = useMemo(() => cycleOutfits(outfitDescription ? [{ outfit_preset: outfitDescription }] : [], count), [outfitDescription, count]);
   const savedLikenessOverrides = useMemo(() => likenessOverrides(selectedSubjects), [selectedSubjects]);
   const likenessPrompt = useMemo(() => likenessTriggerText(selectedSubjects), [selectedSubjects]);
 
   const previewFrames = useMemo(() => poseAssignments.map((poseAction, index) => {
+    const cameraAngle = cameraAssignments[index] || "";
     const outfitOverrides = outfitAssignments[index] || {};
     const faceOverrides = {};
     const baseDna = selectedSubjects[0]?.dna || character?.dna || {};
@@ -143,7 +162,7 @@ export default function ShootSetup() {
       faceOverrides,
       wardrobeOverrides: outfitOverrides,
       poseOverrides: {},
-      cameraOverrides: {},
+      cameraOverrides: cameraAngle ? { angle: cameraAngle } : {},
       lightingOverrides: {},
       sceneOverrides: {},
       lockScenario,
@@ -156,7 +175,7 @@ export default function ShootSetup() {
         faceOverrides,
         wardrobeOverrides: outfitOverrides,
         poseOverrides: {},
-        cameraOverrides: {},
+        cameraOverrides: cameraAngle ? { angle: cameraAngle } : {},
         lightingOverrides: {},
         sceneOverrides: {},
         lockScenario,
@@ -184,6 +203,7 @@ export default function ShootSetup() {
     ].filter(Boolean).join(". ") : "";
     return {
       pose_action: poseAction,
+      camera_overrides: cameraAngle ? { angle: cameraAngle } : {},
       outfit_overrides: outfitOverrides,
       face_overrides: faceOverrides,
       control_notes: controlNotes,
@@ -191,7 +211,7 @@ export default function ShootSetup() {
       prompt_negative: compiled?.negative || "",
       edit_instruction: identityMode === "reference" ? shootReferenceInstruction(promptPositive) : "",
     };
-  }), [poseAssignments, outfitAssignments, selectedSubjects, character, workflow, settings?.builder_prompt_format, promptCatalog, lockScenario, identityMode, likenessPrompt]);
+  }), [poseAssignments, cameraAssignments, outfitAssignments, selectedSubjects, character, workflow, settings?.builder_prompt_format, promptCatalog, lockScenario, identityMode, likenessPrompt]);
 
   const createShoot = useMutation({
     mutationFn: () => endpoints.createShoot({
@@ -233,7 +253,7 @@ export default function ShootSetup() {
   };
   const goNext = () => goStep(sections[Math.min(activeStepIndex + 1, sections.length - 1)].key);
   const goPrevious = () => goStep(sections[Math.max(activeStepIndex - 1, 0)].key);
-  const canStart = !createShoot.isPending && !!workflowId && !contextLoading && !contextError && continuityLoaded.current && (poseMode !== "manual" || selectedPoses.length > 0);
+  const canStart = !createShoot.isPending && !!workflowId && !contextLoading && !contextError && continuityLoaded.current && (poseMode !== "manual" || selectedPoses.length > 0) && (cameraMode !== "manual" || selectedCameraAngles.length > 0);
 
   if (characterLoading) return <div className="p-8 text-zinc-400">Loading character…</div>;
   if (!character) return <div className="p-8 text-zinc-400">Character not found. <Link to="/" className="underline">Back</Link></div>;
@@ -269,10 +289,18 @@ export default function ShootSetup() {
           <input id="shoot-photo-count" data-testid="shoot-photo-count" type="range" min="10" max="50" step="1" value={photoCount} onChange={event => setPhotoCount(Number(event.target.value))} className="w-full accent-cyan-300" />
           <span className="flex justify-between text-xs text-zinc-500"><span>10</span><span>50</span></span>
         </label>
-        <label className="block space-y-2" htmlFor="shoot-outfit"><span className="text-sm font-semibold">Outfit</span>
-          <textarea id="shoot-outfit" data-testid="shoot-outfit" value={outfit} onChange={event => setOutfit(event.target.value)} rows="3" maxLength="1200" placeholder="Leave blank to use the character’s saved outfit, or describe a new outfit for every photo." className="w-full resize-y rounded-lg border hairline bg-elevated p-3 text-base text-zinc-100 placeholder:text-zinc-500" />
-          <span className="block text-xs text-zinc-500">Your outfit description applies to all {count} photos.</span>
-        </label>
+        <div className="space-y-2" data-testid="shoot-outfit-section">
+          <label className="block space-y-2" htmlFor="shoot-outfit-preset"><span className="text-sm font-semibold">Choose an outfit</span>
+            <select id="shoot-outfit-preset" data-testid="shoot-outfit-preset" value={outfitPreset} onChange={event => setOutfitPreset(event.target.value)} className="min-h-12 w-full rounded-lg border hairline bg-elevated px-3 text-base text-zinc-100">
+              <option value="">Use the character’s saved outfit</option>
+              {OUTFIT_GROUPS.map(group => <optgroup key={group.name} label={group.name}>{group.options.map(option => <option key={option} value={option}>{option}</option>)}</optgroup>)}
+            </select>
+          </label>
+          <label className="block space-y-2" htmlFor="shoot-outfit"><span className="text-sm font-semibold">Customize the outfit <span className="font-normal text-zinc-500">(optional)</span></span>
+            <textarea id="shoot-outfit" data-testid="shoot-outfit" value={outfit} onChange={event => setOutfit(event.target.value)} rows="2" maxLength="1200" placeholder="Add color, fabric, fit, or accessories. Or describe a custom outfit." className="w-full resize-y rounded-lg border hairline bg-elevated p-3 text-base text-zinc-100 placeholder:text-zinc-500" />
+            <span className="block text-xs text-zinc-500">The chosen outfit and custom details apply to all {count} photos.</span>
+          </label>
+        </div>
         <label className="block space-y-2" htmlFor="shoot-name"><span className="text-sm font-semibold">Shoot name <span className="font-normal text-zinc-500">(optional)</span></span>
           <input id="shoot-name" value={name} onChange={event => setName(event.target.value)} maxLength="120" placeholder={`${character.name || "Character"} · ${count} photos`} className="min-h-11 w-full rounded-lg border hairline bg-elevated px-3 text-base text-zinc-100 placeholder:text-zinc-500" />
         </label>
@@ -286,7 +314,7 @@ export default function ShootSetup() {
       </section>}
 
       {step === "poses" && <section className="pane space-y-4 p-4 sm:p-6" aria-label="Pose prompt selection" data-testid="shoot-pose-panel">
-        <div><h2 className="font-display text-xl font-bold">Choose pose prompts</h2><p className="mt-1 text-sm text-zinc-400">Every pose comes from the existing Pose Prompt section. The selected prompts rotate through your batch.</p></div>
+        <div><h2 className="font-display text-xl font-bold">Choose poses and camera angles</h2><p className="mt-1 text-sm text-zinc-400">Every pose comes from the existing Pose Prompt section. Camera angles are assigned to each photo too.</p></div>
         <div className="grid grid-cols-2 gap-2">
           <button type="button" data-testid="shoot-random-poses" aria-pressed={poseMode === "random"} onClick={() => setPoseMode("random")} className={`min-h-12 rounded-lg border p-2 text-sm font-semibold ${poseMode === "random" ? "border-cyan-400 bg-cyan-400/10 text-cyan-100" : "border-zinc-700 text-zinc-300"}`}>Random from all prompts</button>
           <button type="button" data-testid="shoot-pick-poses" aria-pressed={poseMode === "manual"} onClick={() => setPoseMode("manual")} className={`min-h-12 rounded-lg border p-2 text-sm font-semibold ${poseMode === "manual" ? "border-cyan-400 bg-cyan-400/10 text-cyan-100" : "border-zinc-700 text-zinc-300"}`}>Choose prompts</button>
@@ -301,6 +329,18 @@ export default function ShootSetup() {
           <summary className="cursor-pointer text-sm font-semibold">{showAllPrompts ? "Hide" : "Show all"} pose prompt options</summary>
           <div className="mt-3 space-y-3">{poseGroups.map(group => <div key={group.name}><h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-zinc-400">{group.name}</h3><div className="flex flex-wrap gap-1">{group.options.map((pose, index) => <span key={`${pose}-${index}`} className="rounded-full border hairline px-2 py-1 text-xs text-zinc-300">{pose}</span>)}</div></div>)}</div>
         </details>
+        <div className="space-y-3 border-t border-zinc-800 pt-4" data-testid="shoot-camera-controls">
+          <div><h3 className="font-semibold">Camera angles</h3><p className="mt-1 text-sm text-zinc-400">Choose a specific angle set, or vary camera height and tilt automatically across the batch.</p></div>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" data-testid="shoot-random-camera-angles" aria-pressed={cameraMode === "random"} onClick={() => setCameraMode("random")} className={`min-h-11 rounded-lg border p-2 text-sm font-semibold ${cameraMode === "random" ? "border-cyan-400 bg-cyan-400/10 text-cyan-100" : "border-zinc-700 text-zinc-300"}`}>Vary automatically</button>
+            <button type="button" data-testid="shoot-pick-camera-angles" aria-pressed={cameraMode === "manual"} onClick={() => setCameraMode("manual")} className={`min-h-11 rounded-lg border p-2 text-sm font-semibold ${cameraMode === "manual" ? "border-cyan-400 bg-cyan-400/10 text-cyan-100" : "border-zinc-700 text-zinc-300"}`}>Choose angles</button>
+          </div>
+          {cameraMode === "random" ? <p className="rounded-lg border hairline bg-elevated p-3 text-sm text-zinc-300"><Shuffle className="mr-2 inline h-4 w-4 text-cyan-200" />The shoot varies across {CAMERA_ANGLES.length} available camera angles.</p> : <>
+            <p className="text-xs text-zinc-400">Select the angles to rotate through your photos.</p>
+            <GroupedChips groups={[{ name: "Camera angles", options: CAMERA_ANGLES }]} value={selectedCameraAngles} onChange={setSelectedCameraAngles} multi compactCategories testIdPrefix="shoot-camera-angle" />
+            {selectedCameraAngles.length === 0 && <p className="text-sm text-amber-200">Select at least one camera angle, or switch to automatic variation.</p>}
+          </>}
+        </div>
       </section>}
 
       {step === "review" && <section className="pane space-y-4 p-4 sm:p-6" aria-label="Review and start shoot" data-testid="shoot-review-panel">
@@ -308,10 +348,11 @@ export default function ShootSetup() {
         <dl className="grid grid-cols-2 gap-2 text-sm">
           <div className="rounded-lg bg-elevated p-3"><dt className="text-xs text-zinc-500">Photos</dt><dd className="mt-1 font-semibold">{count}</dd></div>
           <div className="rounded-lg bg-elevated p-3"><dt className="text-xs text-zinc-500">Pose source</dt><dd className="mt-1 font-semibold">{poseMode === "random" ? `All ${posePool.length} prompts` : `${selectedPoses.length} selected`}</dd></div>
-          <div className="col-span-2 rounded-lg bg-elevated p-3"><dt className="text-xs text-zinc-500">Outfit</dt><dd className="mt-1">{outfit.trim() || "Use the character’s saved outfit"}</dd></div>
+          <div className="col-span-2 rounded-lg bg-elevated p-3"><dt className="text-xs text-zinc-500">Outfit</dt><dd className="mt-1">{[outfitPreset || savedOutfit || "Character’s saved outfit", outfit.trim()].filter(Boolean).join(" · ")}</dd></div>
+          <div className="col-span-2 rounded-lg bg-elevated p-3"><dt className="text-xs text-zinc-500">Camera angles</dt><dd className="mt-1 font-semibold">{cameraMode === "random" ? "Automatic variation" : `${selectedCameraAngles.length} selected`}</dd></div>
           <div className="col-span-2 rounded-lg bg-elevated p-3"><dt className="text-xs text-zinc-500">Workflow</dt><dd className="mt-1">{workflow?.name || "Select an image workflow in Setup"}</dd></div>
         </dl>
-        <details className="rounded-lg border hairline p-3"><summary className="cursor-pointer text-sm font-semibold">Preview all {count} pose assignments</summary><ol className="mt-3 max-h-80 space-y-1 overflow-y-auto">{previewFrames.map((frame, index) => <li key={index} className="rounded-md bg-elevated p-2 text-sm"><span className="mr-2 text-xs text-zinc-500">{index + 1}.</span>{frame.pose_action || "Pose prompt unavailable"}</li>)}</ol></details>
+        <details className="rounded-lg border hairline p-3"><summary className="cursor-pointer text-sm font-semibold">Preview all {count} pose and camera assignments</summary><ol className="mt-3 max-h-80 space-y-1 overflow-y-auto">{previewFrames.map((frame, index) => <li key={index} className="rounded-md bg-elevated p-2 text-sm"><span className="mr-2 text-xs text-zinc-500">{index + 1}.</span>{frame.pose_action || "Pose prompt unavailable"}<span className="mt-1 block text-xs text-zinc-400">Camera: {frame.camera_overrides?.angle || "character default"}</span></li>)}</ol></details>
         <button type="button" onClick={() => createShoot.mutate()} disabled={!canStart} data-testid="btn-start-shoot" className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-emerald-400 px-4 py-3 text-base font-semibold text-black hover:bg-emerald-300 disabled:opacity-40">
           {createShoot.isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Play className="h-5 w-5" />} Start shoot · {count} photos
         </button>
@@ -319,7 +360,7 @@ export default function ShootSetup() {
 
       <nav className="sticky bottom-0 z-20 -mx-4 flex gap-3 border-t border-zinc-800 bg-zinc-950/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0" aria-label="Shoot navigation">
         <button type="button" onClick={goPrevious} disabled={activeStepIndex === 0} className="min-h-12 flex-1 rounded-lg border hairline px-4 text-sm font-semibold disabled:opacity-40">Back</button>
-        {step !== "review" && <button type="button" onClick={goNext} disabled={step === "poses" && poseMode === "manual" && selectedPoses.length === 0} className="min-h-12 flex-1 rounded-lg bg-cyan-200 px-4 text-sm font-semibold text-zinc-950 disabled:opacity-40">Next</button>}
+        {step !== "review" && <button type="button" onClick={goNext} disabled={step === "poses" && ((poseMode === "manual" && selectedPoses.length === 0) || (cameraMode === "manual" && selectedCameraAngles.length === 0))} className="min-h-12 flex-1 rounded-lg bg-cyan-200 px-4 text-sm font-semibold text-zinc-950 disabled:opacity-40">Next</button>}
       </nav>
     </div>
   );

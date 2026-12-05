@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useParams, Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -156,6 +157,13 @@ export default function ShootDetail() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   });
+
+  useEffect(() => {
+    if (activeFrame === null) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = previousOverflow; };
+  }, [activeFrame]);
 
   if (isLoading) return <div className="p-8 text-zinc-400">Loading shoot…</div>;
   if (error) return <div className="p-8 space-y-3" role="alert">
@@ -344,8 +352,9 @@ export default function ShootDetail() {
           );
         })}
       </div>
-      {selectedImage && (
-        <div className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-3 sm:p-6"
+      {selectedImage && createPortal(
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/95 p-3 sm:p-6"
+          style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))", paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
           role="dialog" aria-modal="true" aria-label={`Photo shoot frame ${selectedImage.index + 1}`}
           data-testid="shoot-gallery-lightbox" onClick={() => setActiveFrame(null)}>
           <div className="relative w-full h-full flex flex-col items-center justify-center gap-3" onClick={(event) => event.stopPropagation()}>
@@ -371,7 +380,7 @@ export default function ShootDetail() {
                 if (Math.abs(delta) >= 50) moveFrame(delta > 0 ? -1 : 1);
               }}>
               <img key={selectedImage.index} src={selectedImage.url} alt={`Photo shoot frame ${selectedImage.index + 1}`}
-                className={`max-w-full max-h-[82dvh] object-contain ${slideDirection > 0 ? "gallery-slide-right" : "gallery-slide-left"}`}
+                className={`max-h-[calc(100dvh-8rem)] max-w-full object-contain ${slideDirection > 0 ? "gallery-slide-right" : "gallery-slide-left"}`}
                 data-testid="shoot-gallery-image" />
             </div>
             {images.length > 1 && (
@@ -381,7 +390,7 @@ export default function ShootDetail() {
             )}
             <div className="text-sm text-zinc-200 font-mono">{activePosition + 1} / {images.length}{selectedImage.pose ? ` · ${selectedImage.pose}` : ""}</div>
           </div>
-        </div>
+        </div>, document.body
       )}
     </div>
   );

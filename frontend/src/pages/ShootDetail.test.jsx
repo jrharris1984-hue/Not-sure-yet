@@ -50,14 +50,14 @@ test("View photos opens completed frames and supports next, previous and thumbna
   await render(ShootDetail);
   expect(endpoints.getShoot).toHaveBeenCalledWith("shoot-a");
   act(() => container.querySelector('[data-testid="btn-view-shoot-photos"]').click());
-  expect(container.querySelector('[data-testid="shoot-gallery-image"]').getAttribute("src")).toBe("/api/comfyui/media?filename=one.png&subfolder=&type=output");
-  act(() => container.querySelector('[data-testid="btn-shoot-gallery-next"]').click());
-  expect(container.querySelector('[data-testid="shoot-gallery-image"]').getAttribute("src")).toBe("two.png");
-  act(() => container.querySelector('[data-testid="btn-shoot-gallery-previous"]').click());
-  expect(container.querySelector('[data-testid="shoot-gallery-image"]').getAttribute("alt")).toBe("Photo shoot frame 2");
-  act(() => container.querySelector('[aria-label="Close photo shoot gallery"]').click());
+  expect(document.querySelector('[data-testid="shoot-gallery-image"]').getAttribute("src")).toBe("/api/comfyui/media?filename=one.png&subfolder=&type=output");
+  act(() => document.querySelector('[data-testid="btn-shoot-gallery-next"]').click());
+  expect(document.querySelector('[data-testid="shoot-gallery-image"]').getAttribute("src")).toBe("two.png");
+  act(() => document.querySelector('[data-testid="btn-shoot-gallery-previous"]').click());
+  expect(document.querySelector('[data-testid="shoot-gallery-image"]').getAttribute("alt")).toBe("Photo shoot frame 2");
+  act(() => document.querySelector('[aria-label="Close photo shoot gallery"]').click());
   act(() => container.querySelector('[data-testid="btn-open-shoot-frame-2"]').click());
-  expect(container.querySelector('[data-testid="shoot-gallery-image"]').getAttribute("src")).toBe("two.png");
+  expect(document.querySelector('[data-testid="shoot-gallery-image"]').getAttribute("src")).toBe("two.png");
 });
 test("failed shoot load displays retry and retry opens the photos", async () => {
   endpoints.getShoot.mockRejectedValueOnce(new Error("offline"));
