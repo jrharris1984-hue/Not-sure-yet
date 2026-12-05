@@ -170,6 +170,7 @@ class WorkflowTemplate(BaseModel):
     positive_node_id: str = ""
     positive_input_key: str = ""
     negative_node_id: str = ""
+    negative_input_key: str = ""
     notes: str = ""
     edit_variant: Literal["", "pose", "camera"] = ""
 
@@ -352,6 +353,9 @@ SEED_WORKFLOWS = [
     {"file": "sulphur2_t2v.json", "name": "Sulphur 2 Distilled NVFP4 · Text → Video + Audio", "kind": "text_video", "prompt_style": "ltx_t2v"},
     {"file": "qwen_agqi_t2i.json", "name": "Qwen 2512 · AGQI V2 FP8", "kind": "image", "prompt_style": "qwen_image"},
     {"file": "qwen_rapid_t2i.json", "name": "Qwen Rapid AIO v23 · Text to Image", "kind": "image", "prompt_style": "qwen_rapid"},
+    {"file": "qwen_image_21_turbo_t2i.json", "name": "Qwen Image 2.1 Turbo · Text to Image", "kind": "image", "prompt_style": "qwen_image", "positive_node_id": "4", "positive_input_key": "prompt", "negative_node_id": "4", "negative_input_key": "negative_prompt", "notes": "Official Comfy-Org Qwen Image 2.1 Turbo INT8 ConvRot diffusion model with the matching Qwen3-VL encoder and VAE. Uses the official fixed 8-step ManualSigmas schedule, Euler sampler, and CFG 1. Prompt enhancement is omitted to reduce disk and memory needs. Begin at 1024×1024; the negative prompt has no practical effect at CFG 1."},
+    {"file": "qwen_image_21_finalcut_fp8_t2i.json", "name": "Qwen Image 2.1 · FinalCut FP8", "kind": "image", "prompt_style": "qwen_image", "positive_node_id": "4", "positive_input_key": "prompt", "negative_node_id": "4", "negative_input_key": "negative_prompt", "notes": "Uses the locally installed qwen_image_21_FinalCut_FP8.safetensors checkpoint with native Qwen Image 2.1 nodes, Qwen3-VL INT8 encoder, and Qwen 2.1 VAE. Starts at 25 steps / Euler / simple / CFG 1, following the official Qwen 2.1 base sampling defaults and the checkpoint listing's 25-step designation. At CFG 1 the negative prompt has no practical effect; raise CFG only if you want negative conditioning. Start at 1024×1024; no prompt-enhancer download or custom nodes required. ComfyUI 0.37+ is required."},
+    {"file": "noctq_v4_fp16_t2i.json", "name": "NoctQ V4 FP16 · Qwen Image 2.1", "kind": "image", "prompt_style": "qwen_image", "positive_node_id": "4", "positive_input_key": "prompt", "negative_node_id": "4", "negative_input_key": "negative_prompt", "notes": "Uses the locally installed NoctQ_V4_fp16.safetensors Qwen Image 2.1 fine-tune with the shared Qwen3-VL INT8 text encoder and Qwen 2.1 VAE. Starts at 25 steps / Euler / simple / CFG 3, matching the NoctQ V4 workflow guidance so negative prompts are active. Begins at 1024×1024 to limit memory. The FP16 checkpoint shown is about 13.9 GB on disk, larger than a 12 GB GPU's VRAM; ComfyUI may need CPU offload, and generation may be slow or run out of memory. If so, use a NoctQ FP8/INT8/ConvRot variant. ComfyUI 0.37+ is required."},
     {"file": "qwen_custom_loras_t2i.json", "name": "Qwen 2512 · Custom LoRAs (AGQI)", "kind": "image", "prompt_style": "qwen_image"},
     {"file": "sdxl.json", "name": "SDXL · Juggernaut XL v9", "kind": "image", "prompt_style": "sdxl"},
     {"file": "sdxl_stable_yogi.json", "name": "SDXL · Realism by Stable Yogi XL V4", "kind": "image", "prompt_style": "sdxl"},
@@ -425,9 +429,10 @@ def _load_seed_workflows() -> List[WorkflowTemplate]:
                 edit_variant=spec.get("edit_variant", ""),
                 notes=spec.get("notes", ""),
                 json_str=raw,
-                positive_node_id=nodes["positive_node_id"],
-                positive_input_key=nodes.get("positive_input_key", ""),
-                negative_node_id=nodes["negative_node_id"],
+                positive_node_id=spec.get("positive_node_id") or nodes["positive_node_id"],
+                positive_input_key=spec.get("positive_input_key", nodes.get("positive_input_key", "")),
+                negative_node_id=spec.get("negative_node_id") or nodes["negative_node_id"],
+                negative_input_key=spec.get("negative_input_key", ""),
             ))
         except Exception as e:
             logger.warning(f"seed workflow {spec['file']} failed: {e}")
@@ -888,9 +893,12 @@ class WorkflowUpsert(BaseModel):
     id: Optional[str] = None
     name: Optional[str] = None
     kind: Optional[str] = None
+    prompt_style: Optional[str] = None
     json_str: Optional[str] = None
     positive_node_id: Optional[str] = None
+    positive_input_key: Optional[str] = None
     negative_node_id: Optional[str] = None
+    negative_input_key: Optional[str] = None
     notes: Optional[str] = None
     edit_variant: Optional[Literal["", "pose", "camera"]] = None
     auto_detect: bool = False
@@ -2824,11 +2832,15 @@ async def _perform_dispatch(body: "DispatchBody", queue_id: Optional[str] = None
             mapped["positive"] = True
     if neg_id and neg_id in workflow and "inputs" in workflow[neg_id]:
         inputs = workflow[neg_id]["inputs"]
-        key = "text" if "text" in inputs else "prompt" if "prompt" in inputs else None
+        preferred_key = wf_template.negative_input_key if wf_template else ""
+        key = preferred_key if preferred_key in inputs else "text" if "text" in inputs else "prompt" if "prompt" in inputs else None
         if key:
             inputs[key] = negative_text
             mapped["negative"] = True
-    if not mapped["positive"] or (pos_id == neg_id and mapped["negative"]):
+    pos_key = (wf_template.positive_input_key if wf_template else "") or ("text" if pos_id and "text" in workflow.get(pos_id, {}).get("inputs", {}) else "prompt")
+    neg_key = (wf_template.negative_input_key if wf_template else "") or ("text" if neg_id and "text" in workflow.get(neg_id, {}).get("inputs", {}) else "prompt")
+    same_prompt_field = pos_id == neg_id and pos_key == neg_key and mapped["negative"]
+    if not mapped["positive"] or same_prompt_field:
         r.status = "failed"
         r.error = "The creation prompt could not be connected to this workflow. Check its positive prompt node in Settings."
         doc = r.model_dump()
