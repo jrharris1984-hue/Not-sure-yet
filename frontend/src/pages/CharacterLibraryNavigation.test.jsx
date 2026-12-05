@@ -8,7 +8,6 @@ import Shoots from "./Shoots";
 jest.mock("@/lib/api", () => ({ API_BASE: "/api", endpoints: {
   listCharacters: jest.fn(), listCharacterTags: jest.fn(), listShoots: jest.fn(),
 } }));
-jest.mock("@/components/SmartPhotoshootLibrary", () => () => <div data-testid="shoot-style-editor">Shoot styles</div>);
 let mockSearch = "";
 jest.mock("react-router-dom", () => ({
   Link: ({ to, children, ...props }) => <a href={to} {...props}>{children}</a>,
@@ -37,18 +36,21 @@ test("roster offers a character gallery, unified shoots and a separate Preview L
   expect(container.querySelector('[data-testid="btn-shoot-0"]').getAttribute("href")).toBe("/shoots?character=char%20a");
   expect(container.querySelector('a[href="/create/character-preview"]')).not.toBeNull();
 });
-test("combined photoshoots retain styles, custom sessions and direct Smart entry", async () => {
+test("Shoots offers one simplified new shoot path and preserves session history", async () => {
   mockSearch = "character=char%20a";
   await show(Shoots);
   expect(endpoints.listShoots).toHaveBeenCalledWith({ character_id: "char a" });
-  expect(container.querySelector('[data-testid="start-smart-shoot"]').getAttribute("href")).toBe("/character/char%20a?shoot=smart");
-  expect(container.querySelector('[data-testid="start-custom-shoot"]').getAttribute("href")).toBe("/shoot/new/char%20a");
-  expect(container.querySelector('[data-testid="shoot-style-editor"]')).not.toBeNull();
+  expect(container.querySelector('[data-testid="start-new-shoot"]').getAttribute("href")).toBe("/shoot/new/char%20a");
+  expect(container.querySelector('[data-testid="start-new-shoot"]')).toBeNull();
+  expect(container.querySelector('[data-testid="start-smart-shoot"]')).toBeNull();
+  expect(container.querySelector('[data-testid="start-custom-shoot"]')).toBeNull();
+  expect(container.querySelector('[data-testid="shoot-style-editor"]')).toBeNull();
   expect(container.querySelector('[data-testid="shoot-character-gallery"]')).not.toBeNull();
 });
 test("no character selected cannot start an undefined shoot", async () => {
   await show(Shoots);
   expect(endpoints.listShoots).toHaveBeenCalledWith({});
+  expect(container.querySelector('[data-testid="start-new-shoot"]')).toBeNull();
   expect(container.querySelector('[data-testid="start-smart-shoot"]')).toBeNull();
   expect(container.querySelector('[data-testid="start-custom-shoot"]')).toBeNull();
 });
