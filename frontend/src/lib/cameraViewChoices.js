@@ -45,6 +45,7 @@ export const rearSubjectView = value => /^(back|rear(?:\s|$)|over-shoulder)/i.te
 export const subjectOrientationDirective = value => {
   const v=String(value||'').trim().toLowerCase();
   if (!v) return '';
+  if (/^over-shoulder/.test(v)) return 'REQUIRED SUBJECT ORIENTATION: camera behind the subject with the back and shoulders toward the lens; the subject turns only the head to glance back over one shoulder; do not turn the torso into a frontal pose; ' + subjectViewPrompt(value);
   if (rearSubjectView(v)) return 'REQUIRED SUBJECT ORIENTATION: camera behind the subject, positioned to show the back of the head, shoulders and torso; subject facing away from the camera; do not rotate the body toward the viewer; ' + subjectViewPrompt(value);
   if (/^(left profile|right profile|profile)/.test(v)) return 'REQUIRED SUBJECT ORIENTATION: side profile, camera beside the subject, not a frontal portrait; ' + subjectViewPrompt(value);
   return '';

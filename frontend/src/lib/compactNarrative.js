@@ -5,6 +5,7 @@ import { catalogControl, catalogSelection, physiqueKeywords } from './promptCata
 import { ageAppearancePrompt } from './ageAppearance';
 import { buildPromptPriorityPlan } from './promptPriority';
 import { expandPrompt } from './promptMap';
+import { subjectOrientationDirective } from './cameraViewChoices';
 import { wardrobeNudity } from './wardrobeNudity';
 
 const clean = value => String(value ?? '').replace(/\s+/g, ' ').trim();
@@ -92,7 +93,23 @@ export function buildCompactNarrative(subjects, catalog = {sections:[]}, compile
         const option = Array.isArray(value) ? options.find(item => item.value === part || item.keywords?.trim() === clean(part)) : options.find(item => item.value === original);
         const override = tagged && option?.short_tags?.trim() || option?.short?.trim();
         let phrase;
-        if (override) phrase = key === 'physique' ? physiqueKeywords(override, field, dna) : override;
+        if (key === 'pose' && field === 'angle') {
+          // The compact Studio prompt replaces the model-specific prompt, so
+          // keep camera direction explicit here instead of reducing it to a
+          // generic "... view" label. Rear/profile instructions must survive
+          // even when a prompt-library option supplies its own short wording.
+          const view = original || part;
+          const orientation = subjectOrientationDirective(view);
+          phrase = orientation
+            ? join([orientation, override])
+            : clean(expandPrompt(key, field, view, {dna,raunch}));
+        }
+        else if (override) phrase = key === 'physique' ? physiqueKeywords(override, field, dna) : override;
+        else if (key === 'intimate' && ['nipples', 'areolas', 'nipple_size', 'nipple_shape', 'areola_size', 'areola_shape', 'areola_color', 'areola_detail'].includes(field)) {
+          // These are concrete anatomical controls. Use the visual prompt-map
+          // descriptions in compact mode instead of the bare chip label.
+          phrase = clean(expandPrompt(key, field, original || part, {dna,raunch}));
+        }
         else if (option?.keywords?.trim() || key.startsWith('custom_') || field.startsWith('custom_')) phrase = clean(part);
         else if (CONTEXT[key]?.[field]) {
           const context = CONTEXT[key][field];
