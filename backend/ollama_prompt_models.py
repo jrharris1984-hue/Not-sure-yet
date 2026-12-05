@@ -1,4 +1,6 @@
 """Memory and timeout limits for the optional local prompt assistants."""
+DEFAULT_OLLAMA_TEXT_MODEL = "hf.co/QuantFactory/NeuralDaredevil-8B-abliterated-GGUF:Q4_K_M"
+
 GEMMA_PROMPT_MODELS = frozenset(name.casefold() for name in (
     "ultra-big-tiger-gemma:27b",
     "ultra-gemma3-abliterated:27b",
