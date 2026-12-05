@@ -153,6 +153,8 @@ export const endpoints = {
   aiFreeform: (text) => api.post("/ai/freeform", { text }).then((r) => r.data),
   aiShootPlan: (body) => api.post("/ai/shoot-plan", body, { timeout: 600000 }).then((r) => r.data),
   aiSceneDraft: (text) => api.post("/ai/scene-draft", { text }).then((r) => r.data),
+  aiSceneIdea: (selectedContext, currentDirection = "", workflowName = "", selectedControls = {}, availableChoices = {}) =>
+    api.post("/ai/scene-idea", { selected_context: selectedContext, current_direction: currentDirection, workflow_name: workflowName, selected_controls: selectedControls, available_choices: availableChoices }, { timeout: 130000 }).then((r) => r.data),
   aiCharacterPreset: (description, catalog) =>
     api.post("/ai/character-preset", { description, catalog }).then((r) => r.data),
   aiRefine: (dna, instruction) => api.post("/ai/refine", { dna, instruction }).then((r) => r.data),

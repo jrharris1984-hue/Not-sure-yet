@@ -1220,7 +1220,7 @@ export function compileModelPrompts(options = {}) {
   const promptCatalog = options.promptCatalog || getPromptCatalog();
   const promptSourceDna = options.dna || options.subjects?.[0]?.dna || {};
   const recipeCompiler = resolvePromptCompiler(options);
-  const supportsFullSceneRecipe = recipeCompiler === 'moss' && !['edit','enhance','video','text_video'].includes(options.workflowKind || '');
+  const supportsFullSceneRecipe = recipeCompiler === 'moss' && options.promptFormat !== 'scene' && !['edit','enhance','video','text_video'].includes(options.workflowKind || '');
   const fullSceneRecipe = supportsFullSceneRecipe && (options.subjects?.length ?? 1) <= 1 ? customCatalogRecipe(promptSourceDna, promptCatalog) : null;
   if (fullSceneRecipe) {
     const fullPrompt = fullSceneRecipe.prompt;
@@ -1325,7 +1325,7 @@ export function compileModelPrompts(options = {}) {
     }
     if (options.promptFormat === 'scene' && (photographic || compiler === 'wan_t2v')) {
       const scene = buildSceneNarrative(resolvedSubjects, promptCatalog, compiler, options.raunch,
-        {video:compiler === 'wan_t2v', motion:options.videoInstruction || ''});
+        {video:compiler === 'wan_t2v', motion:options.videoInstruction || '', storyDirection:options.storyDirection || ''});
       const positive = [contract, scene.positive].filter(Boolean).join(' ');
       prompts = {...prompts, positive, profile:scene.profile, scenePlan:scene.scenePlan, compactRequirements:scene.requirements,
         detailedPromptWords:clean(prompts.positive).split(/\s+/).filter(Boolean).length,

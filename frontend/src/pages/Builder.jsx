@@ -171,6 +171,37 @@ async function waitForQueuedRender(queueId, onUpdate) {
   throw new Error("Render timed out while waiting for ComfyUI.");
 }
 
+const SCENE_DIRECTOR_FIELDS = {
+  "custom_scene_frame.custom_setting": ["custom_scene_frame", "custom_setting", "Setting"],
+  "custom_scene_frame.custom_cast": ["custom_scene_frame", "custom_cast", "Cast"],
+  "custom_scene_frame.custom_activity": ["custom_scene_frame", "custom_activity", "Action"],
+  "custom_scene_frame.custom_stage": ["custom_scene_frame", "custom_stage", "Moment"],
+  "custom_scene_frame.custom_worn": ["custom_scene_frame", "custom_worn", "Scene outfit"],
+  "custom_scene_frame.custom_contact": ["custom_scene_frame", "custom_contact", "Framing focus"],
+  "custom_scene_frame.custom_mood": ["custom_scene_frame", "custom_mood", "Mood"],
+  "pose.action": ["pose", "action", "Pose"],
+  "pose.angle": ["pose", "angle", "View"],
+  "pose.distance": ["pose", "distance", "Framing"],
+  "camera.angle": ["camera", "angle", "Camera angle"],
+  "lighting.source": ["lighting", "source", "Lighting"],
+  "lighting.style": ["lighting", "style", "Light quality"],
+};
+function fieldOptionValues(field) {
+  return [...(field?.options || []), ...(field?.groups || []).flatMap(group => group.options || [])]
+    .map(option => typeof option === "string" ? option : option.value).filter(Boolean);
+}
+function sceneIdeaSelections(sections, selections = {}) {
+  return Object.entries(SCENE_DIRECTOR_FIELDS).flatMap(([key, [sectionKey, fieldKey, label]]) => {
+    const value = selections[key];
+    if (!value) return [];
+    const section = sections.find(item => item.key === sectionKey);
+    const field = section?.fields?.find(item => item.key === fieldKey);
+    const option = field?.options?.find(item => item.value === value);
+    const groupOption = field?.groups?.flatMap(group => group.options || []).find(item => (typeof item === "string" ? item : item.value) === value);
+    return [{ label, value: option?.label || (typeof groupOption === "string" ? groupOption : groupOption?.label) || value }];
+  });
+}
+
 export default function Builder({ studio = "standard", imageToolId = "" }) {
   const promptCatalog = usePromptCatalog();
   const SECTIONS = useMemo(() => {
@@ -193,6 +224,8 @@ export default function Builder({ studio = "standard", imageToolId = "" }) {
   const mediaLibraryImportApplied = useRef(false);
   const draftHydrated = useRef(false);
   const [requestedDetail, setRequestedDetail] = useState(null);
+  const [sceneIdeas, setSceneIdeas] = useState([]);
+  const [sceneIdeaBusy, setSceneIdeaBusy] = useState(false);
   const [castAgeDrafts, setCastAgeDrafts] = useState({});
   const [draftStatus, setDraftStatus] = useState("");
   const [smartBatchOptions, setSmartBatchOptions] = useState({
@@ -1133,6 +1166,9 @@ export default function Builder({ studio = "standard", imageToolId = "" }) {
           ? (repairInstruction || `Repair only these areas: ${repairTargets.join(", ")}`)
           : effectiveEditInstruction,
         videoInstruction,
+        storyDirection: promptFormat === "scene"
+          ? translatePlainLanguage(resolveReferenceNotes(plainLanguage, promptActiveDna, promptSubjects), "standard").text
+          : "",
         preserveUnmentioned,
       });
     },
@@ -1140,7 +1176,7 @@ export default function Builder({ studio = "standard", imageToolId = "" }) {
       subjects, isMulti, activeDna, activeSubject?.likeness?.enabled, isAnyVideoWorkflow,
       activeFieldLocks, locks,
       promptStyle, activeWorkflow?.kind, activeWorkflow?.name, raunch,
-      effectiveEditInstruction, repairInstruction, repairTargets, videoInstruction, preserveUnmentioned,
+      effectiveEditInstruction, repairInstruction, repairTargets, videoInstruction, plainLanguage, preserveUnmentioned,
       isEnhanceWorkflow, promptCatalog, promptFormat,
     ]
   );
@@ -1181,7 +1217,7 @@ export default function Builder({ studio = "standard", imageToolId = "" }) {
         .join("\n")
         .trim()
     : translatedPlainLanguage.text;
-  const generatedPositive = [languageLead, acceptsLikenessPrompt && likenessPrompt, positive, translatedUserText].filter(Boolean).join(", ");
+  const generatedPositive = [languageLead, acceptsLikenessPrompt && likenessPrompt, positive, promptFormat === "scene" ? "" : translatedUserText].filter(Boolean).join(", ");
   const positiveBeforeLoraTriggers = isQwenReferenceWorkflow ? effectiveEditInstruction : isVariationWorkflow ? variationPrompt : isVideoWorkflow ? (promptOverride || positive) : (promptOverride || generatedPositive);
   const activeLoraTriggers = useMemo(() => isAnyVideoWorkflow || isQwenReferenceWorkflow ? [] : [...new Set([
     ...(selectedLora.name ? selectedLora.triggerWords || [] : []),
@@ -1391,6 +1427,56 @@ export default function Builder({ studio = "standard", imageToolId = "" }) {
     } finally {
       setImprovingPrompt(false);
     }
+  };
+  const draftSceneIdea = async () => {
+    if (aiProvider !== "Ollama") {
+      toast.error("Select Ollama as the AI provider in Settings to draft a scene idea locally.");
+      return;
+    }
+    setSceneIdeaBusy(true);
+    try {
+      const primaryDna = subjects[0]?.dna || {};
+      const selectedControls = Object.fromEntries(Object.entries(SCENE_DIRECTOR_FIELDS).map(([key, [section, field]]) => [key, primaryDna[section]?.[field] || ""]));
+      const availableChoices = Object.fromEntries(Object.entries(SCENE_DIRECTOR_FIELDS).map(([key, [sectionKey, fieldKey]]) => {
+        const section = sectionKey === "custom_scene_frame"
+          ? promptCatalog.sections?.find(item => item.key === sectionKey)
+          : SECTIONS.find(item => item.key === sectionKey);
+        const field = section?.fields?.find(item => item.key === fieldKey);
+        let options = fieldOptionValues(field);
+        // Do not let suggestions replace a saved outfit or assign solo
+        // composition/per-person pose choices to a multi-subject scene.
+        if (key === "custom_scene_frame.custom_worn") options = [];
+        if (key === "custom_scene_frame.custom_cast") options = subjects.length > 1
+          ? []
+          : options.filter(value => !/one other|someone off-frame/i.test(value));
+        if (subjects.length > 1 && ["pose.action", "pose.angle", "pose.distance", "camera.angle"].includes(key)) options = [];
+        return [key, options];
+      }));
+      const result = await endpoints.aiSceneIdea(compiledPrompt.positive, plainLanguage, activeWorkflow?.name || "", selectedControls, availableChoices);
+      setSceneIdeas(Array.isArray(result.concepts) ? result.concepts : []);
+      if (!Array.isArray(result.concepts) || result.concepts.length !== 3) throw new Error("Ollama did not return three scene ideas.");
+    } catch (error) {
+      setSceneIdeas([]);
+      toast.error(error?.response?.data?.detail || error.message || "Ollama could not draft a scene idea.");
+    } finally {
+      setSceneIdeaBusy(false);
+    }
+  };
+  const applySceneIdea = (idea) => {
+    setSubjects(current => current.map((subject, index) => {
+      if (index !== 0) return subject;
+      const dna = {...subject.dna};
+      const additions = {};
+      Object.entries(idea.selections || {}).forEach(([key, value]) => {
+        const [section, field] = SCENE_DIRECTOR_FIELDS[key] || [];
+        if (!section || !field || !value || dna[section]?.[field]) return;
+        additions[section] = {...(additions[section] || dna[section] || {}), [field]:value};
+      });
+      return {...subject, dna:{...dna, ...additions}};
+    }));
+    setPlainLanguage(idea.direction);
+    setSceneIdeas([]);
+    toast.success("Scene idea applied. Your existing character choices were kept.");
   };
   const effectiveLoraOverrides = useMemo(
     () => ({ ...loraOverrides, ...likenessOverrides(subjects) }),
@@ -3274,10 +3360,32 @@ export default function Builder({ studio = "standard", imageToolId = "" }) {
             </div>
           )}
           <div data-mobile-tools="prompts" className={`${isImageFirst ? "!hidden" : ""} pane p-4 mb-4 space-y-2`} data-testid="plain-language-prompt">
-            <label htmlFor="plain-language-input" className="section-label">Describe it in your own words</label>
+            <label htmlFor="plain-language-input" className="section-label">{promptFormat === "scene" ? "What are you imagining? (optional)" : "Describe it in your own words"}</label>
             <Textarea id="plain-language-input" rows={2} value={plainLanguage}
-              onChange={(event) => setPlainLanguage(event.target.value)}
-              placeholder="Example: adult subject, 3000 cc breast implants, BBL, fitted dress" />
+              onChange={(event) => { setPlainLanguage(event.target.value); setSceneIdeas([]); }}
+              placeholder={promptFormat === "scene"
+                ? "A feeling, a moment, a color, a memory—or just a few words. You don't need to write a prompt."
+                : "Example: adult subject, silver hair, fitted red dress"} />
+            {promptFormat === "scene" && <>
+              <p className="text-xs text-zinc-400">Start with a rough thought or leave it blank. Ollama can propose a story, then fill in missing setting, pose, camera, and lighting choices from your library. Review the scene before applying it; your existing selections stay locked.</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <button type="button" className="inline-flex items-center gap-2 rounded-lg border hairline px-3 py-2 text-sm text-violet-100 hover:bg-violet-500/10 disabled:opacity-50" onClick={draftSceneIdea} disabled={sceneIdeaBusy || !compiledPrompt.positive || aiProvider !== "Ollama"}>
+                  {sceneIdeaBusy ? <Loader2 size={15} className="animate-spin"/> : <Sparkles size={15}/>} {sceneIdeaBusy ? "Imagining the scene…" : "Help me picture it"}
+                </button>
+                {aiProvider !== "Ollama" && <span className="text-xs text-zinc-500">Choose Ollama in Settings to enable local suggestions.</span>}
+              </div>
+              {sceneIdeas.length > 0 && <div className="grid gap-2 sm:grid-cols-3" role="list" aria-label="Ollama scene ideas">
+                {sceneIdeas.map((idea, index) => <article key={`${idea.title}-${index}`} className="rounded-lg border border-violet-400/30 bg-violet-500/10 p-3" role="listitem">
+                  <h3 className="text-sm font-semibold text-violet-100">{idea.title}</h3>
+                  <p className="mt-2 text-sm text-zinc-200">{idea.direction}</p>
+                  {!!sceneIdeaSelections(SECTIONS, idea.selections).length && <ul className="mt-3 space-y-1 text-xs text-zinc-300">
+                    {sceneIdeaSelections(SECTIONS, idea.selections).map(item => <li key={`${item.label}-${item.value}`}><span className="text-zinc-500">{item.label}:</span> {item.value}</li>)}
+                  </ul>}
+                  <button type="button" className="mt-3 rounded-lg bg-violet-300 px-3 py-2 text-sm font-semibold text-zinc-950" onClick={() => applySceneIdea(idea)}>Use this scene</button>
+                </article>)}
+                <button type="button" className="justify-self-start rounded-lg border hairline px-3 py-2 text-sm text-zinc-200 hover:bg-white/5 sm:col-span-3" onClick={draftSceneIdea} disabled={sceneIdeaBusy}>Give me three different ideas</button>
+              </div>}
+            </>}
             {translatedPlainLanguage.attributes.map((attribute) => (
               <p key={attribute.key} className="text-xs text-zinc-400">
                 <span className="text-zinc-200">{attribute.source}</span> → {attribute.meaning}

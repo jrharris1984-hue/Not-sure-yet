@@ -20,7 +20,7 @@ function sceneSubjectCount(frame, count) {
 
 // Turn the selected Scene Frame controls into connected prose. Each sentence
 // describes the same moment, person, location, clothing and camera setup.
-export function buildSceneNarrative(subjects, catalog, compiler, raunch, {motion = '', video = false} = {}) {
+export function buildSceneNarrative(subjects, catalog, compiler, raunch, {motion = '', video = false, storyDirection = ''} = {}) {
   const compact = buildCompactNarrative(subjects, catalog, compiler, raunch);
   const {lead, framing, cast, shared, frame, count:characterCount} = compact.sceneParts;
   const count = sceneSubjectCount(frame, characterCount);
@@ -38,40 +38,39 @@ export function buildSceneNarrative(subjects, catalog, compiler, raunch, {motion
       ? lead.trim()
       : lead.trim().replace(/exactly\s+\d+\s+adult\s+people?/i, `exactly ${count} adult people`);
 
-  const introduction = [];
-  if (frame.setting) introduction.push(sentence(`The scene takes place in ${frame.setting}`));
-  else if (selected('scene')) introduction.push(sentence(`The scene is situated in ${selected('scene')}`));
-
-  if (frame.cast && showFrameCast) {
-    introduction.push(sentence(`The composition shows ${frame.cast}`));
-  }
+  const setting = frame.setting || selected('scene');
+  const castMoment = frame.cast && showFrameCast ? frame.cast : '';
+  const introduction = setting
+    ? sentence(`The scene is situated in ${setting}${castMoment ? `, with ${castMoment}` : ''}`)
+    : castMoment ? sentence(`The frame holds ${castMoment}`) : '';
 
   const people = cast.map(person => {
     const reference = characterCount > 1 ? `Subject ${person.label}` : 'The subject';
     return [
-      sentence(`${reference} is ${person.identity}`),
-      person.appearance && sentence(`${reference}'s appearance includes ${person.appearance}`),
+      sentence(`${reference} is ${person.identity}${person.appearance ? `, with ${person.appearance}` : ''}`),
       person.wardrobe && !frameWardrobeOverrides && sentence(`${reference} wears ${person.wardrobe}`),
-      person.pose && sentence(`${reference} holds the selected pose: ${person.pose}`),
-      person.details && sentence(`Other selected visible details include ${person.details}`),
+      person.pose && sentence(`The pose keeps ${reference.toLowerCase()} ${person.pose}`),
+      person.details && sentence(`Small visible details include ${person.details}`),
     ].filter(Boolean).join(' ');
   });
 
   const action = frame.activity
-    ? sentence(`In this moment, the subject is captured ${frame.activity}`)
-    : selected('scenario') && sentence(`The subjects and action share this context: ${selected('scenario')}`);
+    ? sentence(`The image catches the moment: ${frame.activity}`)
+    : selected('scenario') && sentence(`The scene follows this shared context: ${selected('scenario')}`);
   const story = [];
   if (action) story.push(action);
-  if (frame.stage) story.push(sentence(STAGE_SENTENCES[frame.stageValue] || `The scene captures this stage of the activity: ${frame.stage}`));
+  if (storyDirection.trim()) story.push(sentence(storyDirection.trim()));
+  if (frame.stage) story.push(sentence(STAGE_SENTENCES[frame.stageValue] || `The action is ${frame.stage}`));
   if (frame.wardrobe) story.push(sentence(frameWardrobeOverrides
     ? `For this shot, the subject wears ${frame.wardrobe} instead of the saved character outfit`
-    : `The subject is wearing ${frame.wardrobe}`));
-  if (frame.focus) story.push(sentence(`The selected camera framing is: ${frame.focus}`));
+    : `The outfit is ${frame.wardrobe}`));
+  if (frame.focus || selected('camera')) story.push(sentence(`The camera frames ${frame.focus || 'the scene'}${selected('camera') ? ` with ${selected('camera')}` : ''}`));
 
-  if (selected('lighting')) story.push(sentence(`Lighting throughout the scene uses ${selected('lighting')}`));
-  if (selected('camera')) story.push(sentence(`The camera is configured with ${selected('camera')}`));
-  if (frame.mood) story.push(sentence(`The overall mood feels ${frame.mood}`));
-  if (selected('style')) story.push(sentence(`The visual treatment follows ${selected('style')}`));
+  if (selected('lighting') || frame.mood || selected('style')) {
+    story.push(sentence([selected('lighting') && `Light falls ${selected('lighting')}`,
+      frame.mood && `the mood stays ${frame.mood}`,
+      selected('style') && `the image carries ${selected('style')}`].filter(Boolean).join('; ')));
+  }
 
   const content = [opening, framing, ...introduction, ...people, ...story,
     video && motion.trim() && sentence(`As the shot continues, ${motion.trim()}`),
@@ -92,6 +91,7 @@ export function buildSceneNarrative(subjects, catalog, compiler, raunch, {motion
       subjectCount:count, selectedSubjects:cast.length, present, missing:Object.keys(present).filter(key => !present[key]),
       defaults:['consistent perspective and lighting'], references:cast.map(person => person.label),
       story:{setting:frame.setting || selected('scene'), cast:frame.cast, activity:frame.activity, stage:frame.stage,
+        direction:storyDirection.trim(),
         wardrobe:frame.wardrobe, cameraFocus:frame.focus, mood:frame.mood}, adjustments},
   };
 }
