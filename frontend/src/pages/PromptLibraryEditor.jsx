@@ -16,7 +16,7 @@ import { compileModelPrompts } from '@/lib/modelPromptCompilers';
 import { regionalPhysiquePrompt } from '@/lib/physiqueControls';
 import { gluteSizePrompt } from '@/lib/gluteControls';
 import { SECTIONS, DEFAULT_DNA } from '@/lib/dna';
-import { PROMPT_LIBRARY_FILE_LIMIT, parsePromptLibraryBackup, editableSection, editableLibrarySection, exportPromptLibrary, catalogSections, newCatalogKey, promptLibrarySections, setPromptCatalog, validateCatalogDraft } from '@/lib/promptCatalog';
+import { PROMPT_LIBRARY_FILE_LIMIT, parsePromptLibraryBackup, editableSection, editableLibrarySection, exportPromptLibrary, catalogSections, newCatalogKey, promptLibrarySections, setPromptCatalog, validateCatalogDraft, withBuiltinPromptCatalog } from '@/lib/promptCatalog';
 const fieldClass='w-full rounded-lg border hairline bg-elevated px-3 py-2 text-sm';
 const buttonClass='rounded-lg border hairline px-3 py-2 text-sm text-cyan-200 disabled:opacity-40';
 const LIBRARY_SECTIONS = promptLibrarySections(SECTIONS);
@@ -72,7 +72,7 @@ export default function PromptLibraryEditor() {
   const [exportCategory,setExportCategory]=useState('*'), [exportSubcategory,setExportSubcategory]=useState('*');
   useEffect(() => {let live=true; endpoints.settings().then(settings => {
     if(!live)return;
-    const config=settings.prompt_catalog || {sections:[]};setDraft(config);setSaved(config);setLoaded(true);
+    const config=withBuiltinPromptCatalog(settings.prompt_catalog || {sections:[]});setDraft(config);setSaved(config);setLoaded(true);
     setProvider(settings.ai_provider==='ollama'?'Ollama':'AI');
   }).catch(() => live && setError('Could not load the saved prompt library. Reload before editing.')).finally(() => live && setLoading(false));return () => {live=false;};},[]);
   const sections=catalogSections(LIBRARY_SECTIONS,draft);

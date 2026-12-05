@@ -12,7 +12,7 @@ const clean = value => String(value ?? '').replace(/\s+/g, ' ').trim();
 const present = value => value !== undefined && value !== null && value !== '' && value !== 'none';
 const join = values => [...new Set(values.filter(Boolean).map(clean))].join(', ');
 const title = key => key.replace(/^custom_/, '').replace(/_/g, ' ');
-const SHARED = new Set(['scenario', 'scene', 'lighting', 'camera', 'style']);
+const SHARED = new Set(['scenario', 'scene', 'lighting', 'camera', 'style', 'custom_scene_frame']);
 const SKIP = new Set(['identity.age', 'identity.gender', 'wardrobe.outfit_mode', 'wardrobe.set_lingerie_mode',
   'wardrobe._exposurePrompt', 'wardrobe.nudity_level', 'wardrobe.nudity_outfit', 'wardrobe.exposure_mode', 'wardrobe.set_lingerie', 'feet.composition_mode',
   'scenario.cast_size', 'scenario.cast_age_mode', 'scenario.cast_age_gap', 'scenario.cast_resemblance',
@@ -142,11 +142,24 @@ export function buildCompactNarrative(subjects, catalog = {sections:[]}, compile
   });
   const primary = subjects[0]?.dna || {};
   const sceneShared = [];
-  const shared = [...SHARED].map(key => {
+  const shared = [...SHARED].filter(key => key !== 'custom_scene_frame').map(key => {
     const phrases = join(section(primary, key, 0));
     if (phrases) sceneShared.push({section:key,text:phrases});
     return phrases && (tagged ? phrases : `${title(key)}: ${phrases}`);
   }).filter(Boolean);
+  const frameSection = catalog.sections?.find(item => item.key === 'custom_scene_frame');
+  const frame = Object.fromEntries([
+    ['setting','custom_setting'], ['cast','custom_cast'], ['activity','custom_activity'],
+    ['stage','custom_stage'], ['wardrobe','custom_worn'], ['focus','custom_contact'], ['mood','custom_mood'],
+  ].flatMap(([role, fieldKey]) => {
+    const value = catalogSelection(primary, 'custom_scene_frame', fieldKey);
+    const field = frameSection?.fields?.find(item => item.key === fieldKey);
+    const option = field?.options?.find(item => item.value === value);
+    const text = clean(option?.keywords || option?.label || value);
+    if (!value || !text) return [];
+    requirements.push({subject:0, section:'custom_scene_frame', field:fieldKey, text});
+    return [[role,text],[`${role}Value`,value]];
+  }));
   const count = Math.max(subjects.length, expectedSubjectCount(primary));
   const genders = subjects.map(subject => catalogSelection(subject.dna, 'identity', 'gender'));
   const men = genders.filter(gender => gender === 'male').length;
@@ -159,5 +172,5 @@ export function buildCompactNarrative(subjects, catalog = {sections:[]}, compile
     return direction && (subjects.length > 1 ? `Framing for Subject ${subject.label || String.fromCharCode(65 + index)}: ${direction}` : direction);
   }).filter(Boolean).join(' ');
   const positive = prefix + (framing ? framing + ' ' : '') + [...people, ...shared].join('. ') + '.';
-  return {positive, requirements, profile:'compact-narrative-v1', sceneParts:{lead:prefix, framing, cast:sceneCast, shared:sceneShared, count}};
+  return {positive, requirements, profile:'compact-narrative-v1', sceneParts:{lead:prefix, framing, cast:sceneCast, shared:sceneShared, frame, count}};
 }

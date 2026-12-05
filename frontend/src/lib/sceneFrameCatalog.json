@@ -1,0 +1,674 @@
+{
+  "key": "custom_scene_frame",
+  "title": "Scene Frame",
+  "fields": [
+    {
+      "key": "custom_setting",
+      "label": "1. Setting",
+      "type": "chips",
+      "options": [
+        {
+          "value": "bedroom morning",
+          "label": "Bedroom, morning",
+          "keywords": "bedroom in early morning light, curtains half open, duvet pushed back",
+          "group": "Bedroom"
+        },
+        {
+          "value": "bedroom evening",
+          "label": "Bedroom, evening",
+          "keywords": "bedroom at night, one lamp, warm and shadowed",
+          "group": "Bedroom"
+        },
+        {
+          "value": "kitchen morning",
+          "label": "Kitchen",
+          "keywords": "kitchen in daylight, kettle on, crumbs on the counter",
+          "group": "Domestic"
+        },
+        {
+          "value": "living room",
+          "label": "Living room",
+          "keywords": "living room, sofa, low afternoon light through the blinds",
+          "group": "Domestic"
+        },
+        {
+          "value": "bathroom",
+          "label": "Bathroom",
+          "keywords": "bathroom, mirror fogged, towels on the rail",
+          "group": "Domestic"
+        },
+        {
+          "value": "laundry room",
+          "label": "Laundry room",
+          "keywords": "laundry room, machine running, baskets stacked",
+          "group": "Domestic"
+        },
+        {
+          "value": "home office",
+          "label": "Home office",
+          "keywords": "home office desk, laptop open, papers in piles",
+          "group": "Work"
+        },
+        {
+          "value": "office",
+          "label": "Office",
+          "keywords": "open-plan office, monitors and desk clutter",
+          "group": "Work"
+        },
+        {
+          "value": "garden",
+          "label": "Garden",
+          "keywords": "back garden, overgrown border, watering can on the path",
+          "group": "Outdoors"
+        },
+        {
+          "value": "by the pool",
+          "label": "Poolside",
+          "keywords": "poolside, wet tiles, lounger with a towel on it",
+          "group": "Outdoors"
+        },
+        {
+          "value": "balcony",
+          "label": "Balcony",
+          "keywords": "small balcony at dusk, railing, city beyond",
+          "group": "Outdoors"
+        },
+        {
+          "value": "staircase",
+          "label": "Staircase",
+          "keywords": "on the stairs, banister under her hand",
+          "group": "Domestic"
+        },
+        {
+          "value": "hallway",
+          "label": "Hallway",
+          "keywords": "narrow hallway, coats on hooks, mirror on the wall",
+          "group": "Domestic"
+        },
+        {
+          "value": "studio backdrop",
+          "label": "Studio backdrop",
+          "keywords": "plain studio backdrop, seamless paper, soft key light",
+          "group": "Studio"
+        },
+        {
+          "value": "hotel room",
+          "label": "Hotel room",
+          "keywords": "hotel room, neutral decor, curtains drawn back",
+          "group": "Away"
+        }
+      ]
+    },
+    {
+      "key": "custom_cast",
+      "label": "2. Who",
+      "type": "chips",
+      "options": [
+        {
+          "value": "her alone",
+          "label": "Her alone",
+          "keywords": "her alone in the frame",
+          "group": "Solo"
+        },
+        {
+          "value": "her, caught unawares",
+          "label": "Caught unawares",
+          "keywords": "her alone, apparently not aware of the camera",
+          "group": "Solo"
+        },
+        {
+          "value": "her, aware of the lens",
+          "label": "Aware of the lens",
+          "keywords": "her alone, glancing up at the camera mid-task",
+          "group": "Solo"
+        },
+        {
+          "value": "her and one other",
+          "label": "Her and one other",
+          "keywords": "her and one other person, both occupied with the same thing",
+          "group": "Duo"
+        },
+        {
+          "value": "her, someone just out of frame",
+          "label": "Someone off-frame",
+          "keywords": "her alone, another person implied just outside the frame",
+          "group": "Solo"
+        },
+        {
+          "value": "hands in frame",
+          "label": "Hands in frame",
+          "keywords": "her alone with another pair of hands entering the shot",
+          "group": "Solo"
+        }
+      ]
+    },
+    {
+      "key": "custom_activity",
+      "label": "3. What she's doing",
+      "type": "chips",
+      "options": [
+        {
+          "value": "waking up",
+          "label": "Waking up",
+          "keywords": "just waking, eyes barely open, one arm stretched out",
+          "group": "Morning"
+        },
+        {
+          "value": "stretching in bed",
+          "label": "Stretching in bed",
+          "keywords": "stretching out in bed, arms overhead, back arching into it",
+          "group": "Morning"
+        },
+        {
+          "value": "sitting up",
+          "label": "Sitting up",
+          "keywords": "pushing herself up to sit on the edge of the mattress",
+          "group": "Morning"
+        },
+        {
+          "value": "making coffee",
+          "label": "Making coffee",
+          "keywords": "spooning coffee into a pot, still half asleep",
+          "group": "Morning"
+        },
+        {
+          "value": "drinking coffee",
+          "label": "Drinking coffee",
+          "keywords": "both hands around a mug, steam in her face",
+          "group": "Morning"
+        },
+        {
+          "value": "scrolling her phone",
+          "label": "On her phone",
+          "keywords": "lying back scrolling her phone, screen lighting her face",
+          "group": "Morning"
+        },
+        {
+          "value": "eating at the counter",
+          "label": "Eating standing up",
+          "keywords": "eating standing at the counter, plate in one hand",
+          "group": "Domestic"
+        },
+        {
+          "value": "washing up",
+          "label": "Washing up",
+          "keywords": "hands in the sink, suds to the wrist, plate held under the tap",
+          "group": "Domestic"
+        },
+        {
+          "value": "folding laundry",
+          "label": "Folding laundry",
+          "keywords": "folding laundry on the table, neat stack building",
+          "group": "Domestic"
+        },
+        {
+          "value": "making the bed",
+          "label": "Making the bed",
+          "keywords": "pulling the sheet straight across the mattress",
+          "group": "Domestic"
+        },
+        {
+          "value": "carrying a basket",
+          "label": "Carrying a basket",
+          "keywords": "basket balanced on her hip, walking through",
+          "group": "Domestic"
+        },
+        {
+          "value": "watering plants",
+          "label": "Watering plants",
+          "keywords": "watering can tipped over a windowsill of pots",
+          "group": "Domestic"
+        },
+        {
+          "value": "cooking",
+          "label": "Cooking",
+          "keywords": "at the hob, stirring, pan steaming",
+          "group": "Domestic"
+        },
+        {
+          "value": "chopping vegetables",
+          "label": "Chopping",
+          "keywords": "knife working through vegetables, board half full",
+          "group": "Domestic"
+        },
+        {
+          "value": "wiping a counter",
+          "label": "Wiping down",
+          "keywords": "cloth in hand wiping the counter, leaning into it",
+          "group": "Domestic"
+        },
+        {
+          "value": "reaching up to a shelf",
+          "label": "Reaching up",
+          "keywords": "reaching up to a high shelf, stretched long",
+          "group": "Domestic"
+        },
+        {
+          "value": "brushing her hair",
+          "label": "Brushing her hair",
+          "keywords": "drawing a brush slowly through her hair",
+          "group": "Self care"
+        },
+        {
+          "value": "tying her hair up",
+          "label": "Tying her hair up",
+          "keywords": "gathering her hair up and twisting it, both arms raised",
+          "group": "Self care"
+        },
+        {
+          "value": "applying lotion",
+          "label": "Applying lotion",
+          "keywords": "smoothing lotion down one shin, foot propped up",
+          "group": "Self care"
+        },
+        {
+          "value": "painting her nails",
+          "label": "Painting her nails",
+          "keywords": "brush held steady over her nails, hand flat on the table",
+          "group": "Self care"
+        },
+        {
+          "value": "doing her makeup",
+          "label": "At the mirror",
+          "keywords": "leaning to the mirror, mascara wand raised",
+          "group": "Self care"
+        },
+        {
+          "value": "in the bath",
+          "label": "In the bath",
+          "keywords": "in a deep bath, knees up, water to her chest",
+          "group": "Self care"
+        },
+        {
+          "value": "shaving her legs",
+          "label": "Shaving her legs",
+          "keywords": "razor drawn up her shin, foam on the calf",
+          "group": "Self care"
+        },
+        {
+          "value": "drying off",
+          "label": "Drying off",
+          "keywords": "towel around her, rubbing her hair dry",
+          "group": "Self care"
+        },
+        {
+          "value": "fastening a bra",
+          "label": "Fastening a bra",
+          "keywords": "reaching behind to fasten her bra, chin down",
+          "group": "Dressing"
+        },
+        {
+          "value": "pulling on stockings",
+          "label": "Pulling on stockings",
+          "keywords": "gathered stocking drawn up her calf, one foot on a chair",
+          "group": "Dressing"
+        },
+        {
+          "value": "buttoning a shirt",
+          "label": "Buttoning up",
+          "keywords": "working buttons closed from the bottom up",
+          "group": "Dressing"
+        },
+        {
+          "value": "zipping a dress",
+          "label": "Zipping a dress",
+          "keywords": "reaching back for the zip, twisting to find it",
+          "group": "Dressing"
+        },
+        {
+          "value": "stepping into jeans",
+          "label": "Stepping into jeans",
+          "keywords": "one leg in, hopping to get the other through",
+          "group": "Dressing"
+        },
+        {
+          "value": "tying shoes",
+          "label": "Tying shoes",
+          "keywords": "bent double tying a lace, foot up on the step",
+          "group": "Dressing"
+        },
+        {
+          "value": "adjusting a skirt",
+          "label": "Adjusting her skirt",
+          "keywords": "tugging her skirt straight at the hip, smoothing it down",
+          "group": "Dressing"
+        },
+        {
+          "value": "at a laptop",
+          "label": "At a laptop",
+          "keywords": "leaning over a laptop, chin propped in one hand",
+          "group": "Work"
+        },
+        {
+          "value": "on the phone",
+          "label": "On the phone",
+          "keywords": "phone at her ear, pacing the length of the room",
+          "group": "Work"
+        },
+        {
+          "value": "writing",
+          "label": "Writing",
+          "keywords": "pen moving fast across paper, forearm braced",
+          "group": "Work"
+        },
+        {
+          "value": "sorting papers",
+          "label": "Sorting papers",
+          "keywords": "shuffling papers into stacks, desk covered",
+          "group": "Work"
+        },
+        {
+          "value": "reading",
+          "label": "Reading",
+          "keywords": "book open, one leg folded under her, absorbed",
+          "group": "Leisure"
+        },
+        {
+          "value": "stretching on a mat",
+          "label": "Stretching",
+          "keywords": "on a mat, folded forward, palms flat to the floor",
+          "group": "Leisure"
+        },
+        {
+          "value": "yoga",
+          "label": "Yoga",
+          "keywords": "held in a balance, weight on one leg, arms out",
+          "group": "Leisure"
+        },
+        {
+          "value": "dancing alone",
+          "label": "Dancing alone",
+          "keywords": "dancing on her own, hips moving, eyes shut",
+          "group": "Leisure"
+        },
+        {
+          "value": "smoking at a window",
+          "label": "Smoking at the window",
+          "keywords": "leaning in the window frame, cigarette between two fingers",
+          "group": "Leisure"
+        },
+        {
+          "value": "napping",
+          "label": "Napping",
+          "keywords": "curled asleep on her side, hand under her cheek",
+          "group": "Leisure"
+        },
+        {
+          "value": "stepping out of a pool",
+          "label": "Out of the pool",
+          "keywords": "climbing the ladder out, water running off her",
+          "group": "Water"
+        },
+        {
+          "value": "towelling off",
+          "label": "Towelling off",
+          "keywords": "rubbing a towel over her shoulders, hair dripping",
+          "group": "Water"
+        },
+        {
+          "value": "walking in",
+          "label": "Walking in",
+          "keywords": "coming through the door, keys still in her hand",
+          "group": "Arriving"
+        },
+        {
+          "value": "sitting on the steps",
+          "label": "Sitting on the steps",
+          "keywords": "sitting out on the steps, elbows on her knees",
+          "group": "Arriving"
+        }
+      ]
+    },
+    {
+      "key": "custom_stage",
+      "label": "4. How far into it",
+      "type": "chips",
+      "options": [
+        {
+          "value": "just started",
+          "label": "Just started",
+          "keywords": "just started, mid-first-movement",
+          "group": "Beginning"
+        },
+        {
+          "value": "in the middle",
+          "label": "In the middle",
+          "keywords": "well into it, settled in the middle of the task",
+          "group": "Middle"
+        },
+        {
+          "value": "nearly done",
+          "label": "Nearly done",
+          "keywords": "nearly finished, last of it",
+          "group": "Ending"
+        },
+        {
+          "value": "interrupted",
+          "label": "Interrupted",
+          "keywords": "interrupted mid-task, half turned toward the door",
+          "group": "Interrupted"
+        },
+        {
+          "value": "finished, still there",
+          "label": "Finished, lingering",
+          "keywords": "finished but not moved on, still standing there",
+          "group": "Ending"
+        }
+      ]
+    },
+    {
+      "key": "custom_worn",
+      "label": "5. What she's wearing",
+      "type": "chips",
+      "options": [
+        {
+          "value": "pyjamas",
+          "label": "Pyjamas",
+          "keywords": "loose pyjama shorts and a vest, slept in",
+          "group": "Sleepwear"
+        },
+        {
+          "value": "oversized t-shirt",
+          "label": "Oversized t-shirt",
+          "keywords": "an oversized t-shirt, bare legs below it",
+          "group": "Sleepwear"
+        },
+        {
+          "value": "dressing gown",
+          "label": "Dressing gown",
+          "keywords": "a dressing gown tied loosely at the waist",
+          "group": "Sleepwear"
+        },
+        {
+          "value": "towel",
+          "label": "Towel",
+          "keywords": "wrapped in a towel, hair still wet",
+          "group": "Bare"
+        },
+        {
+          "value": "jeans and t-shirt",
+          "label": "Jeans and t-shirt",
+          "keywords": "jeans and a plain t-shirt",
+          "group": "Casual"
+        },
+        {
+          "value": "shorts and vest",
+          "label": "Shorts and vest",
+          "keywords": "cut-off shorts and a thin vest",
+          "group": "Casual"
+        },
+        {
+          "value": "leggings",
+          "label": "Leggings",
+          "keywords": "leggings and a cropped top",
+          "group": "Casual"
+        },
+        {
+          "value": "work clothes",
+          "label": "Work clothes",
+          "keywords": "a blouse and trousers, sleeves pushed up",
+          "group": "Work"
+        },
+        {
+          "value": "office skirt",
+          "label": "Office skirt",
+          "keywords": "a pencil skirt and blouse, one shoe off",
+          "group": "Work"
+        },
+        {
+          "value": "shirt only",
+          "label": "Shirt only",
+          "keywords": "only a man's shirt, buttons half done",
+          "group": "Bare"
+        },
+        {
+          "value": "bra and knickers",
+          "label": "Underwear",
+          "keywords": "bra and knickers, nothing else",
+          "group": "Bare"
+        },
+        {
+          "value": "half dressed",
+          "label": "Half dressed",
+          "keywords": "half dressed, one arm in a sleeve, rest hanging",
+          "group": "Dressing"
+        },
+        {
+          "value": "barefoot, otherwise dressed",
+          "label": "Dressed, barefoot",
+          "keywords": "fully dressed but barefoot",
+          "group": "Casual"
+        }
+      ]
+    },
+    {
+      "key": "custom_contact",
+      "label": "6. Camera on",
+      "type": "chips",
+      "options": [
+        {
+          "value": "on her hands",
+          "label": "On her hands",
+          "keywords": "camera tight on her hands and what they're doing",
+          "group": "Detail"
+        },
+        {
+          "value": "on her face",
+          "label": "On her face",
+          "keywords": "tight on her face, everything else soft",
+          "group": "Face"
+        },
+        {
+          "value": "face and hands",
+          "label": "Face and hands",
+          "keywords": "framed on her face and hands together",
+          "group": "Face"
+        },
+        {
+          "value": "on her feet",
+          "label": "On her feet",
+          "keywords": "down at her feet and ankles",
+          "group": "Detail"
+        },
+        {
+          "value": "full body",
+          "label": "Full body",
+          "keywords": "whole body in frame, wide enough to read the room",
+          "group": "Wide"
+        },
+        {
+          "value": "waist up",
+          "label": "Waist up",
+          "keywords": "waist-up framing, upper body and what's in front of her",
+          "group": "Wide"
+        },
+        {
+          "value": "low angle",
+          "label": "Low angle",
+          "keywords": "camera low, looking up past her",
+          "group": "Angle"
+        },
+        {
+          "value": "over the shoulder",
+          "label": "Over the shoulder",
+          "keywords": "from behind her shoulder, over it",
+          "group": "Angle"
+        },
+        {
+          "value": "in a mirror",
+          "label": "In the mirror",
+          "keywords": "shot into a mirror, her reflection doing the work",
+          "group": "Angle"
+        }
+      ]
+    },
+    {
+      "key": "custom_mood",
+      "label": "7. Mood",
+      "type": "chips",
+      "options": [
+        {
+          "value": "quiet and ordinary",
+          "label": "Ordinary",
+          "keywords": "quiet, ordinary, nothing staged",
+          "group": "Calm"
+        },
+        {
+          "value": "sleepy",
+          "label": "Sleepy",
+          "keywords": "sleepy, slow, unbothered",
+          "group": "Calm"
+        },
+        {
+          "value": "content",
+          "label": "Content",
+          "keywords": "settled and content, comfortable alone",
+          "group": "Calm"
+        },
+        {
+          "value": "distracted",
+          "label": "Distracted",
+          "keywords": "distracted, mind elsewhere",
+          "group": "Inward"
+        },
+        {
+          "value": "absorbed",
+          "label": "Absorbed",
+          "keywords": "completely absorbed in the task",
+          "group": "Inward"
+        },
+        {
+          "value": "rushed",
+          "label": "Rushed",
+          "keywords": "rushed, running late, moving fast",
+          "group": "Tense"
+        },
+        {
+          "value": "annoyed",
+          "label": "Annoyed",
+          "keywords": "mildly annoyed, jaw set",
+          "group": "Tense"
+        },
+        {
+          "value": "warm and domestic",
+          "label": "Warm, domestic",
+          "keywords": "warm, domestic, easy",
+          "group": "Warm"
+        },
+        {
+          "value": "self-conscious",
+          "label": "Self-conscious",
+          "keywords": "aware of being looked at, a little self-conscious",
+          "group": "Warm"
+        },
+        {
+          "value": "flirtatious",
+          "label": "Flirtatious",
+          "keywords": "playing it up for the camera, half-smiling",
+          "group": "Playful"
+        }
+      ]
+    }
+  ],
+  "exact_fields": true
+}

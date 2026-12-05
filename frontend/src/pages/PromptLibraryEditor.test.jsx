@@ -15,6 +15,7 @@ beforeEach(() => {global.IS_REACT_ACT_ENVIRONMENT=true; jest.clearAllMocks();set
 });
 afterEach(() => act(() => root.unmount()));
 const button=text => [...container.querySelectorAll('button')].find(item => item.textContent===text);
+const userSections=()=>getPromptCatalog().sections.filter(section=>section.key!=='custom_scene_frame');
 test('wardrobe library groups retain all subcategory folders and Kink is absent',async()=>{
   await act(async()=>root.render(<PromptLibraryEditor/>));
   expect(button('Kink')).toBeUndefined();
@@ -44,7 +45,7 @@ test('bulk category edits span subcategories and become active only after saving
   await enter(bulk.querySelector(`[aria-label="Bulk short ${second.key} ${second.options[0].value}"]`),'second compact wording');
   expect(endpoints.updateSettings).not.toHaveBeenCalled();
   act(() => button('Apply category to draft').click());
-  expect(getPromptCatalog().sections).toEqual([]);
+  expect(userSections()).toEqual([]);
   await act(async() => button('Save library').click());
   const saved=endpoints.updateSettings.mock.calls[0][0].prompt_catalog.sections.find(item=>item.key==='hair');
   expect(saved.fields.find(item=>item.key===first.key).options[0].keywords).toBe('first custom wording');
@@ -69,16 +70,16 @@ test('category JSON edits are validated before loading and preserve unrelated ru
   expect(container.querySelector('[aria-label="Category bulk editor"] [role="alert"]').textContent).toContain('same category');
   await enter(textarea,JSON.stringify(batch));act(() => button('Load JSON edits').click());
   act(() => button('Apply category to draft').click());await act(async()=>button('Save library').click());
-  const saved=getPromptCatalog();expect(saved.sections[0].fields[0].options[0].keywords).toBe('new morning wording');
+  const saved=getPromptCatalog();expect(userSections()[0].fields[0].options[0].keywords).toBe('new morning wording');
   expect(saved.rules[0].text).toBe('crisp details');
 });
 test('creates and saves a category, subcategory and choice only after explicit save; reload preserves it', async() => {
   await setup();
   expect(endpoints.updateSettings).not.toHaveBeenCalled();
-  expect(getPromptCatalog().sections).toEqual([]);
+  expect(userSections()).toEqual([]);
   await act(async() => button('Save library').click());
   const saved=endpoints.updateSettings.mock.calls[0][0].prompt_catalog;
-  expect(saved.sections[0]).toMatchObject({title:'Atmosphere',fields:[{label:'Weather detail',options:[{label:'Morning mist',keywords:'gentle morning mist'}]}]});
+  expect(saved.sections.find(section=>section.title==='Atmosphere')).toMatchObject({title:'Atmosphere',fields:[{label:'Weather detail',options:[{label:'Morning mist',keywords:'gentle morning mist'}]}]});
   expect(getPromptCatalog()).toEqual(saved);
   endpoints.settings.mockResolvedValue({ai_provider:'ollama',prompt_catalog:saved});
   act(() => root.unmount());root=createRoot(container);
@@ -102,7 +103,7 @@ test('failed save retains the draft and leaves the active catalog unchanged', as
   await act(async() => button('Save library').click());
   expect(container.querySelector('[role="alert"]').textContent).toContain('Could not save');
   expect(container.querySelector('[aria-label="Category name"]').value).toBe('Atmosphere');
-  expect(getPromptCatalog().sections).toEqual([]);
+  expect(userSections()).toEqual([]);
 });
 test('failed initial loading does not expose an editor that could overwrite saved data', async() => {
   endpoints.settings.mockRejectedValue(new Error('offline'));
@@ -113,10 +114,10 @@ test('failed initial loading does not expose an editor that could overwrite save
 test('restoring defaults is a draft until explicitly saved', async() => {
   await setup();await act(async() => button('Save library').click());
   act(() => button('Restore defaults').click());
-  expect(getPromptCatalog().sections[0].title).toBe('Atmosphere');
+  expect(userSections()[0].title).toBe('Atmosphere');
   expect(endpoints.updateSettings).toHaveBeenCalledTimes(1);
   await act(async() => button('Save library').click());
-  expect(getPromptCatalog().sections).toEqual([]);
+  expect(userSections()).toEqual([]);
 });
 
 test('user prompt rule can be edited and toggled; category edits do not discard rules', async() => {
@@ -163,7 +164,7 @@ test('compiled preview uses draft keywords without saving and clears when the wo
   expect(container.querySelector('[aria-label="Compiled positive preview"]')).toBeNull();
   act(() => button('Preview compiled prompt').click());
   expect(container.querySelector('[aria-label="Compiled positive preview"]').value).toContain('soft evening haze');
-  expect(getPromptCatalog().sections).toEqual([]);
+  expect(userSections()).toEqual([]);
 });
 
 
@@ -175,9 +176,9 @@ test('bulk choices review and apply multiple updates without saving automaticall
   expect(container.querySelector('[aria-label="Bulk batch preview"]').textContent).toContain('1 new · 1 updates');
   expect(endpoints.updateSettings).not.toHaveBeenCalled();
   act(()=>button('Apply batch to draft').click());
-  expect(getPromptCatalog().sections).toEqual([]);
+  expect(userSections()).toEqual([]);
   await act(async()=>button('Save library').click());
-  const options=getPromptCatalog().sections[0].fields[0].options;
+  const options=userSections()[0].fields[0].options;
   expect(options).toHaveLength(2);
   expect(options[0]).toMatchObject({value:originalValue,label:'Morning mist',keywords:'exact revised mist wording',group:'Weather'});
   expect(options[1]).toMatchObject({label:'Evening haze',keywords:'exact evening haze wording',group:'Weather'});
@@ -203,7 +204,7 @@ test('compact wording edits preview the draft and persist without replacing deta
   expect(container.querySelector('[aria-label="Compiled positive preview"]').value).toContain('morning mist');
   expect(endpoints.updateSettings).not.toHaveBeenCalled();
   await act(async() => button('Save library').click());
-  const option = getPromptCatalog().sections[0].fields[0].options[0];
+  const option = userSections()[0].fields[0].options[0];
   expect(option.short).toBe('morning mist');
   expect(option.short_tags).toBe('morning_mist');
   expect(option.keywords).toBe('gentle morning mist');
@@ -254,7 +255,7 @@ test('older saved wardrobe exposes coverage, previews edits and saves them', asy
   act(()=>button('Preview compiled prompt').click());
   expect(container.querySelector('[aria-label="Compiled positive preview"]').value).toContain('custom draped clothing with bare shoulders');
   await act(async()=>button('Save library').click());
-  expect(getPromptCatalog().sections[0].fields.find(field=>field.key==='exposure_mode').options.find(option=>option.value==='custom_coverage_unbuttoned').keywords).toBe('custom draped clothing with bare shoulders');
+  expect(userSections()[0].fields.find(field=>field.key==='exposure_mode').options.find(option=>option.value==='custom_coverage_unbuttoned').keywords).toBe('custom draped clothing with bare shoulders');
 });
 
 test('custom coverage behavior can be edited and survives saving the library', async()=>{
@@ -265,7 +266,7 @@ test('custom coverage behavior can be edited and survives saving the library', a
   expect(select.value).toBe('use selected outfit');
   act(()=>{select.value='replace outfit';select.dispatchEvent(new Event('change',{bubbles:true}));});
   await act(async()=>button('Save library').click());
-  expect(getPromptCatalog().sections[0].fields.find(field=>field.key==='exposure_mode').options[0].coverage_mode).toBe('replace outfit');
+  expect(userSections()[0].fields.find(field=>field.key==='exposure_mode').options[0].coverage_mode).toBe('replace outfit');
 });
 
 test('simple coverage reset replaces only coverage and saves exactly 40 choices',async()=>{
@@ -275,7 +276,7 @@ test('simple coverage reset replaces only coverage and saves exactly 40 choices'
  act(()=>button('My wardrobe').click());act(()=>button('📁 Coverage').click());
  act(()=>button('Use simple coverage list').click());
  await act(async()=>button('Save library').click());
- const section=getPromptCatalog().sections[0];
+ const section=userSections()[0];
  expect(section.fields.find(field=>field.key==='outfit_set')).toEqual(other);
  const coverage=section.fields.find(field=>field.key==='exposure_mode');
  expect(coverage.options).toHaveLength(40);
@@ -293,6 +294,6 @@ test('wardrobe wording review stages old defaults only and requires Save library
   act(()=>button('Stage unchanged defaults').click());
   expect(endpoints.updateSettings).not.toHaveBeenCalled();
   await act(async()=>button('Save library').click());
-  const options=endpoints.updateSettings.mock.calls[0][0].prompt_catalog.sections[0].fields[0].options;
+  const options=endpoints.updateSettings.mock.calls[0][0].prompt_catalog.sections.find(section=>section.key==='wardrobe').fields[0].options;
   expect(options[0].keywords).toBe('sneakers');expect(options[1].keywords).toBe('red suede ankle boots');
 });

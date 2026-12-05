@@ -4,6 +4,7 @@ import { withCoveragePrompt, COVERAGE_BEHAVIORS } from './wardrobeNudity';
 import {setCoverageCatalog} from './coverageCatalog';
 import {SIMPLE_COVERAGE_OPTIONS} from './simpleCoverage';
 import {EXTRA_SUBJECT_VIEWS,SPHERICAL_SUBJECT_VIEWS} from './cameraViewChoices';
+import SCENE_FRAME_SECTION from './sceneFrameCatalog.json';
 
 // Camera orbit selections are core framing controls, independent of an imported library's exact prompt vocabulary.
 const BUILTIN_SUBJECT_VIEWS = new Set([
@@ -158,11 +159,21 @@ export function sharedPoseGroups(count = 2, config = catalog) {
   return groups;
 }
 
-let catalog = {sections:[]};
+// The sentence-led Scene Frame controls ship with the app. Keep a user's
+// saved version when present, while making the starter section available in
+// existing installations that have never opened the prompt library editor.
+export function withBuiltinPromptCatalog(value) {
+  const source = value && Array.isArray(value.sections) ? value : {sections:[]};
+  return source.sections.some(section => section.key === SCENE_FRAME_SECTION.key)
+    ? source
+    : {...source, sections:[...source.sections, SCENE_FRAME_SECTION]};
+}
+
+let catalog = withBuiltinPromptCatalog({sections:[]});
 const listeners = new Set();
 export const getPromptCatalog = () => catalog;
 export function setPromptCatalog(value) {
-  catalog = value && Array.isArray(value.sections) ? value : {sections:[]};
+  catalog = withBuiltinPromptCatalog(value);
   setCoverageCatalog(catalog);
   listeners.forEach(fn => fn());
 }

@@ -1,5 +1,7 @@
 import { compileModelPrompts, buildWanImageToVideoPrompts } from './modelPromptCompilers';
 import { buildSceneNarrative } from './sceneNarrative';
+import { buildSceneReview } from './sceneReview';
+import { withBuiltinPromptCatalog } from './promptCatalog';
 
 const portrait = () => ({identity:{age:47,gender:'female'},hair:{color:'silver',style:'bob'},
   wardrobe:{outfit_mode:'full',outfit_set:'navy pantsuit with white blouse',set_lingerie_mode:'none',exposure_mode:'use selected outfit'},
@@ -10,22 +12,65 @@ const styles=['standard','chroma','chroma_test','chroma_flash','chroma_turbo','k
 test.each(styles)('%s scene format preserves selected facts and adds a connected composition',promptStyle=>{
   const dna=portrait(),before=JSON.stringify(dna);
   const result=compileModelPrompts({dna,promptStyle,promptFormat:'scene',workflowKind:'image'});
-  expect(result.profile).toBe('scene-narrative-v1');
+  expect(result.profile).toBe('scene-narrative-v2');
   expect(result.scenePlan).toMatchObject({subjectCount:1,task:'text-to-image',present:{setting:true,lighting:true,camera:true,action:true}});
   expect(result.positive).toContain('navy pantsuit with white blouse');
   expect(result.positive).toContain('silver hair');expect(result.positive).toContain('47-year-old adult woman');
   expect(result.positive).toContain('standing with ankles crossed');
   expect(result.positive).toMatch(/head.*both complete feet/);
   expect(result.positive).toContain('photography studio');expect(result.positive).toContain('softbox');
-  expect(result.positive).toContain('one coherent scene');expect(result.positive).not.toMatch(/undefined|NaN|\[object Object\]/);
+  expect(result.positive).toContain('one believable moment');expect(result.positive).not.toMatch(/undefined|NaN|\[object Object\]/);
   expect(result.promptBudget).toBeNull();expect(JSON.stringify(dna)).toBe(before);
 });
 
 test('unspecified scene context is disclosed rather than silently invented',()=>{
   const result=buildSceneNarrative([{dna:{identity:{age:30,gender:'male'},pose:{distance:'full body'}}}],{sections:[]},'chroma',false);
-  expect(result.scenePlan.missing).toEqual(['setting','lighting','camera','action']);
+  expect(result.scenePlan.missing).toEqual(['setting','lighting','camera','action','outfit']);
   expect(result.positive).not.toMatch(/studio|softbox|50mm|standing|sitting/i);
   expect(result.scenePlan.defaults).toEqual(['consistent perspective and lighting']);
+});
+
+test('Scene Frame is included by default with seven categories and 103 choices',()=>{
+  const catalog=withBuiltinPromptCatalog({sections:[]});
+  const sceneFrame=catalog.sections.find(section=>section.key==='custom_scene_frame');
+  expect(sceneFrame.fields).toHaveLength(7);
+  expect(sceneFrame.fields.reduce((total,field)=>total+field.options.length,0)).toBe(103);
+});
+
+test('Scene Frame choices form a story and override saved wardrobe when selected',()=>{
+  const dna=portrait();
+  dna.custom_scene_frame={
+    custom_setting:'bedroom morning',custom_cast:'her alone',custom_activity:'making coffee',
+    custom_stage:'in the middle',custom_worn:'pyjamas',custom_contact:'in a mirror',custom_mood:'sleepy',
+  };
+  const promptCatalog=withBuiltinPromptCatalog({sections:[]});
+  const result=compileModelPrompts({dna,promptCatalog,promptStyle:'chroma',workflowKind:'image',promptFormat:'scene'});
+  expect(result.scenePlan.story).toMatchObject({
+    setting:'bedroom in early morning light, curtains half open, duvet pushed back',
+    cast:'her alone in the frame',activity:'spooning coffee into a pot, still half asleep',
+    stage:'well into it, settled in the middle of the task',wardrobe:'loose pyjama shorts and a vest, slept in',
+    cameraFocus:'shot into a mirror, her reflection doing the work',mood:'sleepy, slow, unbothered',
+  });
+  expect(result.positive).toContain('The action is already underway.');
+  expect(result.positive).toContain('For this shot, the subject wears loose pyjama shorts and a vest, slept in instead of the saved character outfit.');
+  expect(result.positive).not.toContain('navy pantsuit');
+  expect(result.scenePlan.adjustments).toContain('The Scene Frame outfit takes priority over the character wardrobe for this shot.');
+});
+
+test('Scene review keeps missing lighting visible when frame setting and camera are selected',()=>{
+  const dna={identity:{age:30,gender:'female'},camera:{angle:'eye-level'},
+    custom_scene_frame:{custom_setting:'bedroom morning',custom_contact:'in a mirror'}};
+  const review=buildSceneReview([{label:'A',dna}],withBuiltinPromptCatalog({sections:[]}), 'chroma', false);
+  expect(review.missing).toEqual(['lighting']);
+});
+
+test('a solo Scene Frame cast choice does not reduce a multi-person character selection',()=>{
+  const a=portrait(),b=portrait();
+  a.custom_scene_frame={custom_cast:'her alone'};
+  const result=compileModelPrompts({subjects:[{label:'A',dna:a},{label:'B',dna:b}],promptStyle:'chroma',workflowKind:'image',promptFormat:'scene'});
+  expect(result.scenePlan.subjectCount).toBe(2);
+  expect(result.scenePlan.adjustments).toContain('The selected character count takes precedence over the solo Scene Frame cast choice.');
+  expect(result.positive).not.toContain('The composition shows her alone in the frame.');
 });
 
 test('two subjects keep their own outfits and descriptions, with one shared scene',()=>{
