@@ -324,7 +324,6 @@ SEED_WORKFLOWS = [
     {"file": "moss_stardust_nsfw_lora_experimental.json", "name": "MOSS Image · Lox Stardust + NSFW LoRA (Experimental)", "kind": "image", "prompt_style": "moss_image", "notes": "Separate experimental copy of the existing Lox Stardust Mix v1.0 BF16 workflow. Adds MOSS\\MOSS-Image-NSFW-Uncensored-LoRA-ComfyUI.safetensors at model strength 0.8, CLIP strength 0.0 and moss_xvstyle trigger. Keeps Stardust creator baseline of 25 steps, CFG 3, ER-SDE/simple, 1024x1024. Compatibility with this fine-tuned checkpoint is unverified. Original Stardust workflow is untouched; the checkpoint creator license is personal non-commercial."},
     {"file": "moss_stardust_bf16.json", "name": "MOSS Image · Lox Stardust Mix v1.0 BF16 (Test)", "kind": "image", "prompt_style": "moss_image", "notes": "Uses loxsStardustMixMoss_v10_bf16.safetensors with Qwen3.5 9B W4A8 encoder and FLUX.2 small VAE. Creator baseline from the supplied model card: 25 steps, CFG 3, ER-SDE / simple, 1024x1024, batch 1. Creator ranges: 25-50 steps, CFG 3-5, 1-2 MP. No added speed LoRA. Optional creator detailers and SeedVR2 are not bundled. BF16 may require CPU offloading on 12 GB VRAM. Existing manual generation settings can override template values. Model card limits use to personal, non-commercial generation; see the creator license."},
     {"file": "moss_jib_realistic_bf16.json", "name": "MOSS Image · Jib Mix Realistic v1 BF16 (8-Step Test)", "kind": "image", "prompt_style": "moss_image", "notes": "Uses jibMixMossRealistic_v1OneToOne_bf16.safetensors with Qwen3.5 9B W4A8 encoder and FLUX.2 small VAE. Creator announcement says an 8-step LoRA is merged; no additional speed LoRA is loaded. Adjustable starting test: 8 steps, CFG 1, Euler / simple, 768x1024, batch 1. CFG and sampler are assumptions, not verified version-specific recommendations. BF16 may require CPU offloading on 12 GB VRAM. Existing manual generation settings can override template values."},
-    {"file": "krea2_realistic_photography.json", "name": "Krea 2 · Realistic Photography (Baseline)", "kind": "image", "prompt_style": "krea2_test", "notes": "Assumes realisticPhotography_krea2Turbo.safetensors is a full diffusion model in diffusion_models. Reuses Qwen3-VL 4B and Qwen Image VAE. Adjustable 8-step Euler / simple / CFG 1 baseline; creator recipe and file tensor format were not independently verified. If this download is a LoRA instead, use it through the Krea2 LoRA picker rather than this workflow."},
     {"file": "moss_nsfw_lora_experimental.json", "name": "MOSS Image · NSFW Uncensored LoRA (Experimental)", "kind": "image", "prompt_style": "moss_image", "notes": "Isolated test workflow based on the existing MOSS FinalCut Universal FP8 graph, with MOSS\\MOSS-Image-NSFW-Uncensored-LoRA-ComfyUI.safetensors at model strength 0.8 and CLIP strength 0.0. Adds moss_xvstyle trigger. LoRA was authored for MOSS-Image SFT; compatibility with FinalCut FP8 is unverified. Keep existing workflows unchanged. 6 steps, CFG 2.5, Euler/simple are inherited from FinalCut, not the LoRA creator recipe."},
     {"file": "moss_finalcut_universal.json", "name": "MOSS Image · FinalCut Universal FP8 (6 Step)", "kind": "image", "prompt_style": "moss_image", "notes": "Universal FP8 diffusion model with Qwen3.5 9B W4A8 encoder and FLUX.2 small VAE. Creator baseline: 6 Euler steps, CFG 2.5. Simple scheduler is an initial choice. Native MOSS support in ComfyUI is required. No Turbo LoRA; optional adapters must be trained for MOSS. Starts at 768x1024 for local testing."},
     {"file": "dirty_moss_v2_photographic_realism.json", "name": "MOSS Image · Dirty-Moss V2 · Photographic Realism", "kind": "image", "prompt_style": "moss_image", "notes": "Standalone profile for Dirty-MossV2.safetensors. Uses Qwen3.5 9B W4A8 (moss_image), FLUX.2 small VAE, FLUX.2 latent, and native MOSS AuraFlow sampling at shift 5. Starting recipe: 1152x1440, 25 steps, CFG 2.5, ER-SDE / simple, denoise 1. Hires.fix is not included."},
@@ -338,17 +337,10 @@ SEED_WORKFLOWS = [
     {"file": "qwen_reference_composer.json", "name": "Qwen 2511 · Reference Image Composer", "kind": "edit", "prompt_style": "qwen_reference", "notes": "Compose 2–3 reference images with native Qwen Edit 2511. Reuses installed encoder/VAE; no additional task LoRA. 40-step baseline. Open from Tools."},
     {"file": "flux1_dev_t2i.json", "name": "FLUX.1 Dev FP8 · Text to Image", "kind": "image", "prompt_style": "flux1_dev", "notes": "Plain FLUX.1 generation using CLIP-L, T5 and ae VAE. No pose image, ControlNet or required LoRA. Guidance 3.5, sampler CFG 1."},
     {"file": "wan5b_t2v.json", "name": "WAN 2.2 5B · Text to Video", "kind": "text_video", "prompt_style": "wan5b_t2v", "notes": "Native 5B text-to-video with WAN 2.2 VAE and UMT5; no starting image. Uses 48-channel WAN 5B latent, 30 steps / CFG 5 / UniPC / simple. Begin with a short, small test."},
-    {"file": "kroma_opd.json", "name": "Kroma · v0.3.1 Turbo OPD", "kind": "image", "prompt_style": "kroma", "notes": "Kroma OPD with native Krea 2 encoder and Qwen Image VAE. Creator range: 8–12 steps, CFG 1–1.5, mu 1.15. Starts at 8 steps / CFG 1 / Euler / simple; sampler and scheduler follow the official Krea 2 Turbo baseline. No required LoRA. Large weights may require offloading."},
-    {"file": "krea2_finalcut_redux.json", "name": "Krea 2 · FinalCut V1 Redux (Comfy Quants)", "kind": "image", "prompt_style": "krea2_test", "notes": "Native-loader baseline for krea2FinalcutV1Redux_comfyQuants.safetensors. Reuses Qwen3-VL 4B and Qwen Image VAE. Starts at 768x1024, 10 Euler steps, CFG 1 / simple. Creator description recommends 8–12 steps with Euler; CFG/scheduler are starting assumptions. Exact quantization format and loader/GPU compatibility require a local test; Comfy Quants is not a single format. No required LoRA."},
-    {"file": "krea2_glamour_bf16.json", "name": "Krea 2 · CamGlam BF16 Test", "kind": "image", "prompt_style": "krea2_test", "notes": "Experimental Krea 2 BF16 comparison using the supplied KR2 filename. Reuses Qwen3-VL 4B and Qwen Image VAE. The creator listing did not provide sampler settings; 8 steps / CFG 1 is an adjustable starting test, not a verified creator recipe. Approximately 24 GB weights need offloading on 12 GB VRAM."},
-    {"file": "krea2_aksiom.json", "name": "Krea 2 · AKSIOM V1 BF16", "kind": "image", "prompt_style": "krea2_test"},
-    {"file": "krea2_lustify.json", "name": "Krea 2 · LUSTIFY v10 FP8", "kind": "image", "prompt_style": "krea2_test"},
-    {"file": "krea2_stkreal.json", "name": "Krea 2 · ST-KREAL 2.91 FP8", "kind": "image", "prompt_style": "krea2_test"},
     {"file": "chroma_gonzalomo.json", "name": "Chroma · GonzaLomo v3 FP8", "kind": "image", "prompt_style": "chroma_test"},
     {"file": "chroma_danrisimix_ultra.json", "name": "Chroma · DanrisiMix Ultra INT8 Turbo", "kind": "image", "prompt_style": "chroma_turbo"},
     {"file": "chroma_unlocked_v50.json", "name": "Chroma · Unlocked v50", "kind": "image", "prompt_style": "chroma_test"},
     {"file": "chroma_clyb_uncanny_flash_v19.json", "name": "Chroma · Clyb Uncanny 2K Flash v19", "kind": "image", "prompt_style": "chroma_flash"},
-    {"file": "krea2_aio.json", "name": "Krea 2 Turbo · AIO v1.0", "kind": "image", "prompt_style": "krea2_aio"},
     {"file": "qwen_remix_edit.json", "name": "Qwen Remix AIO v2 · Image Edit", "kind": "edit", "prompt_style": "qwen_remix"},
     {"file": "sulphur2_t2v.json", "name": "Sulphur 2 Distilled NVFP4 · Text → Video + Audio", "kind": "text_video", "prompt_style": "ltx_t2v"},
     {"file": "qwen_agqi_t2i.json", "name": "Qwen 2512 · AGQI V2 FP8", "kind": "image", "prompt_style": "qwen_image"},
@@ -357,11 +349,6 @@ SEED_WORKFLOWS = [
     {"file": "qwen_image_21_finalcut_fp8_t2i.json", "name": "Qwen Image 2.1 · FinalCut FP8", "kind": "image", "prompt_style": "qwen_image", "positive_node_id": "4", "positive_input_key": "prompt", "negative_node_id": "4", "negative_input_key": "negative_prompt", "notes": "Uses the locally installed qwen_image_21_FinalCut_FP8.safetensors checkpoint with native Qwen Image 2.1 nodes, Qwen3-VL INT8 encoder, and Qwen 2.1 VAE. Starts at 25 steps / Euler / simple / CFG 1, following the official Qwen 2.1 base sampling defaults and the checkpoint listing's 25-step designation. At CFG 1 the negative prompt has no practical effect; raise CFG only if you want negative conditioning. Start at 1024×1024; no prompt-enhancer download or custom nodes required. ComfyUI 0.37+ is required."},
     {"file": "noctq_v4_fp16_t2i.json", "name": "NoctQ V4 FP16 · Qwen Image 2.1", "kind": "image", "prompt_style": "qwen_image", "positive_node_id": "4", "positive_input_key": "prompt", "negative_node_id": "4", "negative_input_key": "negative_prompt", "notes": "Uses the locally installed NoctQ_V4_fp16.safetensors Qwen Image 2.1 fine-tune with the shared Qwen3-VL INT8 text encoder and Qwen 2.1 VAE. Starts at 25 steps / Euler / simple / CFG 3, matching the NoctQ V4 workflow guidance so negative prompts are active. Begins at 1024×1024 to limit memory. The FP16 checkpoint shown is about 13.9 GB on disk, larger than a 12 GB GPU's VRAM; ComfyUI may need CPU offload, and generation may be slow or run out of memory. If so, use a NoctQ FP8/INT8/ConvRot variant. ComfyUI 0.37+ is required."},
     {"file": "qwen_custom_loras_t2i.json", "name": "Qwen 2512 · Custom LoRAs (AGQI)", "kind": "image", "prompt_style": "qwen_image"},
-    {"file": "sdxl.json", "name": "SDXL · Juggernaut XL v9", "kind": "image", "prompt_style": "sdxl"},
-    {"file": "sdxl_stable_yogi.json", "name": "SDXL · Realism by Stable Yogi XL V4", "kind": "image", "prompt_style": "sdxl"},
-    {"file": "sdxl_realporn.json", "name": "SDXL · RealPornSDXXXL v1", "kind": "image", "prompt_style": "sdxl"},
-    {"file": "sdxl_xxxray_dmd2.json", "name": "SDXL · xxxRay DMD2", "kind": "image", "prompt_style": "sdxl_dmd2"},
-    {"file": "pony_ultra_realistic.json", "name": "Pony · Ultra Realistic by Stable Yogi v2", "kind": "pony", "prompt_style": "pony"},
     {"file": "pony_pornworks_v04.json", "name": "Pony · PornWorks Real Porn Photo v0.4", "kind": "pony", "prompt_style": "pony"},
     {"file": "chroma.json", "name": "Chroma1-HD · Golden T2I", "kind": "image", "prompt_style": "chroma"},
     {"file": "zimage.json", "name": "Z-image Turbo · NSFW", "kind": "image", "prompt_style": "zimage"},
@@ -372,13 +359,30 @@ SEED_WORKFLOWS = [
     {"file": "wan.json", "name": "WAN 2.2 5B · Image → Video", "kind": "video", "prompt_style": "wan_i2v"},
     {"file": "wan_t2v.json", "name": "WAN 2.2 14B · Text → Video", "kind": "text_video", "prompt_style": "wan_t2v"},
     {"file": "face.json", "name": "Face-Preserved · IPAdapter FaceID", "kind": "face", "prompt_style": "venice"},
-    {"file": "pony.json", "name": "Pony V6 XL · 5 LoRAs", "kind": "pony", "prompt_style": "pony"},
     {"file": "flux_pose.json", "name": "Pose Assist · FLUX DWPose Foundation", "kind": "pose", "prompt_style": "flux"},
     {"file": "chroma_refine.json", "name": "Pose Assist · Chroma Polish", "kind": "refine", "prompt_style": "chroma"},
     {"file": "chroma_variation.json", "name": "Chroma1-HD · Image Variations", "kind": "variation", "prompt_style": "chroma"},
-    {"file": "krea2_turbo.json", "name": "Krea 2 Turbo", "kind": "image", "prompt_style": "krea2"},
     {"file": "flux2_klein_4b.json", "name": "FLUX.2 Klein 4B FP8", "kind": "image", "prompt_style": "flux2_klein"},
 ]
+
+
+REMOVED_BUNDLED_WORKFLOW_NAMES = {
+    "SDXL · Juggernaut XL v9",
+    "SDXL · Realism by Stable Yogi XL V4",
+    "SDXL · RealPornSDXXXL v1",
+    "SDXL · xxxRay DMD2",
+    "Pony · Ultra Realistic by Stable Yogi v2",
+    "Pony V6 XL · 5 LoRAs",
+    "Krea 2 Turbo",
+    "Krea 2 · Realistic Photography (Baseline)",
+    "Kroma · v0.3.1 Turbo OPD",
+    "Krea 2 · FinalCut V1 Redux (Comfy Quants)",
+    "Krea 2 · CamGlam BF16 Test",
+    "Krea 2 · AKSIOM V1 BF16",
+    "Krea 2 · LUSTIFY v10 FP8",
+    "Krea 2 · ST-KREAL 2.91 FP8",
+    "Krea 2 Turbo · AIO v1.0",
+}
 
 
 def _detect_loras(wf: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -1155,12 +1159,16 @@ async def seed_workflows():
     workflows = []
     updated = 0
     removed_poonavision_duplicates = 0
+    removed_workflow_ids = set()
     poonavision_name = "MOSS Image · Fucktoy Poonavision V1 BF16 · Panavision Glamour"
     poonavision_seed = bundled_by_name.get(poonavision_name)
     kept_poonavision_id = None
     duplicate_ids = {}
     refresh_notes = {"MOSS Image · Dirty-Moss V2 · Photographic Realism", poonavision_name}
     for existing in s.workflows:
+        if existing.name in REMOVED_BUNDLED_WORKFLOW_NAMES:
+            removed_workflow_ids.add(existing.id)
+            continue
         is_poonavision = "poonavision" in existing.name.lower()
         if is_poonavision:
             if kept_poonavision_id is not None:
@@ -1184,12 +1192,21 @@ async def seed_workflows():
     new = list(bundled_by_name.values())
     workflows.extend(new)
     doc = {"workflows": [w.model_dump() for w in workflows], "updated_at": now_iso()}
-    if not s.default_workflow_id and workflows:
+    default_workflow_id = s.default_workflow_id
+    if default_workflow_id in removed_workflow_ids:
+        default_workflow_id = workflows[0].id if workflows else ""
+    elif not default_workflow_id and workflows:
         doc["default_workflow_id"] = workflows[0].id
     elif s.default_workflow_id in duplicate_ids:
-        doc["default_workflow_id"] = duplicate_ids[s.default_workflow_id]
+        default_workflow_id = duplicate_ids[s.default_workflow_id]
+    if default_workflow_id != s.default_workflow_id:
+        doc["default_workflow_id"] = default_workflow_id
+    doc["builder_hidden_workflow_ids"] = [
+        workflow_id for workflow_id in s.builder_hidden_workflow_ids
+        if workflow_id not in removed_workflow_ids
+    ]
     await db.settings.update_one({"id": "singleton"}, {"$set": doc}, upsert=True)
-    return {"added": len(new), "updated": updated, "removed_duplicates": removed_poonavision_duplicates, "total": len(workflows)}
+    return {"added": len(new), "updated": updated, "removed": len(removed_workflow_ids), "removed_duplicates": removed_poonavision_duplicates, "total": len(workflows)}
 
 
 # ============================================================

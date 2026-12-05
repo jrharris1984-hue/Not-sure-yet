@@ -266,7 +266,7 @@ export default function Settings() {
     mutationFn: () => endpoints.seedWorkflows(),
     onSuccess: (r) => {
       toast.success(`Bundled workflows refreshed`, {
-        description: `${r.updated || 0} updated · ${r.added || 0} added`,
+        description: `${r.updated || 0} updated · ${r.added || 0} added · ${r.removed || 0} removed`,
       });
       qc.invalidateQueries({ queryKey: ["workflows"] });
       qc.invalidateQueries({ queryKey: ["settings"] });
