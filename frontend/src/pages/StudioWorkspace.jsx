@@ -131,7 +131,7 @@ export default function StudioWorkspace() {
   const choiceField=dialog?.type==='field'?sectionFor(dialog.section)?.fields.find(field=>field.key===dialog.field):null;
   const choiceValue=mode==='describe' && !Object.prototype.hasOwnProperty.call(sceneOverrides,`${dialog?.section}.${dialog?.field}`)?undefined:person.dna[dialog?.section]?.[dialog?.field];
   const [sliderDraft,setSliderDraft]=useState('');
-  useEffect(()=>{if(dialog?.type==='field' && choiceField?.type==='slider')setSliderDraft(String(choiceValue ?? choiceField.defaultValue ?? choiceField.min));},[dialog?.type,dialog?.section,dialog?.field,choiceField?.defaultValue,choiceField?.min]);
+  useEffect(()=>{if(dialog?.type==='field' && choiceField?.type==='slider')setSliderDraft(String(choiceValue ?? choiceField.defaultValue ?? choiceField.min));},[dialog?.type,dialog?.section,dialog?.field,choiceField?.type,choiceField?.defaultValue,choiceField?.min,choiceValue]);
   const choices=choiceField?studioFeatureOptions(dialog.section,dialog.field).filter(option=>option.label.toLowerCase().includes(query.toLowerCase()) &&
     (choiceGroup==='All' || choiceField.groups?.find(group=>group.name===choiceGroup)?.options.includes(option.value))):[];
 
