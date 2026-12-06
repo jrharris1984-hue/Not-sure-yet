@@ -5507,8 +5507,7 @@ async def ai_shoot_scenes(body: ShootScenesBody):
     unlocked_indexes = [index for index, frame in enumerate(frames) if not frame["locked"]]
     try:
         async with httpx.AsyncClient(timeout=600.0) as client:
-            for start in range(0, len(unlocked_indexes), 6):
-                indexes = unlocked_indexes[start:start + 6]
+            async def plan_scene_batch(indexes, attempt=0):
                 context = {
                     "character": character.get("name") or "Saved adult character",
                     "adult_subject_count": max(1, len(character.get("subjects") or [])),
@@ -5534,35 +5533,67 @@ async def ai_shoot_scenes(body: ShootScenesBody):
                     ],
                 }
                 configure_prompt_request(model, payload)
-                payload["options"].update(num_ctx=4096, num_predict=1200, temperature=0.9)
+                payload["options"].update(num_ctx=4096, num_predict=1600, temperature=0.8 if attempt else 0.9)
                 payload["keep_alive"] = "10m"
                 response = await client.post(f"{settings.ollama_url.rstrip('/')}/api/chat", json=payload)
                 response.raise_for_status()
-                result = extract_json(response.json()["message"]["content"])
+                try:
+                    result = extract_json(response.json()["message"]["content"])
+                except (ValueError, KeyError, TypeError):
+                    result = {}
                 proposed = result.get("scenes") if isinstance(result, dict) else None
-                if not isinstance(proposed, list) or len(proposed) != len(indexes):
-                    raise HTTPException(502, "Ollama returned an incomplete scene batch. Retry scene planning.")
-                for index, scene in zip(indexes, proposed):
-                    if not isinstance(scene, dict):
-                        raise HTTPException(502, "Ollama returned an invalid scene. Retry scene planning.")
-                    clean_scene = {}
-                    for key, maximum in (("title", 100), ("location", 200), ("background", 300), ("moment", 200), ("lighting", 200), ("mood", 120)):
-                        value = scene.get(key)
-                        if not isinstance(value, str) or not value.strip() or len(value.strip()) > maximum:
-                            raise HTTPException(502, f"Ollama returned an invalid scene {key}. Retry scene planning.")
-                        clean_scene[key] = value.strip()
-                    location_key = " ".join(clean_scene["location"].casefold().split())
-                    background_key = " ".join(clean_scene["background"].casefold().split())
-                    if location_key in used_locations or background_key in used_backgrounds:
-                        raise HTTPException(502, "Ollama repeated a scene location or background. Retry to get a more varied batch.")
-                    used_locations.add(location_key)
-                    used_backgrounds.add(background_key)
+                clean_scenes = []
+                valid = isinstance(proposed, list) and len(proposed) == len(indexes)
+                next_locations = set(used_locations)
+                next_backgrounds = set(used_backgrounds)
+                if valid:
+                    for scene in proposed:
+                        if not isinstance(scene, dict):
+                            valid = False
+                            break
+                        clean_scene = {}
+                        for key, maximum in (("title", 100), ("location", 200), ("background", 300), ("moment", 200), ("lighting", 200), ("mood", 120)):
+                            value = scene.get(key)
+                            if not isinstance(value, str) or not value.strip() or len(value.strip()) > maximum:
+                                valid = False
+                                break
+                            clean_scene[key] = value.strip()
+                        if not valid:
+                            break
+                        location_key = " ".join(clean_scene["location"].casefold().split())
+                        background_key = " ".join(clean_scene["background"].casefold().split())
+                        if location_key in next_locations or background_key in next_backgrounds:
+                            valid = False
+                            break
+                        next_locations.add(location_key)
+                        next_backgrounds.add(background_key)
+                        clean_scenes.append(clean_scene)
+
+                if not valid:
+                    # Smaller requests make local models more reliable at exact-count JSON.
+                    if len(indexes) > 1:
+                        midpoint = len(indexes) // 2
+                        await plan_scene_batch(indexes[:midpoint])
+                        await plan_scene_batch(indexes[midpoint:])
+                        return
+                    if attempt < 1:
+                        await plan_scene_batch(indexes, attempt + 1)
+                        return
+                    frame_number = frames[indexes[0]]["index"]
+                    raise HTTPException(502, f"Ollama could not draft a complete scene for photo {frame_number}. Try drafting again.")
+
+                used_locations.update(next_locations)
+                used_backgrounds.update(next_backgrounds)
+                for index, clean_scene in zip(indexes, clean_scenes):
                     frames[index].update(clean_scene)
                     frames[index]["direction"] = (
                         f"In {clean_scene['location']}, {clean_scene['background']}. "
                         f"The image catches {clean_scene['moment']}; {clean_scene['lighting']} shapes the scene and gives it a {clean_scene['mood']} mood."
                     )
                     frames[index]["locked"] = False
+
+            for start in range(0, len(unlocked_indexes), 3):
+                await plan_scene_batch(unlocked_indexes[start:start + 3])
     except HTTPException:
         raise
     except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
