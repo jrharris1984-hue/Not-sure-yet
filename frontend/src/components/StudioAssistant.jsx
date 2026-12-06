@@ -9,6 +9,7 @@ export default function StudioAssistant() {
   const location = useLocation();
   const { data: settings } = useQuery({ queryKey: ['settings'], queryFn: endpoints.settings });
   const [open, setOpen] = useState(false);
+  const { data: workflows = [] } = useQuery({ queryKey: ['workflows'], queryFn: endpoints.listWorkflows, enabled: open });
   const [question, setQuestion] = useState('');
   const [messages, setMessages] = useState([]);
   const [context, setContext] = useState(readStudioAssistantContext);
@@ -44,6 +45,7 @@ export default function StudioAssistant() {
     if (!text || busy || !ollamaSelected) return;
     const userMessage = { role: 'user', content: text };
     const history = messages.slice(-8);
+    const workflowId = activeContext.workflow_id || workflows.find(item => item.name === activeContext.workflow)?.id || '';
     setMessages(current => [...current, userMessage]);
     setQuestion('');
     setError('');
@@ -52,9 +54,13 @@ export default function StudioAssistant() {
       const result = await endpoints.aiStudioAssistant({
         message: text,
         history,
-        context: { page: location.pathname, ...activeContext },
+        context: { page: location.pathname, ...activeContext, workflow_id: workflowId },
       });
-      setMessages(currentMessages => [...currentMessages, { role: 'assistant', content: result.reply }]);
+      setMessages(currentMessages => [...currentMessages, {
+        role: 'assistant',
+        content: result.reply,
+        feedbackExamples: Number(result.feedback_examples) || 0,
+      }]);
     } catch (failure) {
       setError(failure?.response?.data?.detail || failure.message || 'Ollama could not answer right now.');
     } finally {
@@ -87,7 +93,7 @@ export default function StudioAssistant() {
             </button>)}
           </div>
         </>}
-        {messages.map((message, index) => <div key={`${index}-${message.role}`} className={`whitespace-pre-wrap break-words rounded-xl p-3 ${message.role === 'user' ? 'ml-5 bg-violet-500/15 text-violet-50' : 'mr-3 border border-white/10 bg-white/[0.03] text-zinc-200'}`}><span className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-zinc-500">{message.role === 'user' ? 'You' : 'Ollama'}</span>{message.content}</div>)}
+        {messages.map((message, index) => <div key={`${index}-${message.role}`} className={`whitespace-pre-wrap break-words rounded-xl p-3 ${message.role === 'user' ? 'ml-5 bg-violet-500/15 text-violet-50' : 'mr-3 border border-white/10 bg-white/[0.03] text-zinc-200'}`}><span className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-zinc-500">{message.role === 'user' ? 'You' : 'Ollama'}</span>{message.content}{message.feedbackExamples > 0 && <p className="mt-2 border-t border-white/10 pt-2 text-[10px] text-violet-200">Used {message.feedbackExamples} saved Gallery feedback record{message.feedbackExamples === 1 ? '' : 's'} for this workflow. This guides suggestions; it does not train Ollama.</p>}</div>)}
         {busy && <p role="status" className="flex items-center gap-2 text-xs text-cyan-200"><Loader2 size={14} className="animate-spin"/>Thinking…</p>}
         {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
       </div>
