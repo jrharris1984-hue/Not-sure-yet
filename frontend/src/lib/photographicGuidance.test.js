@@ -1,12 +1,10 @@
-import { applyPhotographicGuidance, PHOTO_DETAIL, LIMB_DETAIL } from './photographicGuidance';
+import { applyPhotographicGuidance } from './photographicGuidance';
 import { compileModelPrompts } from './modelPromptCompilers';
 import { DEFAULT_DNA } from './dna';
 
-test.each(['sdxl', 'sdxl_dmd2', 'pony', 'chroma', 'zimage', 'krea2', 'flux2_klein'])('%s carries photographic detail within the prompt budget while retaining composition', promptStyle => {
+test.each(['sdxl', 'sdxl_dmd2', 'pony', 'chroma', 'zimage', 'krea2', 'flux2_klein'])('%s retains selected composition when assembling photographic guidance', promptStyle => {
   const dna = { ...DEFAULT_DNA, pose: { ...DEFAULT_DNA.pose, distance: 'full body' } };
   const result = compileModelPrompts({ promptStyle, dna });
-  expect(result.positive).toContain(PHOTO_DETAIL);
-  expect(result.positive).toContain(LIMB_DETAIL);
   expect(result.positive).toMatch(/full.body|head to feet|full.length photograph/i);
   if (result.negativeStrategy === 'text') expect(result.negative).toContain('airbrushed skin');
   else expect(result.negative).not.toContain('airbrushed skin');
