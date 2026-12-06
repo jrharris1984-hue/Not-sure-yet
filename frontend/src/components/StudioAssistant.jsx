@@ -15,6 +15,23 @@ export default function StudioAssistant() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const ollamaSelected = settings?.ai_provider === 'ollama';
+  const activeContext = context.pathname === location.pathname ? context : {};
+  const quickPrompts = String(activeContext.page || '').toLowerCase().includes('shoot')
+    ? [
+      'Review my shoot setup. Do the sample shots have clear pose, camera, outfit, and scene variety?',
+      'Suggest how to make this shoot feel cohesive without repeating the same background or moment.',
+      'What should I check in this shoot setup before I start rendering?',
+    ]
+    : String(activeContext.page || '').toLowerCase().includes('builder')
+      ? [
+        'Explain the current prompt in plain language and point out any selected details that may compete or be lost by this workflow.',
+        'Check whether my outfit, coverage, pose, and camera selections are stated clearly in the current prompt. Tell me what is present or missing.',
+        'Suggest one way to make the scene feel more like a coherent visual story while keeping my current selections.',
+      ]
+      : [
+        'Explain what this screen is for and what I should do next.',
+        'What should I check before I render?',
+      ];
 
   useEffect(() => {
     const update = event => setContext(event.detail || {});
@@ -22,9 +39,8 @@ export default function StudioAssistant() {
     return () => window.removeEventListener(studioAssistantContextEventName(), update);
   }, []);
 
-  const send = async event => {
-    event.preventDefault();
-    const text = question.trim();
+  const sendMessage = async value => {
+    const text = String(value || '').trim();
     if (!text || busy || !ollamaSelected) return;
     const userMessage = { role: 'user', content: text };
     const history = messages.slice(-8);
@@ -33,11 +49,10 @@ export default function StudioAssistant() {
     setError('');
     setBusy(true);
     try {
-      const current = context.pathname === location.pathname ? context : {};
       const result = await endpoints.aiStudioAssistant({
         message: text,
         history,
-        context: { page: location.pathname, ...current },
+        context: { page: location.pathname, ...activeContext },
       });
       setMessages(currentMessages => [...currentMessages, { role: 'assistant', content: result.reply }]);
     } catch (failure) {
@@ -45,6 +60,11 @@ export default function StudioAssistant() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const send = event => {
+    event.preventDefault();
+    void sendMessage(question);
   };
 
   return <>
@@ -57,7 +77,16 @@ export default function StudioAssistant() {
       </header>
       <div className="max-h-[42dvh] min-h-36 space-y-3 overflow-y-auto p-3 text-sm md:max-h-[48dvh]">
         {!ollamaSelected && <p className="rounded-lg border border-amber-400/20 bg-amber-400/5 p-3 text-xs text-amber-100">Select Ollama in <Link className="underline" to="/settings">Settings → AI Assist</Link> to use this local assistant.</p>}
-        {messages.length === 0 && <p className="text-xs leading-relaxed text-zinc-400">Ask about the current workflow, prompt selections, or how to shape an image idea. In the character builder, I can see the current compiled prompt. I won’t change settings or start a render.</p>}
+        {messages.length === 0 && <>
+          <p className="text-xs leading-relaxed text-zinc-400">Ask about the current workflow, prompt selections, or how to shape an image idea. In the character builder, I can see the current compiled prompt. I won’t change settings or start a render.</p>
+          <div className="space-y-2" aria-label="Suggested questions">
+            {quickPrompts.map(prompt => <button key={prompt} type="button" disabled={!ollamaSelected || busy}
+              onClick={() => void sendMessage(prompt)}
+              className="block min-h-10 w-full rounded-lg border border-violet-300/20 bg-violet-400/[0.06] px-3 py-2 text-left text-xs leading-relaxed text-violet-100 hover:bg-violet-400/10 disabled:opacity-40">
+              <Sparkles size={13} className="mr-2 inline-block align-[-2px] text-violet-300" aria-hidden="true" />{prompt}
+            </button>)}
+          </div>
+        </>}
         {messages.map((message, index) => <div key={`${index}-${message.role}`} className={`whitespace-pre-wrap break-words rounded-xl p-3 ${message.role === 'user' ? 'ml-5 bg-violet-500/15 text-violet-50' : 'mr-3 border border-white/10 bg-white/[0.03] text-zinc-200'}`}><span className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-zinc-500">{message.role === 'user' ? 'You' : 'Ollama'}</span>{message.content}</div>)}
         {busy && <p role="status" className="flex items-center gap-2 text-xs text-cyan-200"><Loader2 size={14} className="animate-spin"/>Thinking…</p>}
         {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
