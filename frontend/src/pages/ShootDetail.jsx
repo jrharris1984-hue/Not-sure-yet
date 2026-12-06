@@ -46,6 +46,7 @@ export default function ShootDetail() {
   const [downloading, setDownloading] = useState(false);
   const [bestFirst, setBestFirst] = useState(false);
   const [reviewProgress, setReviewProgress] = useState(null);
+  const [retrySelections, setRetrySelections] = useState({});
 
   const { data: shoot, isLoading, error, refetch } = useQuery({
     queryKey: ["shoot", shootId],
@@ -72,8 +73,12 @@ export default function ShootDetail() {
   }, [shoot?.renders, shootId, qc]);
 
   const retry = useMutation({
-    mutationFn: (idx) => endpoints.retryShootFrame(shootId, idx, {}),
-    onSuccess: () => { toast.success("Frame re-queued"); qc.invalidateQueries({ queryKey: ["shoot", shootId] }); },
+    mutationFn: ({ index, missingIndices }) => endpoints.retryShootFrame(shootId, index, missingIndices ? { missing_indices: missingIndices } : {}),
+    onSuccess: (_result, variables) => {
+      setRetrySelections((current) => ({ ...current, [variables.index]: undefined }));
+      toast.success(variables.missingIndices?.length ? "Frame re-queued with selected corrections" : "Frame re-queued");
+      qc.invalidateQueries({ queryKey: ["shoot", shootId] });
+    },
     onError: (e) => toast.error(e?.response?.data?.detail || "Retry failed"),
   });
 
@@ -141,6 +146,8 @@ export default function ShootDetail() {
     setReviewProgress(null);
     toast.success("Selected frame reviews finished");
   };
+  const selectedFixesForFrame = (index, missing) => retrySelections[index]
+    ?? missing.flatMap((item, missingIndex) => item?.retry_instruction ? [missingIndex] : []);
   const moveFrame = (direction) => {
     if (activePosition < 0 || !images.length) return;
     setSlideDirection(direction);
@@ -313,6 +320,33 @@ export default function ShootDetail() {
               {r?.alignment_review && <div className="text-[10px] text-cyan-200" title={r.alignment_review.summary || ""}>
                 {r.alignment_review.matched?.length || 0} matched · {r.alignment_review.missing?.length || 0} missing
               </div>}
+              {r?.alignment_review && <details className="rounded-md border hairline p-2 text-[11px]" data-testid={`shoot-frame-review-${i}`}>
+                <summary className="cursor-pointer font-semibold text-cyan-100">Review image</summary>
+                <div className="mt-2 space-y-2 text-zinc-300">
+                  {r.alignment_review.summary && <p>{r.alignment_review.summary}</p>}
+                  {!!r.alignment_review.matched?.length && <p className="text-emerald-200">Matched: {r.alignment_review.matched.join(" · ")}</p>}
+                  {!!r.alignment_review.missing?.length && <div>
+                    <p className="mb-1 text-amber-200">Reported misses · select corrections to retry</p>
+                    <ul className="space-y-1">{r.alignment_review.missing.map((item, missingIndex) => {
+                      const selected = selectedFixesForFrame(i, r.alignment_review.missing);
+                      const detail = typeof item === "string" ? item : item?.detail || "Unspecified detail";
+                      return <li key={`${missingIndex}:${detail}`}>
+                        <label className="flex items-start gap-2"><input type="checkbox" checked={selected.includes(missingIndex)} disabled={!item?.retry_instruction} onChange={() => setRetrySelections((current) => {
+                          const next = current[i] ?? r.alignment_review.missing.flatMap((entry, itemIndex) => entry?.retry_instruction ? [itemIndex] : []);
+                          return { ...current, [i]: next.includes(missingIndex) ? next.filter((itemIndex) => itemIndex !== missingIndex) : [...next, missingIndex] };
+                        })} /><span>{item?.category && <strong>{item.category}: </strong>}{detail}{item?.retry_instruction && <span className="block text-zinc-500">Fix: {item.retry_instruction}</span>}</span></label>
+                      </li>;
+                    })}</ul>
+                    <button type="button" onClick={() => retry.mutate({ index: i, missingIndices: selectedFixesForFrame(i, r.alignment_review.missing) })}
+                      disabled={retry.isPending || selectedFixesForFrame(i, r.alignment_review.missing).length === 0}
+                      data-testid={`btn-targeted-retry-${i}`} className="mt-2 inline-flex min-h-9 items-center gap-1 rounded-md border border-amber-400/40 px-2 text-amber-100 disabled:opacity-40">
+                      <RefreshCw className="h-3 w-3" /> Retry this frame with {selectedFixesForFrame(i, r.alignment_review.missing).length} selected fix{selectedFixesForFrame(i, r.alignment_review.missing).length === 1 ? "" : "es"}
+                    </button>
+                  </div>}
+                  {!!r.alignment_review.uncertain?.length && <p className="text-zinc-400">Hard to tell: {r.alignment_review.uncertain.join(" · ")}</p>}
+                  <p className="text-[10px] text-zinc-500">AI review is an estimate. The original image stays in Gallery; this queues another version of this shoot frame.</p>
+                </div>
+              </details>}
               {outputUrl && r?.id && <div className="flex items-center justify-between gap-2 text-[10px]" aria-label={`Rate frame ${i + 1}`}>
                 <span className="text-zinc-400">Your rating</span>
                 <div className="flex gap-0.5">{[1, 2, 3, 4, 5].map((rating) => <button key={rating} type="button" aria-label={`Rate frame ${i + 1} ${rating} of 5`} aria-pressed={r.user_quality_rating === rating}
@@ -337,7 +371,7 @@ export default function ShootDetail() {
               {(status === "failed" || status === "offline") && (
                 <button
                   type="button"
-                  onClick={() => retry.mutate(i)}
+                  onClick={() => retry.mutate({ index: i })}
                   disabled={retry.isPending}
                   data-testid={`btn-retry-frame-${i}`}
                   className="w-full inline-flex items-center justify-center gap-1 rounded-md bg-amber-500/10 border border-amber-500/40 text-amber-200 text-[10px] font-mono py-1 hover:bg-amber-500/20"

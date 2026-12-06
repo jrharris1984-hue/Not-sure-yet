@@ -4504,6 +4504,7 @@ class ShootFrame(BaseModel):
     prompt_positive: str = ""
     prompt_negative: str = ""
     edit_instruction: str = ""
+    retry_corrections: List[str] = Field(default_factory=list)
     seed: Optional[int] = None
     render_id: Optional[str] = None
     queue_id: Optional[str] = None
@@ -4891,6 +4892,7 @@ async def delete_shoot(sid: str):
 
 class ShootRetryBody(BaseModel):
     seed: Optional[int] = None
+    missing_indices: Optional[List[int]] = Field(default=None, max_length=6)
 
 
 @api.post("/shoots/{sid}/retry/{frame_index}")
@@ -4905,6 +4907,23 @@ async def retry_shoot_frame(sid: str, frame_index: int, body: ShootRetryBody, ba
     # Optionally reset seed
     if body.seed is not None:
         frame.seed = int(body.seed)
+    if body.missing_indices is not None:
+        render = await db.renders.find_one({"id": frame.render_id, "shoot_id": sid, "shoot_frame_index": frame_index}, {"_id": 0}) if frame.render_id else None
+        if not render:
+            raise HTTPException(404, "The current frame render could not be found for targeted retry")
+        missing = (render.get("alignment_review") or {}).get("missing") or []
+        indices = body.missing_indices
+        if len(set(indices)) != len(indices) or any(index < 0 or index >= len(missing) for index in indices):
+            raise HTTPException(400, "Choose valid missing details from this frame's review")
+        corrections = []
+        for index in indices:
+            item = missing[index]
+            instruction = str(item.get("retry_instruction") or "").strip() if isinstance(item, dict) else ""
+            if instruction:
+                corrections.append(instruction[:240])
+        if indices and not corrections:
+            raise HTTPException(400, "The selected review findings do not include retry instructions")
+        frame.retry_corrections = corrections
 
     async def _retry():
         char = await db.characters.find_one({"id": shoot.character_id}, {"_id": 0})
@@ -4936,6 +4955,12 @@ async def retry_shoot_frame(sid: str, frame_index: int, body: ShootRetryBody, ba
                 aug_parts.append(str(v))
         if aug_parts and not frame.prompt_positive:
             pos = ", ".join(aug_parts) + ", " + pos
+        if frame.retry_corrections:
+            pos = (
+                "Targeted corrections for this retry: " + "; ".join(frame.retry_corrections)
+                + ". Preserve the subject identity, selected outfit, pose, camera, scene and all details that already matched. "
+                + pos
+            )[:10000]
         body_disp = DispatchBody(
             **shoot.dispatch_settings,
             reference_image=shoot.reference_image,
