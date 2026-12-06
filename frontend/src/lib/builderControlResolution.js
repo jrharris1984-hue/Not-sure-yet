@@ -15,7 +15,6 @@ const lower = value => String(value || '').toLowerCase();
 export function resolveBuilderControls(source = {}) {
   const copy=JSON.parse(JSON.stringify(normalizeAnatomyDetails(source, getPromptCatalog())));
   const dna = resolveAgeSkin(copy,catalogControl(copy,'skin','texture'));
-  dna.kink = {};
   for (const section of ['pose', 'feet', 'wardrobe', 'hair', 'skin', 'scene', 'camera', 'watersports']) dna[section] ||= {};
   const notes = [];
   const choice = (section, field) => catalogControl(dna,section,field);
@@ -484,8 +483,8 @@ export function resolveBuilderControls(source = {}) {
 
 // Exact values survive each compiler's word budget. Numbers express a requested
 // visual direction; they do not guarantee a measurable change in the image.
-const specialSliderLabels={age:'age',implant_volume:'implant visual size',bust_scale:'bust size',butt_scale:'glute size',thigh_scale:'thigh size',hip_scale:'hip width',waist_scale:'waist width',glow:'skin glow',explicit_level:'scenario intensity'};
-const primarySliderKeys=new Set(['identity.age','physique.muscularity','physique.bust_scale','physique.implant_volume','physique.butt_scale','physique.thigh_scale','physique.hip_scale','physique.waist_scale','skin.glow','scenario.explicit_level']);
+const specialSliderLabels={age:'age',curves:'curves emphasis',exaggeration:'proportion exaggeration',implant_volume:'implant visual size',bust_scale:'bust size',butt_scale:'glute size',thigh_scale:'thigh size',hip_scale:'hip width',waist_scale:'waist width',glow:'skin glow',explicit_level:'scenario intensity'};
+const primarySliderKeys=new Set(['identity.age','physique.muscularity','physique.curves','physique.exaggeration','physique.bust_scale','physique.implant_volume','physique.butt_scale','physique.thigh_scale','physique.hip_scale','physique.waist_scale','skin.glow','scenario.explicit_level']);
 const sliders=SECTIONS.flatMap(section=>section.fields.filter(field=>field.type==='slider'&&field.key!=='cast_age_gap').map(field=>[
   section.key,field.key,specialSliderLabels[field.key]||field.label.replace(/\s*\([^)]*\)/g,'').toLowerCase(),Number(field.max)||100,field.defaultValue??Math.round(((Number(field.min)||0)+(Number(field.max)||100))/2),
 ]));

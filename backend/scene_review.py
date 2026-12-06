@@ -25,6 +25,8 @@ class SceneRatings(BaseModel):
     likeness: Literal['', 'matched', 'missed', 'not_applicable'] = ''
     pose: Literal['', 'matched', 'missed', 'not_applicable'] = ''
     outfit: Literal['', 'matched', 'missed', 'not_applicable'] = ''
+    anatomy: Literal['', 'matched', 'missed', 'not_applicable'] = ''
+    explicit: Literal['', 'matched', 'missed', 'not_applicable'] = ''
     framing: Literal['', 'matched', 'missed', 'not_applicable'] = ''
     scene: Literal['', 'matched', 'missed', 'not_applicable'] = ''
 

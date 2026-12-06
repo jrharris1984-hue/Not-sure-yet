@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { endpoints } from '@/lib/api';
 import SceneReviewPanel from './SceneReviewPanel';
 
-const dimensions = [['likeness','Likeness'], ['pose','Pose'], ['outfit','Outfit'], ['framing','Framing'], ['scene','Scene and lighting']];
+const dimensions = [['likeness','Likeness'], ['pose','Pose'], ['outfit','Outfit'], ['anatomy','Anatomy'], ['explicit','Requested exposure'], ['framing','Framing'], ['scene','Scene and lighting']];
 
 // Gallery keys this component by render id so drafts cannot leak between images.
 export default function RenderSceneFeedback({render, onSaved}) {

@@ -3488,9 +3488,9 @@ async def review_render_alignment(rid: str):
         "if a second image exists, it is the character reference. Keep the response short. Return only JSON with keys summary "
         "(short string), matched (array of short strings), missing (array of objects with category, "
         "detail, retry_instruction), uncertain (array of short strings). Categories must be one of "
-        "identity, wardrobe, pose, framing, anatomy, other. List a missing detail only if it was "
+        "identity, wardrobe, pose, framing, anatomy, explicit, other. List a missing detail only if it was "
         "explicitly requested and visually assessable; mark occluded or ambiguous details uncertain. "
-        "Clothing exposure_mode is authoritative when supplied. Partial nudity requires some clothing "
+        "Clothing exposure_mode is authoritative when supplied. Assess explicit or nude presentation only when it was explicitly requested; never infer that more exposure is better. Partial nudity requires some clothing "
         "to remain; a fully undressed subject does not match that choice. "
         "Compare facial identity only when a reference image is provided. Ignore artistic preference, "
         "moral judgments, and body size plausibility. Retry instructions must be concise visual directions "
@@ -3502,7 +3502,7 @@ async def review_render_alignment(rid: str):
     except Exception:
         await db.renders.update_one({"id": rid}, {"$set": {"alignment_review_status": "unavailable"}})
         raise
-    allowed = {"identity", "wardrobe", "pose", "framing", "anatomy", "other"}
+    allowed = {"identity", "wardrobe", "pose", "framing", "anatomy", "explicit", "other"}
     missing = []
     for item in result.get("missing") or []:
         if not isinstance(item, dict):

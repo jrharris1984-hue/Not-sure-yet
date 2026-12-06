@@ -5,12 +5,12 @@ import {resolveBuilderControls} from './builderControlResolution';
 import {compileModelPrompts} from './modelPromptCompilers';
 const config=options=>({sections:[{key:'wardrobe',title:'Wardrobe',fields:[{key:'exposure_mode',label:'Clothing coverage',type:'chips',options}]}]});
 afterEach(()=>setPromptCatalog({sections:[]}));
-test('default library has 40 grouped choices with usable wording',()=>{
+test('default library has 41 grouped choices with usable wording',()=>{
  const wardrobe=SECTIONS.find(section=>section.key==='wardrobe');
  const field=editableSection(wardrobe).fields.find(item=>item.key==='exposure_mode');
- expect(field.options).toHaveLength(40);expect(field.options.map(item=>item.label)).toEqual(SIMPLE_COVERAGE_OPTIONS.map(item=>item.label));
+ expect(field.options).toHaveLength(41);expect(field.options.map(item=>item.label)).toEqual(SIMPLE_COVERAGE_OPTIONS.map(item=>item.label));
  const builtIn=wardrobe.fields.find(item=>item.key==='exposure_mode');
- expect(builtIn.groups.map(group=>group.name)).toContain('Necklines & coverage');expect(builtIn.groups.flatMap(group=>group.options)).toHaveLength(40);
+ expect(builtIn.groups.map(group=>group.name)).toContain('Necklines & coverage');expect(builtIn.groups.flatMap(group=>group.options)).toHaveLength(41);
  expect(()=>validateCatalogDraft(config(field.options))).not.toThrow();
  const selected=SIMPLE_COVERAGE_OPTIONS[0];
  const result=compileModelPrompts({dna:{...DEFAULT_DNA,wardrobe:{outfit_mode:'custom',top:'blouse',bottom:'jeans',exposure_mode:selected.value}},promptStyle:'sdxl'});
@@ -22,7 +22,7 @@ test('reset preserves matching IDs and saved lists are still respected',()=>{
  expect(reset.find(item=>item.label==='unbuttoned').value).toBe('custom_saved');expect(reset.some(item=>item.value==='custom_extra')).toBe(false);
  const sections=catalogSections(SECTIONS,config(previous));
  const savedCoverage=sections.find(item=>item.key==='wardrobe').fields.find(item=>item.key==='exposure_mode').options;
- expect(savedCoverage).toHaveLength(42);
+ expect(savedCoverage).toHaveLength(43);
  expect(savedCoverage).toEqual(expect.arrayContaining(['custom_saved','custom_extra']));
 });
 test.each(['topless and barefoot','hosiery only','heels only','nothing but jewelry'])('%s removes conflicts and preserves the saved recipe',label=>{
@@ -46,5 +46,5 @@ test('expanded coverage choices have distinct wording and organized prompt-libra
  expect(labels).toContain('high neckline');expect(labels).toContain('high side slit');expect(labels).toContain('open robe over lingerie');
  expect(SIMPLE_COVERAGE_OPTIONS.find(option=>option.label==='high neckline')).toMatchObject({group:'Necklines & coverage',coverage_mode:'use selected outfit'});
  expect(SIMPLE_COVERAGE_OPTIONS.find(option=>option.label==='open robe over lingerie')).toMatchObject({group:'Fabric & layers',coverage_mode:'lingerie showing'});
- expect(new Set(SIMPLE_COVERAGE_OPTIONS.map(option=>option.keywords)).size).toBe(40);
+ expect(new Set(SIMPLE_COVERAGE_OPTIONS.map(option=>option.keywords)).size).toBe(41);
 });

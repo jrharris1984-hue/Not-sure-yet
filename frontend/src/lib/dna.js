@@ -76,6 +76,8 @@ export const SECTIONS = [
         { name: "Silhouette", options: ["curvy", "voluptuous", "plus size", "rounded plus-size", "hourglass", "petite hourglass", "athletic hourglass", "pear", "pear-shaped", "apple", "apple-shaped", "rectangle", "inverted triangle", "broad-shouldered", "bombshell", "amazonian"] },
       ] },
       { key: "muscularity", type: "slider", label: "Muscularity", min: 0, max: 100, step: 1 },
+      { key: "curves", type: "slider", label: "Curves", min: 0, max: 100, step: 1, defaultValue: 0, help: "Adds a curve emphasis when it is not already covered by the selected body type." },
+      { key: "exaggeration", type: "slider", label: "Proportion exaggeration", min: 0, max: 100, step: 1, defaultValue: 0, help: "Controls natural, enhanced, dramatic, or hyper-exaggerated body proportions." },
       { key: "bust", type: "chips", label: "Bust size", options: ["flat", "small", "medium", "large", "very large", "huge", "enormous", "hyper"] },
       { key: "bust_scale", type: "slider", label: "Bust size", min: 0, max: 2000, step: 1, defaultValue: 0 },
       { key: "bust_shape", type: "chips", label: "Bust shape", options: ["natural", "soft natural", "full lower pole", "rounded upper fullness", "wide-set", "close-set", "asymmetric", "perky", "round", "teardrop", "athletic", "augmented", "gravity-defying"] },
@@ -1057,9 +1059,9 @@ export function buildPrompts(dna = {}, opts = {}) {
     shared.lighting,
     shared.camera,
     shared.style,
+    shared.anatomy(subject.hasExplicit || shared.hasExplicit),
     subject.intimate,
     subject.fluids,
-    shared.anatomy(subject.hasExplicit || shared.hasExplicit),
     shared.qualityTail,
   ]);
   const negative = _veniceNegative(shared.multiSubjectExpected);
@@ -1115,13 +1117,13 @@ export function buildMultiVenicePrompts(subjects = [], opts = {}) {
     "clearly separated subjects, each person has an independent complete body, distinct face, torso, pelvis, arms and legs, no merged bodies or shared limbs",
     familyScene && "all depicted people are adults age 21 or older, recognizable shared family resemblance in facial structure and heritage while preserving distinct adult identities",
     shared.scenario && `PRIMARY SCENE ACTION — ${shared.scenario}`,
+    shared.anatomy(anyExplicit),
     clauses.join("; "),
     priorityClauses,
     shared.scene,
     shared.lighting,
     shared.camera,
     shared.style,
-    shared.anatomy(anyExplicit),
     shared.qualityTail,
   ]);
   const negative = _veniceNegative(true);
@@ -1200,11 +1202,11 @@ function _veniceSharedBlock(dna = {}, opts = {}, subjectCount = 1) {
 
   const sc = dna.scenario || {};
   const explicitLevel = Number(sc.explicit_level ?? sc.intensity ?? 0);
-  // Dials below 40 are treated as neutral defaults. Specific selected content
+  // Dials at or below 20 are treated as neutral defaults. Specific selected content
   // still appears through the intimate/kink/watersports blocks.
   const explicitTag = explicitLevel >= 85 ? "extreme depraved XXX hardcore, uncensored graphic pornographic scene"
                      : explicitLevel >= 65 ? "hardcore explicit adult scene, uncensored NSFW"
-                     : explicitLevel > 40 ? "explicit adult content, NSFW" : "";
+                     : explicitLevel > 20 ? "explicit adult content, NSFW" : "";
 
   const scenarioStr = join([
     sc.cast_size && sc.cast_size !== "solo" && exp("scenario", "cast_size"),
@@ -1231,8 +1233,8 @@ function _veniceSharedBlock(dna = {}, opts = {}, subjectCount = 1) {
     qualityTail,
     hasExplicit: !!scenarioStr || explicitLevel > 0,
     anatomy: (has) => has
-      ? "detailed anatomy with natural proportions, anatomically correct body, realistic weight distribution, natural breast shape with realistic gravity, detailed vulva, visible labia, realistic skin flush, natural moisture"
-      : "detailed anatomy with natural proportions, anatomically correct body, natural weight distribution",
+      ? "detailed anatomically coherent body structure, realistic weight distribution, natural breast shape with realistic gravity, detailed vulva, visible labia, realistic skin flush, natural moisture"
+      : "anatomically coherent body structure, consistent joints and realistic weight distribution",
   };
 }
 
@@ -1298,7 +1300,9 @@ function _veniceSubjectBlock(dna = {}, opts = {}) {
              : ph.muscularity > 60 ? "athletic toned build" : "";
   const curveBuiltIn = ["curvy", "voluptuous", "plus size", "rounded plus-size", "hourglass", "petite hourglass", "athletic hourglass", "pear", "pear-shaped", "apple", "apple-shaped", "bombshell", "amazonian"].includes(ph.body_type);
   const curveModifier = ph.curves > 85 && !curveBuiltIn ? "pronounced feminine curves"
-                      : ph.curves > 60 && !curveBuiltIn ? "curved feminine silhouette" : "";
+                      : ph.curves > 60 && !curveBuiltIn ? "curved feminine silhouette"
+                      : ph.curves > 35 && !curveBuiltIn ? "softly defined feminine curves"
+                      : ph.curves > 0 && !curveBuiltIn ? "subtle feminine curves" : "";
   const bodyProfileBase = join([bodyType, curveModifier]);
   const bodyProfile = ex >= 85 ? `hyper-exaggerated ${bodyProfileBase || "body proportions"}`
                     : ex >= 65 ? `dramatically exaggerated ${bodyProfileBase || "body proportions"}`

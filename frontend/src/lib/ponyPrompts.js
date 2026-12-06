@@ -361,7 +361,9 @@ function _ponySubjectBlock(dna = {}, opts = {}) {
   const heritage = exp("identity", "ethnicity");
   const curveBuiltIn = ["curvy", "voluptuous", "plus size", "rounded plus-size", "hourglass", "petite hourglass", "athletic hourglass", "pear", "pear-shaped", "apple", "apple-shaped", "bombshell", "amazonian"].includes(ph.body_type);
   const curveModifier = ph.curves > 85 && !curveBuiltIn ? "pronounced feminine curves"
-                      : ph.curves > 60 && !curveBuiltIn ? "curved feminine silhouette" : "";
+                      : ph.curves > 60 && !curveBuiltIn ? "curved feminine silhouette"
+                      : ph.curves > 35 && !curveBuiltIn ? "softly defined feminine curves"
+                      : ph.curves > 0 && !curveBuiltIn ? "subtle feminine curves" : "";
   const baseProfile = join([exp("physique", "body_type"), curveModifier]);
   const bodyProfile = ex >= 65 ? w(baseProfile || "exaggerated body proportions", eWeight)
                     : ex >= 40 ? w(baseProfile || "enhanced body proportions", eWeight)

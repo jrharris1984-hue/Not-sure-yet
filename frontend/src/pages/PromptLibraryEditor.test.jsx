@@ -269,7 +269,7 @@ test('custom coverage behavior can be edited and survives saving the library', a
   expect(userSections()[0].fields.find(field=>field.key==='exposure_mode').options[0].coverage_mode).toBe('replace outfit');
 });
 
-test('simple coverage reset replaces only coverage and saves exactly 40 choices',async()=>{
+test('simple coverage reset replaces only coverage and saves exactly 41 choices',async()=>{
  const other={key:'outfit_set',label:'My outfits',type:'chips',options:[{value:'custom_suit',label:'Suit',keywords:'blue suit',group:''}]};
  endpoints.settings.mockResolvedValue({prompt_catalog:{sections:[{key:'wardrobe',title:'My wardrobe',fields:[other,{key:'exposure_mode',label:'Coverage',type:'chips',options:[{value:'custom_old',label:'unbuttoned shirt',keywords:'old words',group:''},{value:'custom_extra',label:'Extra',keywords:'extra words',group:''}]}]}]}});
  await act(async()=>root.render(<PromptLibraryEditor/>));
@@ -279,7 +279,7 @@ test('simple coverage reset replaces only coverage and saves exactly 40 choices'
  const section=userSections()[0];
  expect(section.fields.find(field=>field.key==='outfit_set')).toEqual(other);
  const coverage=section.fields.find(field=>field.key==='exposure_mode');
- expect(coverage.options).toHaveLength(40);
+ expect(coverage.options).toHaveLength(41);
  expect(coverage.options.find(option=>option.label==='unbuttoned').value).toBe('custom_old');
  expect(coverage.options.some(option=>option.value==='custom_extra')).toBe(false);
 });

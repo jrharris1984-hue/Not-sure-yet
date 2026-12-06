@@ -359,8 +359,8 @@ const ZIMAGE_SIZE_REWRITES = [
   [/hyper-inflated impossibly huge breasts, cartoonishly enormous tits, gravity-defying/gi, "hyper-scale bust volume with dramatically enlarged projection and coherent chest attachment"],
   [/enormous H-cup\+ tits, gigantic breasts, dramatic overflowing cleavage/gi, "enormous bust volume with pronounced forward projection and coherent chest attachment"],
   [/huge massive G-cup breasts, enormous cleavage, spilling out, gravity-affected/gi, "huge bust volume with strong forward projection and coherent chest attachment"],
-  [/detailed anatomy with natural proportions, anatomically correct body, realistic weight distribution, natural breast shape with realistic gravity, detailed vulva, visible labia, realistic skin flush, natural moisture/gi,
-    "coherent human anatomy, realistic proportions, natural weight distribution, realistic joints and limb connections"],
+  [/detailed anatomically coherent body structure, realistic weight distribution, natural breast shape with realistic gravity, detailed vulva, visible labia, realistic skin flush, natural moisture/gi,
+    "anatomically coherent body structure, realistic weight distribution, visible requested anatomy, realistic joints and limb connections"],
 ];
 
 function normalizeZImageLanguage(value) {
@@ -1011,7 +1011,7 @@ export function buildQwenEditPrompts({ instruction = "", preserveUnmentioned = t
   ].filter(Boolean).join(", ");
   return {
     positive: [
-      `Change only the following: ${request}.`,
+      `Apply these requested changes: ${request}.`,
       preserveUnmentioned ? `Preserve ${preservedDetails} wherever the requested change does not require an edit.` : "",
       "Keep one connected human body. Do not add, remove, duplicate, enlarge, or relocate limbs, hands, feet, fingers, toes, torso, pelvis, or facial features unless the request explicitly requires it.",
       "Make the edit seamless, photorealistic, and consistent with the source image.",

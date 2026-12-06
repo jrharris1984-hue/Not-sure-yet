@@ -129,15 +129,22 @@
   ],
   [
     "strategic covering",
-    "minimal coverage, hands or object covering key zones",
-    "replace outfit",
+    "nearly nude, breasts and pelvis strategically covered by hands or a nearby prop, no outfit",
+    "almost nude",
     [],
     "Minimal coverage"
   ],
   [
     "barely covered",
-    "almost nude, tiny fabric coverage, maximum skin",
-    "replace outfit",
+    "almost nude, tiny strategically placed fabric panels over the breasts and pelvis, maximum skin",
+    "almost nude",
+    [],
+    "Minimal coverage"
+  ],
+  [
+    "nude",
+    "completely nude, fully naked, bare breasts and pelvis, no clothing or accessories",
+    "nude",
     [],
     "Minimal coverage"
   ],

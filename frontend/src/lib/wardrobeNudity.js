@@ -5,7 +5,7 @@ export const EXPOSURE_CHOICES = [
   "open or shifted outfit", "partially nude", "nude",
 ];
 
-export const COVERAGE_BEHAVIORS = [...EXPOSURE_CHOICES, 'replace outfit', 'topless', 'bottomless', 'topless and barefoot', 'hosiery only', 'heels only', 'jewelry only'];
+export const COVERAGE_BEHAVIORS = [...EXPOSURE_CHOICES, 'replace outfit', 'almost nude', 'topless', 'bottomless', 'topless and barefoot', 'hosiery only', 'heels only', 'jewelry only'];
 
 // Some coverage behaviors describe an appearance and can combine with a
 // garment state (for example, wet fabric with an unbuttoned shirt). Others
@@ -13,7 +13,7 @@ export const COVERAGE_BEHAVIORS = [...EXPOSURE_CHOICES, 'replace outfit', 'tople
 // contradict the coverage selection.
 const STATE_CONTROLLING_COVERAGE = new Set([
   'lingerie showing', 'lingerie only', 'open or shifted outfit', 'partially nude',
-  'nude', 'replace outfit', 'topless', 'bottomless', 'topless and barefoot',
+  'nude', 'replace outfit', 'almost nude', 'topless', 'bottomless', 'topless and barefoot',
   'hosiery only', 'heels only', 'jewelry only',
 ]);
 export const coverageControlsClothingState = wardrobe => STATE_CONTROLLING_COVERAGE.has(wardrobeNudity(wardrobe).mode);
@@ -65,8 +65,8 @@ export function wardrobeNudity(wardrobe = {}) {
     mode, selection, direction: direction + (["lingerie showing", "lingerie only"].includes(mode) && wardrobe.underwear && wardrobe.underwear !== "none" ? `, ${wardrobe.underwear}` : ""),
     level: { "use selected outfit": 0, "slightly revealing": 15, "revealing outfit": 40,
       "lingerie showing": 35, "lingerie only": 50, "open or shifted outfit": 60, "partially nude": 60, nude: 100, "replace outfit":40, topless:60, bottomless:60,
-      'topless and barefoot':60, 'hosiery only':100, 'heels only':100, 'jewelry only':100 }[mode],
-    suppressClothing: ["nude", "replace outfit", 'hosiery only', 'heels only', 'jewelry only'].includes(mode),
+      'topless and barefoot':60, 'almost nude':85, 'hosiery only':100, 'heels only':100, 'jewelry only':100 }[mode],
+    suppressClothing: ["nude", "replace outfit", 'almost nude', 'hosiery only', 'heels only', 'jewelry only'].includes(mode),
     removeUpper: ["topless", 'topless and barefoot'].includes(mode), removeLower: mode === "bottomless",
     keepLingerie: mode === "open or shifted outfit",
   };

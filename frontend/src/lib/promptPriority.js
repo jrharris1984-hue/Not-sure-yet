@@ -28,12 +28,14 @@ const MUST_FIELDS = new Set([
   "pose.focus",
   "scenario.cast_size",
   "scenario.acts",
+  "scenario.explicit_level",
 ]);
 
 const IMPORTANT_FIELDS = new Set([
   "identity.ethnicity",
   "physique.height",
   "physique.curves",
+  "physique.exaggeration",
   "physique.bust",
   "physique.bust_shape",
   "physique.bust_scale",
@@ -107,6 +109,8 @@ function literalRequirement(section, field, value, locked = false) {
   if (key === "physique.curves") {
     if (numeric > 85) return "pronounced feminine curves";
     if (numeric > 60) return "curved feminine silhouette";
+    if (numeric > 35) return "softly defined feminine curves";
+    if (numeric > 0) return "subtle feminine curves";
     return locked ? "moderate natural curves" : "";
   }
   if (key === "physique.exaggeration") {
@@ -121,9 +125,9 @@ function literalRequirement(section, field, value, locked = false) {
     return locked ? "natural non-glossy skin" : "";
   }
   if (key === "scenario.explicit_level") {
-    if (numeric >= 85) return "extreme explicit intensity";
-    if (numeric >= 65) return "high explicit intensity";
-    if (numeric > 40) return "explicit adult intensity";
+    if (numeric >= 85) return "extreme depraved XXX hardcore, uncensored graphic pornographic scene";
+    if (numeric >= 65) return "hardcore explicit adult scene, uncensored NSFW";
+    if (numeric > 20) return "explicit adult content, NSFW";
     return "";
   }
   if (key === "identity.age") return `${display}-year-old adult`;
