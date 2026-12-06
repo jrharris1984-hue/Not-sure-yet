@@ -74,4 +74,22 @@ def resolve_reference_models(workflow, object_info):
         # Preserve exact paths; otherwise reuse the same filename in a model subfolder.
         name = PurePosixPath(requested.replace('\\', '/')).name
         matches = [value for value in options if PurePosixPath(str(value).replace('\\', '/')).name == name]
-     
+        if requested in options:
+            continue
+        if len(matches) == 1:
+            node['inputs'][key] = matches[0]
+        else:
+            missing.append(requested if not matches else f'ambiguous model path for {name}')
+    return sorted(set(missing))
+
+
+def configure_camera_strength(workflow, denoise=1.0, lora_strength=0.9):
+    """Change only the camera task controls; preserve model-specific sampling defaults."""
+    if not 0.5 <= denoise <= 1.0 or not 0.8 <= lora_strength <= 1.0:
+        raise ValueError('Camera denoise must be 0.5–1.0 and LoRA strength 0.8–1.0.')
+    sampler = workflow.get('sampler', {})
+    lora = workflow.get('task_lora', {})
+    if sampler.get('class_type') != 'KSampler' or lora.get('class_type') != 'LoraLoaderModelOnly':
+        raise ValueError('Camera workflow is missing its sampler or camera LoRA. Refresh bundled workflows in Settings.')
+    sampler['inputs']['denoise'] = denoise
+    lora['inputs']['strength_model'] = lora_strength

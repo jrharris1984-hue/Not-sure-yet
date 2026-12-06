@@ -77,4 +77,6 @@ export function preserveGeneralSelections(result, subjects = []) {
   if (!appearances.length && !shared.length) return result;
   const clauses = [...appearances, ...shared].join("; ");
   // Keep selected appearance in a tail clause so the priority pass can budget it.
-  const positive = [String(result.positive || "").trim(), clauses]
+  const positive = [String(result.positive || "").trim(), clauses].filter(Boolean).join("; ");
+  return { ...result, positive, promptWords: positive.split(/\s+/).filter(Boolean).length };
+}
