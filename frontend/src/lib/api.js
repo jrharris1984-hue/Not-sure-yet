@@ -155,6 +155,7 @@ export const endpoints = {
   aiSceneDraft: (text) => api.post("/ai/scene-draft", { text }).then((r) => r.data),
   aiSceneIdea: (selectedContext, currentDirection = "", workflowName = "", selectedControls = {}, availableChoices = {}) =>
     api.post("/ai/scene-idea", { selected_context: selectedContext, current_direction: currentDirection, workflow_name: workflowName, selected_controls: selectedControls, available_choices: availableChoices }, { timeout: 130000 }).then((r) => r.data),
+  aiShootScenes: (body) => api.post("/ai/shoot-scenes", body, { timeout: 600000 }).then((r) => r.data),
   aiCharacterPreset: (description, catalog) =>
     api.post("/ai/character-preset", { description, catalog }).then((r) => r.data),
   aiRefine: (dna, instruction) => api.post("/ai/refine", { dna, instruction }).then((r) => r.data),

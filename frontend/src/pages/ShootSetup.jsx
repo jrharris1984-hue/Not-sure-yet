@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Camera, ChevronLeft, Loader2, Play, Shuffle } from "lucide-react";
+import { Camera, ChevronLeft, Loader2, Play, Shuffle, Sparkles } from "lucide-react";
 import { endpoints } from "@/lib/api";
 import { SECTIONS } from "@/lib/dna";
 import { samplePoses, cycleOutfits } from "@/lib/posePacks";
@@ -13,15 +13,49 @@ import { resolveBuilderControls } from "@/lib/builderControlResolution";
 import { shootFrameDna } from "@/lib/shootFrames";
 import { likenessOverrides, likenessTriggerText } from "@/components/LikenessLoraPanel";
 import { sharedPoseGroups, usePromptCatalog } from "@/lib/promptCatalog";
+import { catalogSections } from "@/lib/promptCatalog";
+import { SHOT_CATALOG } from "@/lib/shootPlanner";
 
 const POSE_SECTION = SECTIONS.find(section => section.key === "pose");
 const POSE_FIELD = POSE_SECTION?.fields.find(field => field.key === "action");
-const WARDROBE_FIELD = SECTIONS.find(section => section.key === "wardrobe")?.fields.find(field => field.key === "outfit_preset");
 const CAMERA_FIELD = SECTIONS.find(section => section.key === "camera")?.fields.find(field => field.key === "angle");
 const ALL_POSES = POSE_FIELD?.groups.flatMap(group => group.options) || [];
-const OUTFIT_GROUPS = WARDROBE_FIELD?.groups || [];
 const CAMERA_ANGLES = CAMERA_FIELD?.options || [];
 const EMPTY_SUBJECTS = [];
+
+function libraryField(sections, sectionKey, fieldKey) {
+  return sections.find(section => section.key === sectionKey)?.fields.find(field => field.key === fieldKey);
+}
+
+function fieldOptions(field) {
+  return field?.groups?.flatMap(group => group.options) || field?.options || [];
+}
+
+function shootPlanCatalog(sections) {
+  const fieldMap = {
+    pose_action: ["pose", "action"], framing: ["pose", "distance"], view: ["pose", "angle"],
+    camera_height: ["camera", "angle"], lens: ["camera", "lens"], expression: ["face", "expression"],
+    outfit_preset: ["wardrobe", "outfit_preset"], outfit_color: ["wardrobe", "garment_color"],
+    lighting_source: ["lighting", "source"], lighting_temperature: ["lighting", "color_temp"],
+    environment: ["scene", "environment"],
+  };
+  return Object.fromEntries(Object.entries(fieldMap).map(([key, [section, field]]) => {
+    const options = fieldOptions(libraryField(sections, section, field));
+    return [key, options.length ? options : (SHOT_CATALOG[key] || [])];
+  }));
+}
+
+function clearSavedSceneForVariation(dna = {}) {
+  return {
+    ...dna,
+    scene: { ...(dna.scene || {}), environment: "", background: "", indoor_outdoor: "", era: "", props: "" },
+    lighting: { ...(dna.lighting || {}), source: "", color_temp: "", direction: "", style: "", mood: "" },
+    custom_scene_frame: {
+      ...(dna.custom_scene_frame || {}), custom_setting: "", custom_activity: "", custom_stage: "",
+      custom_worn: "", custom_contact: "", custom_mood: "",
+    },
+  };
+}
 
 function loadShootDraft(characterId) {
   if (!characterId) return null;
@@ -38,6 +72,13 @@ export default function ShootSetup() {
   const { characterId } = useParams();
   const navigate = useNavigate();
   const promptCatalog = usePromptCatalog();
+  const promptSections = useMemo(() => catalogSections(SECTIONS, promptCatalog), [promptCatalog]);
+  const outfitPresetField = libraryField(promptSections, "wardrobe", "outfit_preset");
+  const outfitGroups = outfitPresetField?.groups?.length
+    ? outfitPresetField.groups
+    : [{ name: "Prompt library outfits", options: fieldOptions(outfitPresetField) }];
+  const physiqueSection = promptSections.find(section => section.key === "physique");
+  const planCatalog = useMemo(() => shootPlanCatalog(promptSections), [promptSections]);
   const shootNavigation = useRef(null);
   const continuityLoaded = useRef(false);
   const previousCharacterId = useRef(characterId);
@@ -77,6 +118,11 @@ export default function ShootSetup() {
   const [selectedPoses, setSelectedPoses] = useState(() => initialDraft?.selectedPoses || []);
   const [cameraMode, setCameraMode] = useState(() => initialDraft?.cameraMode || "random");
   const [selectedCameraAngles, setSelectedCameraAngles] = useState(() => initialDraft?.selectedCameraAngles || []);
+  const [physiqueOverrides, setPhysiqueOverrides] = useState(() => initialDraft?.physiqueOverrides || {});
+  const [shootBrief, setShootBrief] = useState(() => initialDraft?.shootBrief || "");
+  const [aiSuggestions, setAiSuggestions] = useState(() => initialDraft?.aiSuggestions || null);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiError, setAiError] = useState("");
   const [showAllPrompts, setShowAllPrompts] = useState(false);
   const selectedSubjects = character?.subjects || EMPTY_SUBJECTS;
   const castCount = selectedSubjects.length || 1;
@@ -121,6 +167,10 @@ export default function ShootSetup() {
     setSelectedPoses(draft?.selectedPoses || []);
     setCameraMode(draft?.cameraMode || "random");
     setSelectedCameraAngles(draft?.selectedCameraAngles || []);
+    setPhysiqueOverrides(draft?.physiqueOverrides || {});
+    setShootBrief(draft?.shootBrief || "");
+    setAiSuggestions(draft?.aiSuggestions || null);
+    setAiError("");
   }, [characterId]);
 
   useEffect(() => {
@@ -128,9 +178,10 @@ export default function ShootSetup() {
       window.sessionStorage.setItem(draftKey, JSON.stringify({
         version: 1, step, identityMode, workflowId, loraOverrides, seedMode, baseSeed,
         lockScenario, photoCount, outfitPreset, outfit, name, poseMode, selectedPoses, cameraMode, selectedCameraAngles,
+        physiqueOverrides, shootBrief, aiSuggestions,
       }));
     } catch { /* Keep the in-memory shoot usable when browser storage is unavailable. */ }
-  }, [draftKey, step, identityMode, workflowId, loraOverrides, seedMode, baseSeed, lockScenario, photoCount, outfitPreset, outfit, name, poseMode, selectedPoses, cameraMode, selectedCameraAngles]);
+  }, [draftKey, step, identityMode, workflowId, loraOverrides, seedMode, baseSeed, lockScenario, photoCount, outfitPreset, outfit, name, poseMode, selectedPoses, cameraMode, selectedCameraAngles, physiqueOverrides, shootBrief, aiSuggestions]);
 
   const poseAssignments = useMemo(() => samplePoses({
     mode: poseMode,
@@ -154,38 +205,47 @@ export default function ShootSetup() {
   const previewFrames = useMemo(() => poseAssignments.map((poseAction, index) => {
     const cameraAngle = cameraAssignments[index] || "";
     const outfitOverrides = outfitAssignments[index] || {};
+    const sceneSuggestion = aiSuggestions?.[index] || null;
+    const sceneDirection = sceneSuggestion?.direction || "";
     const faceOverrides = {};
     const baseDna = selectedSubjects[0]?.dna || character?.dna || {};
-    const frameDna = shootFrameDna(baseDna, {
+    const rawFrameDna = shootFrameDna(baseDna, {
       poseAction,
       outfitPreset: outfitOverrides.outfit_preset,
       faceOverrides,
       wardrobeOverrides: outfitOverrides,
       poseOverrides: {},
       cameraOverrides: cameraAngle ? { angle: cameraAngle } : {},
+      physiqueOverrides,
       lightingOverrides: {},
       sceneOverrides: {},
       lockScenario,
     });
+    const frameDna = sceneDirection ? clearSavedSceneForVariation(rawFrameDna) : rawFrameDna;
     const subjects = selectedSubjects.map((subject, subjectIndex) => ({
       ...subject,
-      dna: subjectIndex === 0 ? frameDna : shootFrameDna(subject?.dna || {}, {
-        poseAction,
-        outfitPreset: outfitOverrides.outfit_preset,
-        faceOverrides,
-        wardrobeOverrides: outfitOverrides,
-        poseOverrides: {},
-        cameraOverrides: cameraAngle ? { angle: cameraAngle } : {},
-        lightingOverrides: {},
-        sceneOverrides: {},
-        lockScenario,
-      }),
+      dna: subjectIndex === 0 ? frameDna : (() => {
+        const otherFrameDna = shootFrameDna(subject?.dna || {}, {
+          poseAction,
+          outfitPreset: outfitOverrides.outfit_preset,
+          faceOverrides,
+          wardrobeOverrides: outfitOverrides,
+          poseOverrides: {},
+          cameraOverrides: cameraAngle ? { angle: cameraAngle } : {},
+          physiqueOverrides,
+          lightingOverrides: {},
+          sceneOverrides: {},
+          lockScenario,
+        });
+        return sceneDirection ? clearSavedSceneForVariation(otherFrameDna) : otherFrameDna;
+      })(),
     }));
     const compiled = workflow ? compileModelPrompts({
       promptStyle: workflow.prompt_style,
       workflowKind: workflow.kind,
       workflowName: workflow.name,
-      promptFormat: ["compact", "ollama"].includes(settings?.builder_prompt_format) ? "compact" : "detailed",
+      promptFormat: sceneDirection || settings?.builder_prompt_format === "scene" ? "scene"
+        : ["compact", "ollama"].includes(settings?.builder_prompt_format) ? "compact" : "detailed",
       dna: frameDna,
       subjects,
       isMulti: subjects.length > 1,
@@ -193,6 +253,7 @@ export default function ShootSetup() {
       raunch: character?.raunch || 0,
       fieldLocks: character?.field_locks || {},
       sectionLocks: character?.locks || {},
+      storyDirection: sceneDirection,
     }) : null;
     const controlNotes = resolveBuilderControls(frameDna).notes.map(note => note.text);
     const promptPositive = compiled ? [
@@ -203,6 +264,8 @@ export default function ShootSetup() {
     ].filter(Boolean).join(". ") : "";
     return {
       pose_action: poseAction,
+      scene_direction: sceneDirection,
+      scene_title: sceneSuggestion?.title || "",
       camera_overrides: cameraAngle ? { angle: cameraAngle } : {},
       outfit_overrides: outfitOverrides,
       face_overrides: faceOverrides,
@@ -211,7 +274,48 @@ export default function ShootSetup() {
       prompt_negative: compiled?.negative || "",
       edit_instruction: identityMode === "reference" ? shootReferenceInstruction(promptPositive) : "",
     };
-  }), [poseAssignments, cameraAssignments, outfitAssignments, selectedSubjects, character, workflow, settings?.builder_prompt_format, promptCatalog, lockScenario, identityMode, likenessPrompt]);
+  }), [poseAssignments, cameraAssignments, outfitAssignments, selectedSubjects, character, workflow, settings?.builder_prompt_format, promptCatalog, lockScenario, identityMode, likenessPrompt, physiqueOverrides, aiSuggestions]);
+
+  const draftSceneVariations = async () => {
+    if (settings?.ai_provider !== "ollama") {
+      setAiError("Select Local Ollama in Settings → AI Assist to draft shoot scenes.");
+      return;
+    }
+    setAiBusy(true);
+    setAiError("");
+    try {
+      const currentScenes = aiSuggestions || [];
+      const result = await endpoints.aiShootScenes({
+        character_id: characterId,
+        workflow_name: workflow?.name || "",
+        brief: shootBrief,
+        frames: previewFrames.map((frame, index) => ({
+          index: index + 1,
+          pose_action: frame.pose_action || "",
+          camera_angle: frame.camera_overrides?.angle || "",
+          outfit: frame.outfit_overrides?.outfit_preset || outfitDescription || savedOutfit || "character's saved outfit",
+          title: currentScenes[index]?.title || "",
+          direction: currentScenes[index]?.direction || "",
+          location: currentScenes[index]?.location || "",
+          background: currentScenes[index]?.background || "",
+          moment: currentScenes[index]?.moment || "",
+          lighting: currentScenes[index]?.lighting || "",
+          mood: currentScenes[index]?.mood || "",
+          locked: !!currentScenes[index]?.locked,
+        })),
+      });
+      if (!Array.isArray(result.scenes) || result.scenes.length !== count) throw new Error("Ollama returned an incomplete scene plan.");
+      setAiSuggestions(result.scenes);
+      toast.success(`Drafted ${result.scenes.length} varied scene directions`);
+    } catch (error) {
+      setAiError(error?.response?.data?.detail || error.message || "Ollama could not draft the scene plan.");
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
+  const updateSceneSuggestion = (index, patch) => setAiSuggestions(current => (current || []).map((scene, sceneIndex) =>
+    sceneIndex === index ? { ...scene, ...patch } : scene));
 
   const createShoot = useMutation({
     mutationFn: () => endpoints.createShoot({
@@ -253,7 +357,10 @@ export default function ShootSetup() {
   };
   const goNext = () => goStep(sections[Math.min(activeStepIndex + 1, sections.length - 1)].key);
   const goPrevious = () => goStep(sections[Math.max(activeStepIndex - 1, 0)].key);
-  const canStart = !createShoot.isPending && !!workflowId && !contextLoading && !contextError && continuityLoaded.current && (poseMode !== "manual" || selectedPoses.length > 0) && (cameraMode !== "manual" || selectedCameraAngles.length > 0);
+  const canStart = !createShoot.isPending && !aiBusy && !!workflowId && !contextLoading && !contextError && continuityLoaded.current
+    && (poseMode !== "manual" || selectedPoses.length > 0)
+    && (cameraMode !== "manual" || selectedCameraAngles.length > 0)
+    && (!aiSuggestions || (aiSuggestions.length === count && aiSuggestions.every(scene => String(scene.direction || "").trim())));
 
   if (characterLoading) return <div className="p-8 text-zinc-400">Loading character…</div>;
   if (!character) return <div className="p-8 text-zinc-400">Character not found. <Link to="/" className="underline">Back</Link></div>;
@@ -286,14 +393,14 @@ export default function ShootSetup() {
         <div><h2 className="font-display text-xl font-bold">Set up your batch</h2><p className="mt-1 text-sm text-zinc-400">One setup applies across the whole shoot. You can review pose assignments before it starts.</p></div>
         <label className="block space-y-2" htmlFor="shoot-photo-count">
           <span className="flex items-center justify-between text-sm font-semibold"><span>Number of photos</span><output className="text-cyan-200" htmlFor="shoot-photo-count">{count}</output></span>
-          <input id="shoot-photo-count" data-testid="shoot-photo-count" type="range" min="10" max="50" step="1" value={photoCount} onChange={event => setPhotoCount(Number(event.target.value))} className="w-full accent-cyan-300" />
+          <input id="shoot-photo-count" data-testid="shoot-photo-count" type="range" min="10" max="50" step="1" value={photoCount} onChange={event => { setPhotoCount(Number(event.target.value)); setAiSuggestions(null); setAiError(""); }} className="w-full accent-cyan-300" />
           <span className="flex justify-between text-xs text-zinc-500"><span>10</span><span>50</span></span>
         </label>
         <div className="space-y-2" data-testid="shoot-outfit-section">
           <label className="block space-y-2" htmlFor="shoot-outfit-preset"><span className="text-sm font-semibold">Choose an outfit</span>
             <select id="shoot-outfit-preset" data-testid="shoot-outfit-preset" value={outfitPreset} onChange={event => setOutfitPreset(event.target.value)} className="min-h-12 w-full rounded-lg border hairline bg-elevated px-3 text-base text-zinc-100">
               <option value="">Use the character’s saved outfit</option>
-              {OUTFIT_GROUPS.map(group => <optgroup key={group.name} label={group.name}>{group.options.map(option => <option key={option} value={option}>{option}</option>)}</optgroup>)}
+              {outfitGroups.map(group => <optgroup key={group.name} label={group.name}>{group.options.map(option => <option key={option} value={option}>{option}</option>)}</optgroup>)}
             </select>
           </label>
           <label className="block space-y-2" htmlFor="shoot-outfit"><span className="text-sm font-semibold">Customize the outfit <span className="font-normal text-zinc-500">(optional)</span></span>
@@ -301,6 +408,22 @@ export default function ShootSetup() {
             <span className="block text-xs text-zinc-500">The chosen outfit and custom details apply to all {count} photos.</span>
           </label>
         </div>
+        <section className="rounded-xl border border-violet-400/30 bg-violet-950/15 p-3 sm:p-4 space-y-3" aria-label="Ollama scene variations" data-testid="shoot-scene-director">
+          <div className="flex items-start gap-2">
+            <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-violet-300" />
+            <div><h3 className="font-semibold">Give every photo a different scene</h3><p className="mt-1 text-sm text-zinc-400">Ollama can create a fresh location, background, story moment, lighting and mood for each image. Your person, selected outfit, pose and camera stay fixed.</p></div>
+          </div>
+          <label className="block space-y-1" htmlFor="shoot-scene-brief"><span className="text-sm font-medium">Scene idea <span className="text-zinc-500">(optional)</span></span>
+            <textarea id="shoot-scene-brief" data-testid="shoot-scene-brief" value={shootBrief} onChange={event => setShootBrief(event.target.value)} rows="2" maxLength="3000" placeholder="Example: a polished boudoir editorial that moves through a boutique hotel suite, dressing room, and city balcony." className="w-full resize-y rounded-lg border hairline bg-elevated p-3 text-base text-zinc-100 placeholder:text-zinc-500" />
+          </label>
+          {settings?.ai_provider !== "ollama" && <p className="text-xs text-amber-200">Choose Local Ollama in Settings → AI Assist to draft scene variations.</p>}
+          {aiSuggestions?.length === count && <p className="text-xs text-emerald-200">{aiSuggestions.length} scene directions ready. Review and lock any you want to keep before rendering.</p>}
+          {aiError && <p role="alert" className="text-sm text-amber-200">{aiError}</p>}
+          <button type="button" data-testid="shoot-draft-scenes" onClick={draftSceneVariations} disabled={aiBusy || settings?.ai_provider !== "ollama" || !!aiSuggestions?.length && aiSuggestions.every(scene => scene.locked)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-violet-300/40 bg-violet-400/10 px-3 py-2 text-sm font-semibold text-violet-100 disabled:opacity-40">
+            {aiBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+            {aiBusy ? "Drafting scene variations…" : aiSuggestions?.length ? "Regenerate unlocked scenes" : `Draft ${count} unique scenes`}
+          </button>
+        </section>
         <label className="block space-y-2" htmlFor="shoot-name"><span className="text-sm font-semibold">Shoot name <span className="font-normal text-zinc-500">(optional)</span></span>
           <input id="shoot-name" value={name} onChange={event => setName(event.target.value)} maxLength="120" placeholder={`${character.name || "Character"} · ${count} photos`} className="min-h-11 w-full rounded-lg border hairline bg-elevated px-3 text-base text-zinc-100 placeholder:text-zinc-500" />
         </label>
@@ -352,7 +475,8 @@ export default function ShootSetup() {
           <div className="col-span-2 rounded-lg bg-elevated p-3"><dt className="text-xs text-zinc-500">Camera angles</dt><dd className="mt-1 font-semibold">{cameraMode === "random" ? "Automatic variation" : `${selectedCameraAngles.length} selected`}</dd></div>
           <div className="col-span-2 rounded-lg bg-elevated p-3"><dt className="text-xs text-zinc-500">Workflow</dt><dd className="mt-1">{workflow?.name || "Select an image workflow in Setup"}</dd></div>
         </dl>
-        <details className="rounded-lg border hairline p-3"><summary className="cursor-pointer text-sm font-semibold">Preview all {count} pose and camera assignments</summary><ol className="mt-3 max-h-80 space-y-1 overflow-y-auto">{previewFrames.map((frame, index) => <li key={index} className="rounded-md bg-elevated p-2 text-sm"><span className="mr-2 text-xs text-zinc-500">{index + 1}.</span>{frame.pose_action || "Pose prompt unavailable"}<span className="mt-1 block text-xs text-zinc-400">Camera: {frame.camera_overrides?.angle || "character default"}</span></li>)}</ol></details>
+        <details className="rounded-lg border hairline p-3"><summary className="cursor-pointer text-sm font-semibold">Preview all {count} pose, camera and scene assignments</summary><ol className="mt-3 max-h-80 space-y-2 overflow-y-auto">{previewFrames.map((frame, index) => <li key={index} className="rounded-md bg-elevated p-2 text-sm"><span className="mr-2 text-xs text-zinc-500">{index + 1}.</span>{frame.pose_action || "Pose prompt unavailable"}<span className="mt-1 block text-xs text-zinc-400">Camera: {frame.camera_overrides?.angle || "character default"}</span>{frame.scene_direction && <span className="mt-1 block text-xs text-violet-200">{frame.scene_title && <strong>{frame.scene_title}: </strong>}{frame.scene_direction}</span>}</li>)}</ol></details>
+        {aiSuggestions?.length === count && <details className="rounded-lg border border-violet-400/30 p-3" data-testid="shoot-scene-review"><summary className="cursor-pointer text-sm font-semibold">Review and lock {count} scene directions</summary><ol className="mt-3 max-h-[34rem] space-y-3 overflow-y-auto">{aiSuggestions.map((scene, index) => <li key={`${scene.index || index}-${scene.title || "scene"}`} className="rounded-lg border hairline bg-elevated p-3"><div className="flex items-start justify-between gap-3"><div><span className="text-xs text-zinc-500">Photo {index + 1}</span><h3 className="font-semibold text-violet-100">{scene.title || scene.location || `Scene ${index + 1}`}</h3></div><label className="inline-flex min-h-9 items-center gap-2 text-xs text-zinc-300"><input type="checkbox" checked={!!scene.locked} onChange={event => updateSceneSuggestion(index, { locked: event.target.checked })} aria-label={`Lock scene ${index + 1}`} />Lock</label></div><textarea aria-label={`Scene direction ${index + 1}`} value={scene.direction || ""} onChange={event => updateSceneSuggestion(index, { direction: event.target.value, locked: true })} rows="3" maxLength="600" className="mt-2 w-full resize-y rounded-lg border hairline bg-zinc-950/50 p-2 text-sm text-zinc-100" /><p className="mt-1 text-xs text-zinc-500">Pose: {previewFrames[index]?.pose_action || "saved pose"} · Camera: {previewFrames[index]?.camera_overrides?.angle || "saved camera"}</p></li>)}</ol></details>}
         <button type="button" onClick={() => createShoot.mutate()} disabled={!canStart} data-testid="btn-start-shoot" className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-emerald-400 px-4 py-3 text-base font-semibold text-black hover:bg-emerald-300 disabled:opacity-40">
           {createShoot.isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Play className="h-5 w-5" />} Start shoot · {count} photos
         </button>
