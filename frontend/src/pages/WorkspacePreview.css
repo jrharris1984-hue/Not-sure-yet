@@ -77,3 +77,19 @@
 @media(max-width:767px) { .wp-random-starter-options { grid-template-columns:1fr; } .wp-person-switch { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); } .wp-person-switch>span { grid-column:1/-1; }.wp-person-switch button { min-width:0; } }
 @media(min-width:768px) { .wp-dialog .camera-orbit-directions { grid-template-columns:repeat(4,minmax(0,1fr)); } }
 @media(max-width:767px) { .wp-smart-shoot { padding:12px; }.wp-smart-shoot-controls { grid-template-columns:1fr; }.wp-smart-shoot-plan li { align-items:flex-start; flex-wrap:wrap; }.wp-smart-shoot-shot-actions { margin-left:auto; }.wp-smart-shoot-actions { align-items:flex-start; flex-wrap:wrap; } }
+
+/* Mobile Lite: keep the first choices visible and make deeper controls deliberate. */
+.wp-lite-disclosure-body { display:grid; gap:16px; padding-top:12px; }
+.wp-lite-disclosure > summary { min-height:48px; display:flex; align-items:center; font-weight:600; color:#e1e6ec; }
+.wp-lite-essentials { display:grid; gap:0; padding:8px 14px; border:1px solid var(--wp-line); border-radius:14px; background:var(--wp-surface); }
+.wp-lite-essentials .wp-detail-row:last-child { border-bottom:0; }
+.wp-browse-outfits { align-self:stretch; width:100%; }
+@media(max-width:767px) {
+  .workspace-preview-mobile-lite .wp-step-heading { margin-bottom:18px; }
+  .workspace-preview-mobile-lite .wp-more-details { padding-top:4px; }
+  .workspace-preview-mobile-lite .wp-lite-disclosure > summary { padding:6px 12px; border:1px solid var(--wp-line); border-radius:12px; background:#1a2028; }
+  .workspace-preview-mobile-lite .wp-lite-idea,
+  .workspace-preview-mobile-lite .wp-lite-random { margin:8px 0; }
+  .workspace-preview-mobile-lite .wp-random-starter { margin:12px 0 0; padding:14px; }
+  .workspace-preview-mobile-lite .wp-block { gap:14px; }
+}

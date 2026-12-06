@@ -42,7 +42,7 @@ function NewCharacterEntry() {
     && new URLSearchParams(location.search).get("advanced") !== "1"
     && !location.state
   );
-  if (mobileLiteEntry) return <Navigate to="/create/guided?start=build" replace />;
+  if (mobileLiteEntry) return <Navigate to="/create/guided?start=build&lite=1" replace />;
   return <Builder />;
 }
 
