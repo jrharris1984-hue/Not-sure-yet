@@ -1,11 +1,11 @@
 import LearningComparison from '@/pages/LearningComparison';
 import ImageToolRoute from "@/pages/ImageToolRoute";
-import { useEffect, lazy, Suspense } from "react";
+import { useEffect, lazy, Suspense, useState } from "react";
 import { endpoints } from "@/lib/api";
 import { setPromptCatalog } from "@/lib/promptCatalog";
 import PromptLibraryEditor from "@/pages/PromptLibraryEditor";
 import "@/App.css";
-import { BrowserRouter, Routes, Route, Navigate, useParams } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from "react-router-dom";
 import { Toaster } from "sonner";
 import AppShell from "@/components/AppShell";
 import Library from "@/pages/Library";
@@ -30,6 +30,20 @@ function LegacyStudioRedirect() {
   const path = id ? `/character/${id}${section ? `/s/${section}` : ""}` : `/character/new${section ? `/s/${section}` : ""}`;
   const destination = mode === "standard" ? path : `${path}?mode=${encodeURIComponent(mode)}`;
   return <Navigate to={destination} replace />;
+}
+
+function NewCharacterEntry() {
+  const location = useLocation();
+  // Pick the entry mode once, so rotating or resizing during a draft never
+  // redirects the user or discards work. Existing route state stays in the full editor.
+  const [mobileLiteEntry] = useState(() =>
+    typeof window !== "undefined"
+    && window.matchMedia?.("(max-width: 767px)").matches
+    && new URLSearchParams(location.search).get("advanced") !== "1"
+    && !location.state
+  );
+  if (mobileLiteEntry) return <Navigate to="/create/guided?start=build" replace />;
+  return <Builder />;
 }
 
 const StudioWorkspace = lazy(() => import("@/pages/StudioWorkspace"));
@@ -62,7 +76,7 @@ function App() {
             <Route path="/studio/:studio/:id" element={<LegacyStudioRedirect />} />
             <Route path="/studio/:studio/s/:section" element={<LegacyStudioRedirect />} />
             <Route path="/studio/:studio" element={<LegacyStudioRedirect />} />
-            <Route path="/character/new" element={<Builder />} />
+            <Route path="/character/new" element={<NewCharacterEntry />} />
             <Route path="/character/new/s/:section" element={<Builder />} />
             <Route path="/character/:id" element={<Builder />} />
             <Route path="/character/:id/s/:section" element={<Builder />} />
