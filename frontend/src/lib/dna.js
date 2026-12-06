@@ -1468,7 +1468,16 @@ function _veniceSubjectBlock(dna = {}, opts = {}) {
     feetActive && "human feet with coherent ankles, heel and arch, exactly five distinct toes per foot",
   ]);
 
-  const kinkStr = "";
+  const kn = dna.kink || {};
+  const kinkAny = field => {
+    const value = kn[field];
+    if (Array.isArray(value)) return value.filter(Boolean).map(item => expandPrompt("kink", field, item, { raunch })).join(", ");
+    return value ? expandPrompt("kink", field, value, { raunch }) : "";
+  };
+  const kinkStr = join([
+    kinkAny("restraint"), kinkAny("gag"), kinkAny("marks"), kinkAny("sensation"),
+    kinkAny("orgasm_control"), kinkAny("power_dynamic"), kinkAny("group_kink"), kinkAny("humiliation"),
+  ]);
 
   // -------- Watersports --------
   const ws = dna.watersports || {};

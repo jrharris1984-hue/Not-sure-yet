@@ -288,7 +288,7 @@ export function physiqueKeywords(keywords, field, dna = {}) {
 }
 
 export function catalogDna(dna = {}, config = catalog, preserveSelections = false) {
-  const result = {...dna,kink:{}};
+  const result = {...dna,kink:dna.kink || {}};
   if (preserveSelections) result._catalogSelections = {};
   for (const section of config.sections) {
     if (section.key==='kink' || !dna[section.key]) continue;

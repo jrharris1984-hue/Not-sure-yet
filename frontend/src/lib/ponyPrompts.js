@@ -489,7 +489,16 @@ function _ponySubjectBlock(dna = {}, opts = {}) {
     feetActive && w("five_toes, toenails, sole, heel, arch, ankle, human_feet, correct_foot_anatomy", 1.3),
   ]);
 
-  const kinkStr = "";
+  const kn = dna.kink || {};
+  const kinkAny = field => {
+    const value = kn[field];
+    if (Array.isArray(value)) return value.filter(Boolean).map(item => tag("kink", field, item)).join(", ");
+    return value ? tag("kink", field, value) : "";
+  };
+  const kinkStr = join([
+    kinkAny("restraint"), kinkAny("gag"), kinkAny("marks"), kinkAny("sensation"),
+    kinkAny("orgasm_control"), kinkAny("power_dynamic"), kinkAny("group_kink"), kinkAny("humiliation"),
+  ]);
 
   const ws = dna.watersports || {};
   const wsHasAny = ws.source && ws.source !== "none";

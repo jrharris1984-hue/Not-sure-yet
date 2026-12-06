@@ -29,6 +29,7 @@ import { buildPromptPriorityPlan, emptyPromptPriorityPlan, prioritizePrompt, req
 import { implantVisualPrompt } from "@/lib/implantVisualScale";
 import { wardrobeNudity, withCoveragePrompt } from "@/lib/wardrobeNudity";
 import { physiqueDetailPrompt } from "@/lib/physiqueDetails";
+import { qwenEditChangeScope } from "./qwenReferenceEdit";
 
 const ZIMAGE_NEGATIVE = [
   "low quality, blurry, out of focus, jpeg artifacts, oversharpened",
@@ -1001,14 +1002,26 @@ export function buildZImagePrompts({
 export function buildQwenEditPrompts({ instruction = "", preserveUnmentioned = true } = {}) {
   const request = clean(instruction);
   if (!request) return { positive: "", negative: "" };
+  const requestedChanges = qwenEditChangeScope(request);
+  const preservedDetails = [
+    "the subject's identity, age and hairstyle",
+    !requestedChanges.body && "body proportions",
+    !requestedChanges.coverage && "exact clothing, coverage and accessories",
+    "composition, lighting and background",
+  ].filter(Boolean).join(", ");
   return {
     positive: [
       `Change only the following: ${request}.`,
-      preserveUnmentioned ? "Preserve the subject's identity, age, pose, clothing, composition, lighting, background, body regions, and proportions only where they are not explicitly requested to change." : "",
+      preserveUnmentioned ? `Preserve ${preservedDetails} wherever the requested change does not require an edit.` : "",
       "Keep one connected human body. Do not add, remove, duplicate, enlarge, or relocate limbs, hands, feet, fingers, toes, torso, pelvis, or facial features unless the request explicitly requires it.",
       "Make the edit seamless, photorealistic, and consistent with the source image.",
     ].filter(Boolean).join(" "),
-    negative: "unrequested changes, identity drift, face replacement, unrequested body redesign, unrequested wardrobe change, unrequested background change, duplicated anatomy, edit seams, artifacts",
+    negative: [
+      "unrequested changes, identity drift, face replacement",
+      !requestedChanges.body && "unrequested body redesign",
+      !requestedChanges.coverage && "unrequested wardrobe change",
+      "unrequested background change, duplicated anatomy, edit seams, artifacts",
+    ].filter(Boolean).join(", "),
   };
 }
 
@@ -1238,7 +1251,7 @@ export function compileModelPrompts(options = {}) {
   }
   const castPose = resolveCastPoses(options.subjects?.length ? options.subjects : [{dna:options.dna || {}}], promptCatalog);
   options = {...options, ...(options.subjects?.length ? {subjects:castPose.subjects} : {}), dna:castPose.subjects[0]?.dna || options.dna};
-  const outfitDna = dna => ({ ...dna, kink:{}, wardrobe: resolveWardrobeMode(withCoveragePrompt(dna?.wardrobe || {}, promptCatalog)) });
+  const outfitDna = dna => ({ ...dna, wardrobe: resolveWardrobeMode(withCoveragePrompt(dna?.wardrobe || {}, promptCatalog)) });
   options = { ...options, dna: outfitDna(options.dna || {}), subjects: options.subjects?.map(subject => ({ ...subject, dna: outfitDna(subject.dna || {}) })) };
   const originalSubjects = options.subjects?.length > 1 ? options.subjects : [{dna:options.dna || options.subjects?.[0]?.dna || {}}];
   const customKeywords = originalSubjects.map((subject,index) => {
