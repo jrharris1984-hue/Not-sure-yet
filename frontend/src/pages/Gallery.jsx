@@ -9,6 +9,7 @@ import { browseGallery, galleryIsVideo, galleryModel, galleryRefreshInterval } f
 import ImageRecoveryPanel from "@/components/ImageRecoveryPanel";
 import PostGenerationActions from "@/components/PostGenerationActions";
 import { loadBodyCreationRecipe } from "@/lib/bodyCreationRecipe";
+import { publishStudioAssistantContext } from "@/lib/studioAssistantContext";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -120,6 +121,34 @@ export default function Gallery() {
   });
   const [lightbox, setLightbox] = useState(null); // render object
   const lightboxOpen = !!lightbox;
+  useEffect(() => {
+    if (!lightbox) {
+      publishStudioAssistantContext({ pathname: location.pathname, page: 'Gallery' });
+      return;
+    }
+    publishStudioAssistantContext({
+      pathname: location.pathname,
+      page: 'Gallery image review',
+      render_id: lightbox.id || '',
+      workflow_id: lightbox.workflow_id || lightbox.render_recipe?.workflow_id || '',
+      workflow: lightbox.workflow_name || '',
+      render_status: lightbox.status || '',
+      prompt_positive: String(lightbox.prompt_positive || '').slice(0, 8000),
+      prompt_negative: String(lightbox.prompt_negative || '').slice(0, 2000),
+      generation_settings: lightbox.generation_settings || {},
+      scene_review: lightbox.render_recipe?.scene_review || null,
+      alignment_review: lightbox.alignment_review ? {
+        summary: String(lightbox.alignment_review.summary || '').slice(0, 500),
+        matched: (lightbox.alignment_review.matched || []).slice(0, 12),
+        missing: (lightbox.alignment_review.missing || []).slice(0, 12),
+        uncertain: (lightbox.alignment_review.uncertain || []).slice(0, 12),
+      } : null,
+      scene_feedback: lightbox.scene_feedback ? {
+        ratings: lightbox.scene_feedback.ratings || {},
+        notes: String(lightbox.scene_feedback.notes || '').slice(0, 500),
+      } : null,
+    });
+  }, [location.pathname, lightbox]);
   useEffect(() => {
     if (!lightboxOpen) return undefined;
     const previousOverflow = document.body.style.overflow;

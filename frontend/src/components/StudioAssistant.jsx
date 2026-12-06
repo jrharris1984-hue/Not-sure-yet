@@ -17,13 +17,20 @@ export default function StudioAssistant() {
   const [error, setError] = useState('');
   const ollamaSelected = settings?.ai_provider === 'ollama';
   const activeContext = context.pathname === location.pathname ? context : {};
-  const quickPrompts = String(activeContext.page || '').toLowerCase().includes('shoot')
+  const contextPage = String(activeContext.page || '').toLowerCase();
+  const quickPrompts = contextPage.includes('gallery') && activeContext.render_id
+    ? [
+      'Compare this image with its prompt and saved scene review. What clearly matched, and what appears to be missing?',
+      'Explain the AI image review in plain language and suggest the smallest useful correction.',
+      'Use my saved rating and notes to suggest one change for the next render of this workflow.',
+    ]
+    : contextPage.includes('shoot')
     ? [
       'Review my shoot setup. Do the sample shots have clear pose, camera, outfit, and scene variety?',
       'Suggest how to make this shoot feel cohesive without repeating the same background or moment.',
       'What should I check in this shoot setup before I start rendering?',
     ]
-    : String(activeContext.page || '').toLowerCase().includes('builder')
+    : contextPage.includes('builder')
       ? [
         'Explain the current prompt in plain language and point out any selected details that may compete or be lost by this workflow.',
         'Check whether my outfit, coverage, pose, and camera selections are stated clearly in the current prompt. Tell me what is present or missing.',
