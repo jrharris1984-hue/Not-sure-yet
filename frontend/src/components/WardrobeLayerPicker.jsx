@@ -28,6 +28,7 @@ export default function WardrobeLayerPicker({value={},onChange,disabled=false}){
   };
   return <section className="wardrobe-layer-picker" aria-label="Layer-by-layer clothing controls">
     <div><strong>Adjust clothing layers</strong><p>Quickly change what remains on the character. Your garment selections stay saved.</p></div>
+    {disabled&&<p role="status" className="m-0 text-xs text-amber-200">Coverage presets are locked. Unlock the wardrobe section or Coverage control to change them.</p>}
     <div className="wardrobe-layer-options" role="group" aria-label="Layer adjustments">
       {choices.map(item=>{
         const target=coverageValue(item.key);
