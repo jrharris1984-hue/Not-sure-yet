@@ -14,6 +14,7 @@ import { shootFrameDna } from "@/lib/shootFrames";
 import { likenessOverrides, likenessTriggerText } from "@/components/LikenessLoraPanel";
 import { catalogDna, sharedPoseGroups, usePromptCatalog } from "@/lib/promptCatalog";
 import { catalogSections } from "@/lib/promptCatalog";
+import { publishStudioAssistantContext } from "@/lib/studioAssistantContext";
 
 const POSE_SECTION = SECTIONS.find(section => section.key === "pose");
 const POSE_FIELD = POSE_SECTION?.fields.find(field => field.key === "action");
@@ -287,6 +288,31 @@ export default function ShootSetup() {
       edit_instruction: identityMode === "reference" ? shootReferenceInstruction(promptPositive) : "",
     };
   }), [poseAssignments, cameraAssignments, outfitAssignments, selectedSubjects, character, workflow, settings?.builder_prompt_format, promptCatalog, lockScenario, identityMode, likenessPrompt, physiqueOverrides, aiSuggestions]);
+
+  useEffect(() => {
+    publishStudioAssistantContext({
+      pathname: window.location.pathname,
+      page: 'Shoot setup',
+      character: character?.name || '',
+      workflow: workflow?.name || '',
+      photo_count: count,
+      brief: shootBrief,
+      outfit: outfitDescription,
+      pose_mode: poseMode,
+      selected_poses: selectedPoses,
+      camera_mode: cameraMode,
+      selected_camera_angles: selectedCameraAngles,
+      prompt_library_context: shootPromptLibraryContext(
+        selectedSubjects.length ? selectedSubjects : [{ dna: character?.dna || {} }], promptCatalog, promptSections,
+      ),
+      sample_shots: previewFrames.slice(0, 5).map(frame => ({
+        pose: frame.pose_action,
+        camera: frame.camera_overrides?.angle || '',
+        outfit: frame.outfit_overrides?.outfit_preset || outfitDescription,
+        scene: frame.scene_direction || '',
+      })),
+    });
+  }, [character, workflow, count, shootBrief, outfitDescription, poseMode, selectedPoses, cameraMode, selectedCameraAngles, selectedSubjects, promptCatalog, promptSections, previewFrames]);
 
   const draftSceneVariations = async () => {
     if (settings?.ai_provider !== "ollama") {

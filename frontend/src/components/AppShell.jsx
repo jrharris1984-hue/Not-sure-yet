@@ -10,6 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { endpoints } from "@/lib/api";
 import NowRenderingStrip from "@/components/NowRenderingStrip";
 import PwaInstallPrompt from "@/components/PwaInstallPrompt";
+import StudioAssistant from "@/components/StudioAssistant";
 
 function ComfyStatus() {
   const { data, isLoading, isError } = useQuery({
@@ -50,7 +51,7 @@ export default function AppShell({ children }) {
       { duration: 180, easing: "ease-out" });
     return () => animation?.cancel();
   }, [pageGroup]);
-  if (["/create", "/create/guided", "/create/workspace-preview"].includes(loc.pathname)) return <div className="min-h-screen">{children}</div>;
+  if (["/create", "/create/guided", "/create/workspace-preview"].includes(loc.pathname)) return <div className="min-h-screen">{children}<StudioAssistant/></div>;
   return (
     <div className="studio-shell min-h-screen flex flex-col">
       <a className="studio-skip-link" href="#studio-main">Skip to content</a>
@@ -96,6 +97,7 @@ export default function AppShell({ children }) {
         {children}
       </main>
       <PwaInstallPrompt />
+      <StudioAssistant />
 
       {!isBuilder && <><MobileStudioNavigation returnTo={galleryReturnTo} /><div className="mobile-bottom-spacer h-16 md:h-0" /></>}
     </div>
