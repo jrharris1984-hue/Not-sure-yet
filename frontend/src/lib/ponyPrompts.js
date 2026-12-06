@@ -8,6 +8,7 @@ import { regionalPhysiquePrompt } from "./physiqueControls";
 import { expandPrompt } from "@/lib/promptMap";
 import { implantVisualPrompt } from "@/lib/implantVisualScale";
 import { wardrobeNudity } from "@/lib/wardrobeNudity";
+import { intimateAppearancePrompt } from "./intimateAppearance";
 
 // Booru-style tag weighting: wrap phrase in (x:1.3) format
 const w = (phrase, weight) => phrase && weight && weight !== 1 ? `(${phrase}:${weight})` : phrase;
@@ -450,16 +451,20 @@ function _ponySubjectBlock(dna = {}, opts = {}) {
     exp("pose", "body_language"),
   ]);
 
+  const legacyRaunchNipples = raunch && dna._legacyRaunchNipples
+    ? expandPrompt("intimate", "nipples", dna._legacyRaunchNipples, { raunch: true })
+    : "";
   const intimateStr = join([
     w(exp("intimate", "pubic_hair"), im.pubic_hair && im.pubic_hair.includes("hair") ? 1.2 : 1),
     w(exp("intimate", "pussy"), 1.2),
     im.clit && im.clit !== "hidden" && exp("intimate", "clit"),
     im.asshole && im.asshole !== "hidden" && exp("intimate", "asshole"),
-    !(im.nipple_size || im.nipple_shape) && w(exp("intimate", "nipples"), 1.1),
+    legacyRaunchNipples ? w(legacyRaunchNipples, 1.1) : (!(im.nipple_size || im.nipple_shape) && w(exp("intimate", "nipples"), 1.1)),
     !(im.areola_size || im.areola_shape || im.areola_color || im.areola_detail) && exp("intimate", "areolas"),
-    exp("intimate", "nipple_size"), exp("intimate", "nipple_shape"),
+    exp("intimate", "nipple_size"), !legacyRaunchNipples && exp("intimate", "nipple_shape"),
     exp("intimate", "areola_size"), exp("intimate", "areola_shape"),
     exp("intimate", "areola_color"), exp("intimate", "areola_detail"),
+    intimateAppearancePrompt(im),
     im.body_hair && im.body_hair !== "hairless" && exp("intimate", "body_hair"),
     im.piercings && im.piercings !== "none" && exp("intimate", "piercings"),
   ]);

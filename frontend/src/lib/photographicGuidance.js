@@ -6,13 +6,10 @@ export const STANDARD_PHOTO_NEGATIVE = `low quality, blurry, compression artifac
 
 export function applyPhotographicGuidance({ positive = '', negative = '', negativeStrategy = 'text', enabled = true } = {}) {
   if (!enabled) return { positive, negative };
-  let photoPositive = positive;
-  if (!positive.includes(PHOTO_DETAIL)) {
-    // Pony's score tags must stay first. Keep photo detail in early encoder context.
-    const score = positive.match(/^((?:score_[^,; ]+,?\s*)+)/)?.[0] || '';
-    photoPositive = `${score}${PHOTO_DETAIL}; ${positive.slice(score.length)}`;
-  }
-  if (!photoPositive.includes(LIMB_DETAIL)) photoPositive = photoPositive.replace(PHOTO_DETAIL, `${PHOTO_DETAIL}; ${LIMB_DETAIL}`);
+  const missingGuidance = [PHOTO_DETAIL, LIMB_DETAIL].filter(value => !positive.includes(value));
+  const photoPositive = missingGuidance.length
+    ? [String(positive).trim(), missingGuidance.join('; ')].filter(Boolean).join('; ')
+    : positive;
   const terms = [];
   for (const term of String(negative).split(',').map(value => value.trim()).filter(Boolean)) {
     if (!terms.some(existing => existing.toLowerCase() === term.toLowerCase())) terms.push(term);

@@ -76,9 +76,7 @@ export function preserveGeneralSelections(result, subjects = []) {
   });
   if (!appearances.length && !shared.length) return result;
   const clauses = [...appearances, ...shared].join("; ");
-  // Keep the existing framing/quality lead first (including Pony score tags).
-  const match = String(result.positive).match(/^(.*?[.;](?=\s|$)|(?:score_[^,]+,\s*)+)/);
-  const lead = match?.[0] || "";
-  const positive = lead ? `${lead} ${clauses}; ${result.positive.slice(lead.length).trim()}` : `${clauses}; ${result.positive}`;
+  // Keep selected appearance in a tail clause so the priority pass can budget it.
+  const positive = [String(result.positive || "").trim(), clauses].filter(Boolean).join("; ");
   return { ...result, positive, promptWords: positive.split(/\s+/).filter(Boolean).length };
 }

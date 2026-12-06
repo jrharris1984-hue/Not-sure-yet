@@ -1,13 +1,25 @@
 """Reference roles and camera instructions for dedicated Qwen edit workflows."""
 from pathlib import PurePosixPath
+import re
 
 AZIMUTHS = ('front view', 'front-right quarter view', 'right side view', 'back-right quarter view',
             'back view', 'back-left quarter view', 'left side view', 'front-left quarter view')
 ELEVATIONS = ('low-angle shot', 'eye-level shot', 'elevated shot', 'high-angle shot')
 DISTANCES = ('close-up', 'medium shot', 'wide shot')
-PRESERVE = ('Preserve the same person from image 1: facial identity, age, hairstyle, body proportions, '
-            'exact clothing, clothing coverage and accessories. Keep the original photographic appearance, '
-            'lighting and environment. Do not borrow identity, clothing or background from another reference.')
+BODY_TERMS = re.compile(r'\b(?:body proportions?|breasts?|bust|butt|glutes?|hips?|thighs?|waist|muscularity|muscle)\b', re.I)
+BODY_CHANGE = re.compile(r'\b(?:change|adjust|reshape|increase|decrease|enlarge|reduce|add|make|bigger|smaller|larger|thicker|wider|slimmer|narrower|rounder|curvier|more|less)\b', re.I)
+CLOTHING_TERMS = re.compile(r'\b(?:clothes|clothing|outfit|shirt|top|blouse|jacket|coat|suit|bra|panties|underwear|dress|skirt|pants|jeans|lingerie|coverage|nude|naked|topless|bottomless|undressed|bare breasts?|accessories)\b', re.I)
+CLOTHING_CHANGE = re.compile(r'\b(?:remove|take off|undress|strip|change|replace|add|put on|wear|expose|reveal|open|unbutton|unzip|pull down|pull aside|lift|make|nude|naked|topless|bottomless|lingerie only)\b', re.I)
+
+
+def _preservation(notes='', allow_requested_changes=True):
+    requested_body = allow_requested_changes and BODY_TERMS.search(notes) and BODY_CHANGE.search(notes)
+    requested_clothing = allow_requested_changes and CLOTHING_TERMS.search(notes) and CLOTHING_CHANGE.search(notes)
+    return ('Preserve the same person from image 1: facial identity, age and hairstyle'
+            + ('' if requested_body else ', body proportions')
+            + ('' if requested_clothing else ', exact clothing, clothing coverage and accessories')
+            + '. Keep the original photographic appearance, lighting and environment. '
+              'Do not borrow identity, clothing or background from another reference.')
 
 
 def reference_edit_prompt(variant, notes='', azimuth='front view', elevation='eye-level shot', distance='medium shot'):
@@ -21,7 +33,8 @@ def reference_edit_prompt(variant, notes='', azimuth='front view', elevation='ey
         instruction = f'<sks> {azimuth} {elevation} {distance}. Change only the camera viewpoint. Keep the original body pose. '
     else:
         raise ValueError('Unknown Qwen reference edit workflow.')
-    return instruction + PRESERVE + (f' Additional direction: {notes.strip()}' if notes.strip() else '')
+    preservation = _preservation(notes, allow_requested_changes=variant == 'pose')
+    return instruction + preservation + (f' Additional direction: {notes.strip()}' if notes.strip() else '')
 
 
 def configure_reference_edit(workflow, variant, source_image, pose_image=None, **prompt_options):

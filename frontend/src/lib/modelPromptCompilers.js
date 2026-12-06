@@ -1258,7 +1258,14 @@ export function compileModelPrompts(options = {}) {
     const phrase=customCatalogPrompt(subject.dna, promptCatalog);
     return phrase ? `${originalSubjects.length > 1 ? `Subject ${subject.label || String.fromCharCode(65+index)}: ` : ''}${phrase}` : '';
   }).filter(Boolean).join('; ');
-  options = {...options, dna:resolveUnderneathComponents(catalogDna(normalizeAnatomyDetails(options.dna || {}, promptCatalog), promptCatalog, true)), subjects:options.subjects?.map(subject => ({...subject,dna:resolveUnderneathComponents(catalogDna(normalizeAnatomyDetails(subject.dna, promptCatalog), promptCatalog, true))}))};
+  const normalizeCompileDna = source => {
+    const normalized = normalizeAnatomyDetails(source || {}, promptCatalog);
+    const legacyNipples = options.raunch && ['erect', 'puffy'].includes(source?.intimate?.nipples)
+      ? source.intimate.nipples
+      : '';
+    return legacyNipples ? { ...normalized, _legacyRaunchNipples: legacyNipples } : normalized;
+  };
+  options = {...options, dna:resolveUnderneathComponents(catalogDna(normalizeCompileDna(options.dna), promptCatalog, true)), subjects:options.subjects?.map(subject => ({...subject,dna:resolveUnderneathComponents(catalogDna(normalizeCompileDna(subject.dna), promptCatalog, true))}))};
   if (castPose.notes.some(note => note.field === 'distance')) {
     options = {...options, subjects:options.subjects.map(subject => ({...subject, dna:{...subject.dna,
       pose:{...subject.dna.pose,distance:'wide shot'},
@@ -1297,6 +1304,21 @@ export function compileModelPrompts(options = {}) {
   };
   if (photographic) {
     protectedResult = { ...protectedResult, ...applyPhotographicGuidance(protectedResult) };
+  }
+  // Fidelity and photographic guidance are appended after the compiler pass.
+  // Reapply the same word budget so those additions cannot displace higher
+  // priority story, framing, or subject requirements.
+  if (Number(result.promptBudget) > 0 && result.priorityPlan) {
+    const budgeted = prioritizePrompt(protectedResult.positive, result.priorityPlan, "standard", {
+      budgetWords: result.promptBudget,
+      preserveOrder: isMulti,
+    });
+    protectedResult = {
+      ...protectedResult,
+      ...budgeted,
+      priorityPlan: result.priorityPlan,
+      promptBudget: result.promptBudget,
+    };
   }
   const supportingFootDetails = [];
   const controls = resolvedSubjects.map((subject, index) => {

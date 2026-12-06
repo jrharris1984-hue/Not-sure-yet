@@ -76,6 +76,19 @@ const IMPORTANT_FIELDS = new Set([
 ]);
 
 const IMPORTANT_SECTIONS = new Set(["intimate", "kink", "watersports"]);
+const DETAIL_ONLY_FIELDS = new Set([
+  "intimate.grooming_density",
+  "intimate.grooming_length",
+  "intimate.grooming_color",
+  "intimate.anatomy_symmetry",
+  "intimate.anatomy_skin_tone",
+  "intimate.perianal_skin_tone",
+  "intimate.perianal_grooming",
+  "intimate.skin_markings",
+  "intimate.skin_texture_detail",
+  "intimate.skin_pigmentation",
+  "intimate.jewelry_material",
+]);
 
 const clean = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
 const normalize = (value) => clean(value).toLowerCase().replace(/[^a-z0-9%+.-]+/g, " ").replace(/\s+/g, " ").trim();
@@ -197,6 +210,7 @@ function expandedTerms(section, field, value, raunch) {
 function fieldPriority(section, field, locked, footFocus = false) {
   const key = `${section}.${field}`;
   if (locked || MUST_FIELDS.has(key)) return "must";
+  if (DETAIL_ONLY_FIELDS.has(key)) return "detail";
   if (IMPORTANT_FIELDS.has(key) || IMPORTANT_SECTIONS.has(section) || (footFocus && section === "feet")) return "important";
   return "detail";
 }
