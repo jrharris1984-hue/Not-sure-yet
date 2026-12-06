@@ -12,9 +12,8 @@ import { compileModelPrompts } from "@/lib/modelPromptCompilers";
 import { resolveBuilderControls } from "@/lib/builderControlResolution";
 import { shootFrameDna } from "@/lib/shootFrames";
 import { likenessOverrides, likenessTriggerText } from "@/components/LikenessLoraPanel";
-import { sharedPoseGroups, usePromptCatalog } from "@/lib/promptCatalog";
+import { catalogDna, sharedPoseGroups, usePromptCatalog } from "@/lib/promptCatalog";
 import { catalogSections } from "@/lib/promptCatalog";
-import { SHOT_CATALOG } from "@/lib/shootPlanner";
 
 const POSE_SECTION = SECTIONS.find(section => section.key === "pose");
 const POSE_FIELD = POSE_SECTION?.fields.find(field => field.key === "action");
@@ -31,18 +30,32 @@ function fieldOptions(field) {
   return field?.groups?.flatMap(group => group.options) || field?.options || [];
 }
 
-function shootPlanCatalog(sections) {
-  const fieldMap = {
-    pose_action: ["pose", "action"], framing: ["pose", "distance"], view: ["pose", "angle"],
-    camera_height: ["camera", "angle"], lens: ["camera", "lens"], expression: ["face", "expression"],
-    outfit_preset: ["wardrobe", "outfit_preset"], outfit_color: ["wardrobe", "garment_color"],
-    lighting_source: ["lighting", "source"], lighting_temperature: ["lighting", "color_temp"],
-    environment: ["scene", "environment"],
-  };
-  return Object.fromEntries(Object.entries(fieldMap).map(([key, [section, field]]) => {
-    const options = fieldOptions(libraryField(sections, section, field));
-    return [key, options.length ? options : (SHOT_CATALOG[key] || [])];
-  }));
+function shootPromptLibraryContext(subjects, promptCatalog, sections) {
+  const relevantSections = new Set([
+    "identity", "physique", "face", "hair", "skin", "wardrobe", "pose", "camera",
+    "lighting", "scene", "custom_scene_frame", "style",
+  ]);
+  const people = (subjects?.length ? subjects : [{ dna: {} }]).map((subject, index) => {
+    const expanded = catalogDna(subject?.dna || {}, promptCatalog);
+    const cues = [];
+    for (const section of sections) {
+      if (!relevantSections.has(section.key)) continue;
+      const values = expanded[section.key];
+      if (!values || typeof values !== "object") continue;
+      for (const field of section.fields || []) {
+        const value = values[field.key];
+        if (value == null || value === "" || value === 0 || Array.isArray(value) && value.length === 0) continue;
+        const text = (Array.isArray(value) ? value : [value])
+          .filter(item => ["string", "number"].includes(typeof item) && String(item).trim())
+          .map(item => String(item).trim()).join(", ").slice(0, 260);
+        if (text) cues.push(`${section.title} / ${field.label}: ${text}`);
+      }
+    }
+    return cues.length ? `Person ${index + 1}: ${cues.join("; ")}` : "";
+  }).filter(Boolean);
+  // A compact copy of the selected library language helps Ollama connect the
+  // story to the saved controls without asking it to invent or replace them.
+  return people.join("\n").slice(0, 4000);
 }
 
 function clearSavedSceneForVariation(dna = {}) {
@@ -78,7 +91,6 @@ export default function ShootSetup() {
     ? outfitPresetField.groups
     : [{ name: "Prompt library outfits", options: fieldOptions(outfitPresetField) }];
   const physiqueSection = promptSections.find(section => section.key === "physique");
-  const planCatalog = useMemo(() => shootPlanCatalog(promptSections), [promptSections]);
   const shootNavigation = useRef(null);
   const continuityLoaded = useRef(false);
   const previousCharacterId = useRef(characterId);
@@ -289,6 +301,9 @@ export default function ShootSetup() {
         character_id: characterId,
         workflow_name: workflow?.name || "",
         brief: shootBrief,
+        prompt_library_context: shootPromptLibraryContext(
+          selectedSubjects.length ? selectedSubjects : [{ dna: character?.dna || {} }], promptCatalog, promptSections,
+        ),
         frames: previewFrames.map((frame, index) => ({
           index: index + 1,
           pose_action: frame.pose_action || "",
@@ -411,7 +426,7 @@ export default function ShootSetup() {
         <section className="rounded-xl border border-violet-400/30 bg-violet-950/15 p-3 sm:p-4 space-y-3" aria-label="Ollama scene variations" data-testid="shoot-scene-director">
           <div className="flex items-start gap-2">
             <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-violet-300" />
-            <div><h3 className="font-semibold">Give every photo a different scene</h3><p className="mt-1 text-sm text-zinc-400">Ollama can create a fresh location, background, story moment, lighting and mood for each image. Your person, selected outfit, pose and camera stay fixed.</p></div>
+            <div><h3 className="font-semibold">Give every photo a different scene</h3><p className="mt-1 text-sm text-zinc-400">Ollama uses the selected prompt-library details as the visual reference, then writes a fresh location, background and story moment for each image. Your identity, outfit, pose and camera stay fixed; the prompt compiler connects those choices into the final sentence-led prompt.</p></div>
           </div>
           <label className="block space-y-1" htmlFor="shoot-scene-brief"><span className="text-sm font-medium">Scene idea <span className="text-zinc-500">(optional)</span></span>
             <textarea id="shoot-scene-brief" data-testid="shoot-scene-brief" value={shootBrief} onChange={event => setShootBrief(event.target.value)} rows="2" maxLength="3000" placeholder="Example: a polished boudoir editorial that moves through a boutique hotel suite, dressing room, and city balcony." className="w-full resize-y rounded-lg border hairline bg-elevated p-3 text-base text-zinc-100 placeholder:text-zinc-500" />
