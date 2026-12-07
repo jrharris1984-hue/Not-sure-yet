@@ -5,10 +5,32 @@ import { useQuery } from '@tanstack/react-query';
 import { endpoints } from '@/lib/api';
 import { readStudioAssistantContext, studioAssistantContextEventName } from '@/lib/studioAssistantContext';
 
+const ASSISTANT_POSITION_KEY = 'ultra-studio-assistant-position';
+const ASSISTANT_POSITIONS = {
+  'bottom-right': { label: 'Bottom right', button: 'right-3 bottom-[5.25rem] md:bottom-[5.5rem]', panel: 'right-3 bottom-[9rem] md:bottom-[9.25rem]' },
+  'bottom-left': { label: 'Bottom left', button: 'left-3 bottom-[5.25rem] md:bottom-[5.5rem]', panel: 'left-3 bottom-[9rem] md:bottom-[9.25rem]' },
+  'top-right': { label: 'Top right', button: 'right-3 top-[10rem]', panel: 'right-3 top-[14rem]' },
+  'top-left': { label: 'Top left', button: 'left-3 top-[10rem]', panel: 'left-3 top-[14rem]' },
+};
+function readAssistantPosition(fallback = 'bottom-right') {
+  try {
+    const saved = window.localStorage.getItem(ASSISTANT_POSITION_KEY);
+    return Object.hasOwn(ASSISTANT_POSITIONS, saved) ? saved : fallback;
+  } catch { return fallback; }
+}
+
 export default function StudioAssistant() {
   const location = useLocation();
   const { data: settings } = useQuery({ queryKey: ['settings'], queryFn: endpoints.settings });
   const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState(() => readAssistantPosition(location.pathname.startsWith('/character') ? 'top-right' : 'bottom-right'));
+  const placement = ASSISTANT_POSITIONS[position] || ASSISTANT_POSITIONS['bottom-right'];
+  const changePosition = event => {
+    const next = event.target.value;
+    if (!Object.hasOwn(ASSISTANT_POSITIONS, next)) return;
+    setPosition(next);
+    try { window.localStorage.setItem(ASSISTANT_POSITION_KEY, next); } catch {}
+  };
   const { data: workflows = [] } = useQuery({ queryKey: ['workflows'], queryFn: endpoints.listWorkflows, enabled: open });
   const [question, setQuestion] = useState('');
   const [messages, setMessages] = useState([]);
@@ -81,10 +103,14 @@ export default function StudioAssistant() {
   };
 
   return <>
-    {open && <section aria-label="Ultra Studio AI assistant" className="fixed bottom-[5.25rem] right-3 z-[70] flex w-[min(26rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl border border-violet-300/30 bg-[#11151e] shadow-2xl md:bottom-20">
+    {open && <section aria-label="Ultra Studio AI assistant" className={`fixed ${placement.panel} z-[70] flex max-h-[calc(100dvh-15rem)] w-[min(26rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl border border-violet-300/30 bg-[#11151e] shadow-2xl`}>
       <header className="flex items-center gap-2 border-b border-white/10 bg-violet-500/10 p-3">
         <Sparkles size={17} className="text-violet-200" aria-hidden="true" />
         <div className="min-w-0 flex-1"><h2 className="text-sm font-semibold">Studio AI assistant</h2><p className="text-[11px] text-zinc-400">Local Ollama · suggestions only</p></div>
+        <label className="sr-only" htmlFor="studio-assistant-position">Move AI assistant button</label>
+        <select id="studio-assistant-position" aria-label="Move AI assistant button" value={position} onChange={changePosition} className="h-10 max-w-28 rounded-lg border border-white/10 bg-[#191d29] px-2 text-xs text-zinc-200">
+          {Object.entries(ASSISTANT_POSITIONS).map(([key, item]) => <option key={key} value={key}>{item.label}</option>)}
+        </select>
         <button type="button" aria-label="Clear assistant conversation" title="Clear conversation" onClick={() => { setMessages([]); setError(''); }} className="grid h-10 w-10 place-items-center rounded-lg border border-white/10 text-zinc-300"><RotateCcw size={15}/></button>
         <button type="button" aria-label="Close assistant" onClick={() => setOpen(false)} className="grid h-10 w-10 place-items-center rounded-lg border border-white/10 text-zinc-300"><X size={17}/></button>
       </header>
@@ -113,7 +139,7 @@ export default function StudioAssistant() {
         <p className="mt-2 text-[10px] text-zinc-500">Your question and active prompt context are sent to your configured local Ollama server.</p>
       </form>
     </section>}
-    <button type="button" aria-label={open ? 'Close Studio AI assistant' : 'Open Studio AI assistant'} aria-expanded={open} onClick={() => setOpen(value => !value)} className="fixed bottom-[5.25rem] right-3 z-[69] inline-flex min-h-11 items-center gap-2 rounded-full border border-violet-200/40 bg-violet-300 px-4 text-sm font-semibold text-slate-950 shadow-lg md:bottom-5">
+    <button type="button" aria-label={open ? 'Close Studio AI assistant' : 'Open Studio AI assistant'} aria-expanded={open} onClick={() => setOpen(value => !value)} className={`fixed ${placement.button} z-[69] inline-flex min-h-11 items-center gap-2 rounded-full border border-violet-200/40 bg-violet-300 px-4 text-sm font-semibold text-slate-950 shadow-lg`}>
       {open ? <X size={16}/> : <MessageCircle size={16}/>} <span>AI assistant</span>
     </button>
   </>;
