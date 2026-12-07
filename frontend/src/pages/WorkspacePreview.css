@@ -93,3 +93,5 @@
   .workspace-preview-mobile-lite .wp-random-starter { margin:12px 0 0; padding:14px; }
   .workspace-preview-mobile-lite .wp-block { gap:14px; }
 }
+.wp-lite-autosave { margin:6px 0 0; color:var(--wp-muted); font-size:12px; }
+.wp-lite-reset { color:#ffc4c4; }
