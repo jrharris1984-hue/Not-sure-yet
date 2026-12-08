@@ -5398,14 +5398,13 @@ async def ai_scene_draft(body: FreeformBody):
     if len(description) > 3000:
         raise HTTPException(400, "Keep the description under 3000 characters")
     system = (
-        "Convert a description into structured settings for one to four distinct ADULT people. "
-        "Return only JSON: {\"subjects\":[{\"dna\":{...}}]}. Keep people in the order described. "
-        "Every subject must have identity.age at least 21. Do not merge people into one DNA object. "
-        "Use the user's requested traits as actual DNA selections, especially identity.ethnicity, physique.bust, physique.butt, physique.glute_shape, wardrobe, pose, scene and lighting when relevant. "
-        "If the user describes a person but leaves the setting or action open, invent a coherent, visually specific editorial moment and fill scene.environment/background, pose.action/angle/distance, lighting and camera. "
-        "Choose concise values that fit the available controls; do not answer with instructions or navigation advice. "
-        "Use separate face, hair, physique and wardrobe settings for each person. "
-        "Shared pose and scene may be repeated. Do not invent extra people. "
+        "Convert an image brief into structured, editable settings for adult people. Return only JSON: {\"subjects\":[{\"dna\":{...}}]}. "
+        "Treat the requested number of people, age, heritage, body traits, named clothing, colors, setting, action, camera and lighting as hard requirements; encode them in their matching DNA fields. "
+        "Keep a specifically named garment or outfit recognizable and do not substitute a different outfit. Do not add people or visual elements the user did not request. "
+        "Default to exactly one subject unless the user clearly requests a couple, group, or multiple people. If they request multiple people, keep them separate and in the order described. "
+        "Every subject must have identity.age at least 21. Use separate face, hair, physique and wardrobe settings for each person. "
+        "If the user leaves the setting or action open, invent a coherent, visually specific editorial moment and fill scene.environment/background, pose.action/angle/distance, lighting and camera. "
+        "Choose concise values that fit the available controls; do not answer with instructions or navigation advice. Shared pose and scene may be repeated. "
         + DNA_SCHEMA_HINT
     )
     result = extract_json(await openrouter_chat(system, description, response_format_json=True))
@@ -5413,11 +5412,24 @@ async def ai_scene_draft(body: FreeformBody):
     if not isinstance(subjects, list) or not 1 <= len(subjects) <= 4:
         raise HTTPException(502, "AI did not return one to four separate people. Try a shorter description with the number of adults stated.")
     explicit_count = re.search(r"\b(one|two|three|four|[1-4])\s+(?:adult\s+)?(?:people|persons|subjects|men|women|friends|models)\b", description, re.I)
+    requested = None
     if explicit_count:
         requested = {"one": 1, "two": 2, "three": 3, "four": 4}.get(explicit_count.group(1).lower(), None)
         requested = requested or int(explicit_count.group(1))
-        if len(subjects) != requested:
-            raise HTTPException(502, f"AI proposed {len(subjects)} people, but you requested {requested}. Please retry the scene draft.")
+    else:
+        pair_request = re.search(
+            r"\b(?:woman|man|person|model|subject|character)\b.*?\band\s+(?:a|an|another)\s+(?:[\w-]+\s+){0,2}(?:woman|man|person|model|subject|character)\b",
+            description, re.I,
+        )
+        multiple_request = re.search(r"\b(?:couple|duo|pair|group|several|multiple|women|men|people|friends|models|subjects|characters)\b", description, re.I)
+        if pair_request:
+            requested = 2
+        elif not multiple_request:
+            requested = 1
+    if requested is not None:
+        if len(subjects) < requested:
+            raise HTTPException(502, f"AI proposed {len(subjects)} people, but the brief calls for {requested}. Please retry the scene draft.")
+        subjects = subjects[:requested]
     cleaned = []
     for subject in subjects:
         dna = subject.get("dna") if isinstance(subject, dict) else None
