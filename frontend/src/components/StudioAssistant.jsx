@@ -6,6 +6,20 @@ import { useQuery } from '@tanstack/react-query';
 import { endpoints } from '@/lib/api';
 import { readStudioAssistantContext, studioAssistantContextEventName } from '@/lib/studioAssistantContext';
 
+function isSceneDraftRequest(value) {
+  const text = String(value || '').trim();
+  if (!text) return false;
+  const explicitCreativeRequest = /\b(create|make|generate|draft|design|build|imagine)\b/i.test(text)
+    && /\b(image|picture|photo|portrait|scene|shoot|shot|frame)\b/i.test(text);
+  if (explicitCreativeRequest) return true;
+  if (/^(how|where|why|what|when|which|can you explain|tell me how|help me find)\b/i.test(text)
+    || /\?\s*$/.test(text)) return false;
+  const describesPerson = /\b(woman|women|man|men|person|people|couple|pair|friends|models|subjects)\b/i.test(text);
+  const describesVisuals = /\b(in|at|on|wearing|standing|sitting|walking|looking|portrait|cinematic|editorial|golden hour|sunset|sunrise|studio|rooftop|beach|city|room|garden|lighting)\b/i.test(text);
+  const describesVisualAsset = /\b(image|picture|photo|portrait|scene|shoot|shot|frame)\b/i.test(text);
+  return describesVisuals && (describesPerson || describesVisualAsset);
+}
+
 const ASSISTANT_POSITION_KEY = 'ultra-studio-assistant-position';
 const ASSISTANT_POSITIONS = {
   'bottom-right': { label: 'Bottom right', button: 'right-3 bottom-[5.25rem] md:bottom-[5.5rem]', panel: 'right-3 bottom-[9rem] md:bottom-[9.25rem]' },
@@ -89,15 +103,18 @@ export default function StudioAssistant() {
     setError('');
     setBusy(true);
     try {
-      const imageIntent = /\b(create|make|generate|draft|design|build)\b/i.test(text)
-        && /\b(image|picture|photo|portrait|scene|shoot)\b/i.test(text);
-      if (imageIntent) {
+      if (isSceneDraftRequest(text)) {
         const result = await endpoints.aiSceneDraft(text);
         const subjects = normalizeAiSceneSubjects(result.subjects);
         if (!subjects.length) throw new Error('I could not turn that description into usable character selections. Try describing the number of adults and the main visual details.');
+        const requestedCount = text.match(/\b(one|two|three|four|1|2|3|4)\s+(?:adult\s+)?(?:people|persons|women|men|friends|models|subjects)\b/i);
+        if (requestedCount) {
+          const count = ({ one: 1, two: 2, three: 3, four: 4 })[requestedCount[1].toLowerCase()] || Number(requestedCount[1]);
+          if (subjects.length !== count) throw new Error(`Your brief asks for ${count} people, but the scene draft returned ${subjects.length}. Please retry; I have not applied an incomplete cast.`);
+        }
         setMessages(currentMessages => [...currentMessages, {
           role: 'assistant',
-          content: 'I turned your description into editable character and scene selections. Review them below, then apply the draft to Create Studio. Nothing renders until you choose Generate.',
+          content: `I turned your brief into editable selections for ${subjects.length} ${subjects.length === 1 ? 'person' : 'people'}. Review them below, then apply the draft to Create Studio. Nothing renders until you choose Generate.`,
           sceneDraft: { subjects, description: text },
         }]);
         return;
@@ -145,7 +162,7 @@ export default function StudioAssistant() {
       <div className="max-h-[42dvh] min-h-36 space-y-3 overflow-y-auto p-3 text-sm md:max-h-[48dvh]">
         {!ollamaSelected && <p className="rounded-lg border border-amber-400/20 bg-amber-400/5 p-3 text-xs text-amber-100">Select Ollama in <Link className="underline" to="/settings">Settings → AI Assist</Link> to use this local assistant.</p>}
         {messages.length === 0 && <>
-          <p className="text-xs leading-relaxed text-zinc-400">{canDraftScene ? 'Describe the image you want. I can turn it into editable character and scene selections for Create Studio. You review and apply the draft; I never start a render for you.' : 'Ask about the current workflow or prompt selections. I can turn an image idea into editable scene selections from here.'}</p>
+          <p className="text-xs leading-relaxed text-zinc-400">{canDraftScene ? 'Describe what you want to see. You do not need to say “draft an image” or use a command. I will turn a visual brief into editable character and scene selections for Create Studio; nothing renders until you choose Generate.' : 'Ask about the current workflow or prompt selections. A visual brief is enough for me to turn an image idea into editable scene selections.'}</p>
           <div className="space-y-2" aria-label="Suggested questions">
             {quickPrompts.map(prompt => <button key={prompt} type="button" disabled={!ollamaSelected || busy}
               onClick={() => void sendMessage(prompt)}
@@ -161,7 +178,7 @@ export default function StudioAssistant() {
       <form onSubmit={send} className="border-t border-white/10 p-3">
         <label className="sr-only" htmlFor="studio-assistant-question">Ask Ollama</label>
         <div className="flex items-end gap-2">
-          <textarea id="studio-assistant-question" value={question} onChange={event => setQuestion(event.target.value)} maxLength={3000} rows={2} disabled={!ollamaSelected || busy} placeholder="What are you trying to create?" className="min-h-11 flex-1 resize-y rounded-xl border border-white/10 bg-black/20 p-3 text-base text-zinc-100 outline-none focus:border-violet-300/50 disabled:opacity-50 md:text-sm" />
+          <textarea id="studio-assistant-question" value={question} onChange={event => setQuestion(event.target.value)} maxLength={3000} rows={2} disabled={!ollamaSelected || busy} placeholder="Describe what you want to see…" className="min-h-11 flex-1 resize-y rounded-xl border border-white/10 bg-black/20 p-3 text-base text-zinc-100 outline-none focus:border-violet-300/50 disabled:opacity-50 md:text-sm" />
           <button type="submit" aria-label="Send question to Ollama" disabled={!question.trim() || busy || !ollamaSelected} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-violet-300 text-slate-950 disabled:opacity-40">{busy ? <Loader2 size={17} className="animate-spin"/> : <Send size={17}/>}</button>
         </div>
         <p className="mt-2 text-[10px] text-zinc-500">Your question and active prompt context are sent to your configured local Ollama server.</p>

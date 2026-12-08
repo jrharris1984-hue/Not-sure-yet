@@ -212,7 +212,7 @@ export default function StudioWorkspace() {
       </>}
       {(panel==='character' || panel==='scene') && <>
         {panel==='scene' && mode==='character' && <CreativeInspirationPanel mode="character" value={description} disabled={locked} onChange={setDescription}/>}
-        <button type="button" className="cs-category-browser" onClick={()=>open({type:'categories',title:'All character and scene categories'})}>Browse all categories <span>{directory.length} categories →</span></button>
+        <button type="button" className="cs-category-browser" onClick={()=>open({type:'categories',title:'All character and scene categories'})}>Customize · all options <span>{directory.length} categories →</span></button>
         {category==='scenario' && <section className="cs-casting-summary"><h3>People & casting</h3><p className="cs-note">{people.length} {people.length===1?'person':'people'} in this photo. Use Add or Remove above to change the cast. Each person has separate appearance controls.</p>{people.length===1 && <p className="cs-note">Add a second person to use relationship and cast appearance choices.</p>}</section>}
         {mode==='describe' && <p className="cs-note">Only details you change here are added to your prompt. {Object.keys(sceneOverrides).length>0 && <button type="button" className="cs-text-button" onClick={()=>setSceneOverrides({})}>Use prompt only</button>}</p>}
         <label className="cs-search"><span className="cs-sr-only">Find a detail</span><input type="search" aria-label="Find a detail" placeholder="Find a detail…" value={detailQuery} onChange={event=>setDetailQuery(event.target.value)}/></label>
