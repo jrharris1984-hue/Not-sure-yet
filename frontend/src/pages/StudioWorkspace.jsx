@@ -1,6 +1,6 @@
 import WardrobeOverview from "@/components/WardrobeOverview";
 import {useEffect, useRef, useState} from 'react';
-import {Link} from 'react-router-dom';
+import {Link, useLocation, useNavigate} from 'react-router-dom';
 import {ImagePlus, Images, UsersRound, WandSparkles, SlidersHorizontal, Layers, Settings, ListOrdered, Menu, Plus, Shuffle, ChevronRight, Download, Maximize2, Camera, Clapperboard, Video, Type} from 'lucide-react';
 import {Dialog, DialogContent, DialogTitle, DialogDescription} from '@/components/ui/dialog';
 import {endpoints} from '@/lib/api';
@@ -41,17 +41,22 @@ const navigation = [
 const sectionFor = studioFeatureSection;
 
 export default function StudioWorkspace() {
+  const location=useLocation(), navigate=useNavigate();
   const [initialDraft]=useState(loadStudioDraft);
-  const [showStart,setShowStart]=useState(true);
+  const startParams=new URLSearchParams(location.search);
+  const startMode=({build:'character',character:'character',describe:'describe',image:'image'})[startParams.get('start')];
+  const requestedSection=startParams.get('section');
+  const requestedPanel=sceneSections.includes(requestedSection)?'scene':'character';
+  const [showStart,setShowStart]=useState(()=>!startMode && !location.state?.studioAssistantDraft);
   const [draftSaved,setDraftSaved]=useState(!!initialDraft);
-  const [mode,setMode]=useState(initialDraft?.mode || 'character');
+  const [mode,setMode]=useState(location.state?.studioAssistantDraft?'character':startMode || initialDraft?.mode || 'character');
   const [people,setPeople]=useState(()=>initialDraft?.people || [previewPerson()]), [active,setActive]=useState(0);
   const [relationship,setRelationship]=useState(initialDraft?.relationship || 'Choose later');
   const [description,setDescription]=useState(initialDraft?.description || ''), [instruction,setInstruction]=useState(initialDraft?.instruction || '');
   const [preserveFace,setPreserveFace]=useState(true);
   const [count,setCount]=useState([1,2,4].includes(initialDraft?.count)?initialDraft.count:1), [shape,setShape]=useState(['Portrait','Square','Landscape'].includes(initialDraft?.shape)?initialDraft.shape:'Portrait');
   const [file,setFile]=useState(null), [sourceUrl,setSourceUrl]=useState('');
-  const [panel,setPanel]=useState(initialDraft?.mode && initialDraft.mode!=='character'?'prompt':'character'), [category,setCategory]=useState('identity');
+  const [panel,setPanel]=useState(requestedSection?requestedPanel:initialDraft?.mode && initialDraft.mode!=='character'?'prompt':'character'), [category,setCategory]=useState(sectionFor(requestedSection)?requestedSection:'identity');
   const [bodyGroup,setBodyGroup]=useState('build'), [outfitGroup,setOutfitGroup]=useState('outfit'), [intimateGroup,setIntimateGroup]=useState('grooming');
   const [showInactiveWardrobe,setShowInactiveWardrobe]=useState(false);
   const [detailQuery,setDetailQuery]=useState(''), [dialog,setDialog]=useState(null);
@@ -63,7 +68,7 @@ export default function StudioWorkspace() {
   const [sceneName,setSceneName]=useState('Use current scene');
   const [sceneOverrides,setSceneOverrides]=useState(initialDraft?.sceneOverrides || {});
   const effectiveDescription=[description,...Object.entries(sceneOverrides).map(([key,value])=>{const [section,field]=key.split('.');const label=sectionFor(section)?.fields.find(item=>item.key===field)?.label || field;return `${label}: ${Array.isArray(value)?value.join(', '):value}.`;})].join(' ');
-  const fileUrl=useRef(''), mounted=useRef(true);
+  const fileUrl=useRef(''), mounted=useRef(true), appliedAssistantDraft=useRef('');
   const editInstruction=mode==='image' && preserveFace && instruction.trim()
     ? `Keep the adult subject's face, identity, hair, expression, and camera framing unchanged. Make only this requested edit: ${instruction.trim()}`
     : instruction;
@@ -79,6 +84,15 @@ export default function StudioWorkspace() {
     (mode==='character' || (mode==='describe'?!!description.trim():!!file && !!instruction.trim()));
 
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;if(fileUrl.current)URL.revokeObjectURL(fileUrl.current);};},[]);
+  useEffect(()=>{
+    const draft=location.state?.studioAssistantDraft;
+    if(!draft || !Array.isArray(draft.subjects) || !draft.subjects.length || appliedAssistantDraft.current===location.key)return;
+    appliedAssistantDraft.current=location.key;
+    const nextPeople=draft.subjects.map((subject,index)=>({...previewPerson(subject),name:subject.dna?.identity?.name || `Person ${index+1}`}));
+    setPeople(nextPeople);setActive(0);setRelationship('Choose later');setDescription(String(draft.description || ''));
+    setMode('character');setPanel('character');setShowStart(false);generation.clearResults();
+    navigate({pathname:location.pathname,search:location.search},{replace:true,state:null});
+  },[generation.clearResults,location.key,location.pathname,location.search,location.state,navigate]);
   useEffect(()=>{setDraftSaved(saveStudioDraft({mode,people,relationship,description,instruction,count,shape,sceneOverrides}));},[mode,people,relationship,description,instruction,count,shape,sceneOverrides]);
   const open = value => {
     setQuery('');setChoiceGroup('All');setSearchOpen(false);
@@ -226,7 +240,7 @@ export default function StudioWorkspace() {
           <Link className="cs-start-action" to="/create/video"><span><Video size={16}/>Animate an image</span><ChevronRight size={17}/></Link>
         </section>
       </div>
-      <div className="cs-start-footer"><span>Need every control?</span><Link to="/character/new">Open the advanced character editor</Link></div>
+      <div className="cs-start-footer"><span>One workspace includes every character, scene, wardrobe, and camera control.</span></div>
     </main> : <>
     <main id="studio-canvas" tabIndex={-1} className="cs-canvas-area">
       <div className="cs-canvas-toolbar"><div className="cs-modes" role="group" aria-label="Creation mode">{modes.map(item=><button key={item.id} type="button" disabled={locked} aria-pressed={mode===item.id} onClick={()=>selectMode(item.id)}>{item.label}</button>)}</div><span className="cs-canvas-meta">{mode==='image'?'Reference edit':shape}</span></div>
