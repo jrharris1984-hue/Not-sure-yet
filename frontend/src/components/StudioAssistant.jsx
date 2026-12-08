@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { normalizeAiSceneSubjects } from '@/lib/aiSceneDraft';
 import { MessageCircle, Send, Sparkles, X, RotateCcw, Loader2 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { endpoints } from '@/lib/api';
@@ -21,6 +22,7 @@ function readAssistantPosition(fallback = 'bottom-right') {
 
 export default function StudioAssistant() {
   const location = useLocation();
+  const navigate = useNavigate();
   const { data: settings } = useQuery({ queryKey: ['settings'], queryFn: endpoints.settings });
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState(() => readAssistantPosition(location.pathname.startsWith('/character') ? 'top-right' : 'bottom-right'));
@@ -40,7 +42,14 @@ export default function StudioAssistant() {
   const ollamaSelected = settings?.ai_provider === 'ollama';
   const activeContext = context.pathname === location.pathname ? context : {};
   const contextPage = String(activeContext.page || '').toLowerCase();
-  const quickPrompts = contextPage.includes('gallery') && activeContext.render_id
+  const canDraftScene = location.pathname.startsWith('/create') || location.pathname.startsWith('/character/new');
+  const quickPrompts = canDraftScene
+    ? [
+      'Draft editable selections for an adult portrait with a specific setting, pose, camera angle, and lighting.',
+      'Draft my image idea into character and scene selections I can review in Guided Create.',
+      'Create a cinematic editorial image scene and choose the character, outfit, pose, camera, and light for me.',
+    ]
+    : contextPage.includes('gallery') && activeContext.render_id
     ? [
       'Compare this image with its prompt and saved scene review. What clearly matched, and what appears to be missing?',
       'Explain the AI image review in plain language and suggest the smallest useful correction.',
@@ -80,6 +89,19 @@ export default function StudioAssistant() {
     setError('');
     setBusy(true);
     try {
+      const imageIntent = /\\b(create|make|generate|draft|design|build)\\b/i.test(text)
+        && /\\b(image|picture|photo|portrait|scene|shoot)\\b/i.test(text);
+      if (canDraftScene && imageIntent) {
+        const result = await endpoints.aiSceneDraft(text);
+        const subjects = normalizeAiSceneSubjects(result.subjects);
+        if (!subjects.length) throw new Error('I could not turn that description into usable character selections. Try describing the number of adults and the main visual details.');
+        setMessages(currentMessages => [...currentMessages, {
+          role: 'assistant',
+          content: 'I turned your description into editable character and scene selections. Review them below, then apply the draft to Guided Create. Nothing renders until you choose Generate.',
+          sceneDraft: { subjects, description: text },
+        }]);
+        return;
+      }
       const result = await endpoints.aiStudioAssistant({
         message: text,
         history,
@@ -97,6 +119,12 @@ export default function StudioAssistant() {
     }
   };
 
+  const applySceneDraft = sceneDraft => {
+    if (!sceneDraft?.subjects?.length) return;
+    navigate('/create/guided?start=build', { state: { studioAssistantDraft: sceneDraft } });
+    setOpen(false);
+  };
+
   const send = event => {
     event.preventDefault();
     void sendMessage(question);
@@ -106,7 +134,7 @@ export default function StudioAssistant() {
     {open && <section aria-label="Ultra Studio AI assistant" className={`fixed ${placement.panel} z-[70] flex max-h-[calc(100dvh-15rem)] w-[min(26rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl border border-violet-300/30 bg-[#11151e] shadow-2xl`}>
       <header className="flex items-center gap-2 border-b border-white/10 bg-violet-500/10 p-3">
         <Sparkles size={17} className="text-violet-200" aria-hidden="true" />
-        <div className="min-w-0 flex-1"><h2 className="text-sm font-semibold">Studio AI assistant</h2><p className="text-[11px] text-zinc-400">Local Ollama · suggestions only</p></div>
+        <div className="min-w-0 flex-1"><h2 className="text-sm font-semibold">Studio AI assistant</h2><p className="text-[11px] text-zinc-400">Local Ollama · scene drafts and guidance</p></div>
         <label className="sr-only" htmlFor="studio-assistant-position">Move AI assistant button</label>
         <select id="studio-assistant-position" aria-label="Move AI assistant button" value={position} onChange={changePosition} className="h-10 max-w-28 rounded-lg border border-white/10 bg-[#191d29] px-2 text-xs text-zinc-200">
           {Object.entries(ASSISTANT_POSITIONS).map(([key, item]) => <option key={key} value={key}>{item.label}</option>)}
@@ -117,7 +145,7 @@ export default function StudioAssistant() {
       <div className="max-h-[42dvh] min-h-36 space-y-3 overflow-y-auto p-3 text-sm md:max-h-[48dvh]">
         {!ollamaSelected && <p className="rounded-lg border border-amber-400/20 bg-amber-400/5 p-3 text-xs text-amber-100">Select Ollama in <Link className="underline" to="/settings">Settings → AI Assist</Link> to use this local assistant.</p>}
         {messages.length === 0 && <>
-          <p className="text-xs leading-relaxed text-zinc-400">Ask about the current workflow, prompt selections, or how to shape an image idea. In the character builder, I can see the current compiled prompt. I won’t change settings or start a render.</p>
+          <p className="text-xs leading-relaxed text-zinc-400">{canDraftScene ? 'Describe the image you want. I can turn it into editable character and scene selections for Guided Create. You review and apply the draft; I never start a render for you.' : 'Ask about the current workflow or prompt selections. I can also help turn an image idea into a scene draft from Create.'}</p>
           <div className="space-y-2" aria-label="Suggested questions">
             {quickPrompts.map(prompt => <button key={prompt} type="button" disabled={!ollamaSelected || busy}
               onClick={() => void sendMessage(prompt)}
@@ -126,7 +154,7 @@ export default function StudioAssistant() {
             </button>)}
           </div>
         </>}
-        {messages.map((message, index) => <div key={`${index}-${message.role}`} className={`whitespace-pre-wrap break-words rounded-xl p-3 ${message.role === 'user' ? 'ml-5 bg-violet-500/15 text-violet-50' : 'mr-3 border border-white/10 bg-white/[0.03] text-zinc-200'}`}><span className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-zinc-500">{message.role === 'user' ? 'You' : 'Ollama'}</span>{message.content}{message.feedbackExamples > 0 && <p className="mt-2 border-t border-white/10 pt-2 text-[10px] text-violet-200">Used {message.feedbackExamples} saved Gallery feedback record{message.feedbackExamples === 1 ? '' : 's'} for this workflow. This guides suggestions; it does not train Ollama.</p>}</div>)}
+        {messages.map((message, index) => <div key={`${index}-${message.role}`} className={`whitespace-pre-wrap break-words rounded-xl p-3 ${message.role === 'user' ? 'ml-5 bg-violet-500/15 text-violet-50' : 'mr-3 border border-white/10 bg-white/[0.03] text-zinc-200'}`}><span className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-zinc-500">{message.role === 'user' ? 'You' : 'Ollama'}</span>{message.content}{message.sceneDraft && <div className="mt-3 space-y-2 rounded-lg border border-violet-300/20 bg-violet-400/[0.05] p-3 text-xs text-zinc-200"><strong className="block text-violet-100">Draft selections</strong>{message.sceneDraft.subjects.map((subject, subjectIndex) => { const dna = subject.dna || {}; const parts = [dna.identity?.age ? `${dna.identity.age}+` : '', dna.identity?.ethnicity, dna.physique?.body_type, dna.physique?.bust, dna.physique?.glute_shape || dna.physique?.butt, dna.wardrobe?.outfit_set, dna.pose?.action].filter(Boolean); return <p key={subject.id || subjectIndex}><b>Person {String.fromCharCode(65 + subjectIndex)}:</b> {parts.length ? parts.join(' · ') : 'Basic adult profile'}</p>; })}{(() => { const dna = message.sceneDraft.subjects[0]?.dna || {}; const scene = [dna.scene?.environment, dna.scene?.background, dna.pose?.angle, dna.lighting?.mood].filter(Boolean); return scene.length ? <p><b>Scene:</b> {scene.join(' · ')}</p> : null; })()}<button type="button" onClick={() => applySceneDraft(message.sceneDraft)} className="mt-1 min-h-10 rounded-lg bg-violet-300 px-3 py-2 font-semibold text-slate-950">Apply selections to Guided Create</button></div>}{message.feedbackExamples > 0 && <p className="mt-2 border-t border-white/10 pt-2 text-[10px] text-violet-200">Used {message.feedbackExamples} saved Gallery feedback record{message.feedbackExamples === 1 ? '' : 's'} for this workflow. This guides suggestions; it does not train Ollama.</p>}</div>)}
         {busy && <p role="status" className="flex items-center gap-2 text-xs text-cyan-200"><Loader2 size={14} className="animate-spin"/>Thinking…</p>}
         {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
       </div>

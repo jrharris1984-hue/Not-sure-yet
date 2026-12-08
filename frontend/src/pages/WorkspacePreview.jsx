@@ -66,6 +66,21 @@ export default function WorkspacePreview({ unifiedCharacterBuilder = false } = {
   const smartShoot=useSmartPhotoshootPlan({enabled:smartShootEnabled && mode==='character',count,subjects:people,promptCatalog,preset:activeSmartPreset,options:smartShootOptions,customPresets:[],strength:smartStrength});
   const generation=useWorkspaceGeneration({mode,people,relationship,description,instruction,file,count,shape,sceneName,
     smartShootEnabled,smartPreset:activeSmartPreset,smartShootOptions,smartStrength,smartPlan:smartShoot.plan,promptCatalog});
+  const clearGenerationResults=generation.clearResults;
+  const appliedAssistantDraft=useRef('');
+  useEffect(()=>{
+    const draft=location.state?.studioAssistantDraft;
+    if(!draft || !Array.isArray(draft.subjects) || !draft.subjects.length || appliedAssistantDraft.current===location.key)return;
+    appliedAssistantDraft.current=location.key;
+    const nextPeople=draft.subjects.map((subject,index)=>({
+      ...previewPerson(subject),
+      name:subject.dna?.identity?.name || `Person ${index+1}`,
+    }));
+    clearGenerationResults();
+    setMode('character');setPeople(nextPeople);setActive(0);setRelationship('none');
+    setDescription(String(draft.description || ''));setSceneName('AI scene draft');setStep(0);setFurthestStep(0);
+    navigate({pathname:location.pathname,search:location.search},{replace:true,state:null});
+  },[clearGenerationResults,location.key,location.pathname,location.search,location.state,navigate]);
   const locked=!!generation.busy || generation.pending;
   const outputs=generation.renders.flatMap(render=>(render.output_files || []).map(url=>({url,id:render.id})));
   const steps=PREVIEW_FLOWS[mode] || [], key=steps[step]?.key;

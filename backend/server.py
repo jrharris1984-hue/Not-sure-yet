@@ -5401,6 +5401,9 @@ async def ai_scene_draft(body: FreeformBody):
         "Convert a description into structured settings for one to four distinct ADULT people. "
         "Return only JSON: {\"subjects\":[{\"dna\":{...}}]}. Keep people in the order described. "
         "Every subject must have identity.age at least 21. Do not merge people into one DNA object. "
+        "Use the user's requested traits as actual DNA selections, especially identity.ethnicity, physique.bust, physique.butt, physique.glute_shape, wardrobe, pose, scene and lighting when relevant. "
+        "If the user describes a person but leaves the setting or action open, invent a coherent, visually specific editorial moment and fill scene.environment/background, pose.action/angle/distance, lighting and camera. "
+        "Choose concise values that fit the available controls; do not answer with instructions or navigation advice. "
         "Use separate face, hair, physique and wardrobe settings for each person. "
         "Shared pose and scene may be repeated. Do not invent extra people. "
         + DNA_SCHEMA_HINT

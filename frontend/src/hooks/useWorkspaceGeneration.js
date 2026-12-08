@@ -91,7 +91,7 @@ export function useWorkspaceGeneration(values) {
       if(live.current)setSaved(result);
     }catch(e){if(live.current)setError(message(e));}finally{operation.current=false;if(live.current)setBusy('');}
   }
-  const clearResults=()=>{if(!operation.current && !pending){setRenders([]);setSaved(null);setError('');setPollError('');}};
+  const clearResults=useCallback(()=>{if(!operation.current && !pending){setRenders([]);setSaved(null);setError('');setPollError('');}},[pending]);
   return {clearResults,workflow,workflows,chooseWorkflow,loading,load,error,promptError,busy,pending,renders,pollError,prompt,
     negative,setNegative,seed,setSeed,lora,setLora,generate,save,saved};
 }
