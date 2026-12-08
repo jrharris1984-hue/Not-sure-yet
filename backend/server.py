@@ -5445,13 +5445,13 @@ async def ai_scene_draft(body: FreeformBody):
             age = 21
         identity["age"] = max(21, age)
         if requested == 1:
-            female_requested = re.search(r"\\b(?:woman|female|girl|lady)\\b", description, re.I)
-            male_requested = re.search(r"\\b(?:man|male)\\b", description, re.I)
+            female_requested = re.search(r"\b(?:woman|female|girl|lady)\b", description, re.I)
+            male_requested = re.search(r"\b(?:man|male)\b", description, re.I)
             if female_requested and not male_requested:
                 identity["gender"] = "female"
             elif male_requested and not female_requested:
                 identity["gender"] = "male"
-        if not re.search(r"\\b(?:named|called|name\\s*(?:is|:))\\s+[A-Za-z][A-Za-z'-]*", description, re.I):
+        if not re.search(r"\b(?:named|called|name\s*(?:is|:))\s+[A-Za-z][A-Za-z'-]*", description, re.I):
             identity["name"] = ""
         dna["identity"] = identity
         cleaned.append({"dna": dna})
