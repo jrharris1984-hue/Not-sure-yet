@@ -5,7 +5,7 @@ import Library from "@/pages/Library";
 import MediaLibrary from "@/pages/MediaLibrary";
 
 const tabs = [
-  { id: "images", label: "Images & videos", Icon: Images },
+  { id: "images", label: "Gallery", Icon: Images },
   { id: "characters", label: "Characters", Icon: UsersRound },
   { id: "media", label: "Source media", Icon: Database },
 ];
@@ -28,7 +28,7 @@ export default function LibraryHub() {
       <header className="mb-4 sm:mb-6">
         <p className="section-label">Your creative library</p>
         <h1 className="mt-1 font-display text-2xl sm:text-3xl font-extrabold">Library</h1>
-        <p className="mt-1 text-sm text-zinc-400">Images, saved characters, and source media in one place. Open an item to see its details.</p>
+        <p className="mt-1 text-sm text-zinc-400">Images, saved characters, and source media in one place. Open a gallery image to review its prompt, seed, and settings, then recreate it or try a new seed.</p>
       </header>
       <div className="mb-4 flex gap-2 overflow-x-auto rounded-xl border border-white/10 bg-black/20 p-1.5" role="tablist" aria-label="Library collections">
         {tabs.map(({ id, label, Icon }) => (
