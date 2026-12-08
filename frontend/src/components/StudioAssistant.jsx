@@ -89,8 +89,8 @@ export default function StudioAssistant() {
     setError('');
     setBusy(true);
     try {
-      const imageIntent = /\\b(create|make|generate|draft|design|build)\\b/i.test(text)
-        && /\\b(image|picture|photo|portrait|scene|shoot)\\b/i.test(text);
+      const imageIntent = /\b(create|make|generate|draft|design|build)\b/i.test(text)
+        && /\b(image|picture|photo|portrait|scene|shoot)\b/i.test(text);
       if (imageIntent) {
         const result = await endpoints.aiSceneDraft(text);
         const subjects = normalizeAiSceneSubjects(result.subjects);
