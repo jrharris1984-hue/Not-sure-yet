@@ -91,7 +91,7 @@ export default function StudioAssistant() {
     try {
       const imageIntent = /\\b(create|make|generate|draft|design|build)\\b/i.test(text)
         && /\\b(image|picture|photo|portrait|scene|shoot)\\b/i.test(text);
-      if (canDraftScene && imageIntent) {
+      if (imageIntent) {
         const result = await endpoints.aiSceneDraft(text);
         const subjects = normalizeAiSceneSubjects(result.subjects);
         if (!subjects.length) throw new Error('I could not turn that description into usable character selections. Try describing the number of adults and the main visual details.');
@@ -145,7 +145,7 @@ export default function StudioAssistant() {
       <div className="max-h-[42dvh] min-h-36 space-y-3 overflow-y-auto p-3 text-sm md:max-h-[48dvh]">
         {!ollamaSelected && <p className="rounded-lg border border-amber-400/20 bg-amber-400/5 p-3 text-xs text-amber-100">Select Ollama in <Link className="underline" to="/settings">Settings → AI Assist</Link> to use this local assistant.</p>}
         {messages.length === 0 && <>
-          <p className="text-xs leading-relaxed text-zinc-400">{canDraftScene ? 'Describe the image you want. I can turn it into editable character and scene selections for Guided Create. You review and apply the draft; I never start a render for you.' : 'Ask about the current workflow or prompt selections. I can also help turn an image idea into a scene draft from Create.'}</p>
+          <p className="text-xs leading-relaxed text-zinc-400">{canDraftScene ? 'Describe the image you want. I can turn it into editable character and scene selections for Guided Create. You review and apply the draft; I never start a render for you.' : 'Ask about the current workflow or prompt selections. I can turn an image idea into editable scene selections from here.'}</p>
           <div className="space-y-2" aria-label="Suggested questions">
             {quickPrompts.map(prompt => <button key={prompt} type="button" disabled={!ollamaSelected || busy}
               onClick={() => void sendMessage(prompt)}
