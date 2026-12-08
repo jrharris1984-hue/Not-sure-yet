@@ -247,7 +247,7 @@ export default function StudioWorkspace() {
       <div className="cs-start-grid" aria-label="Choose a creation workflow">
         <section className="cs-start-group cs-start-featured" aria-labelledby="cs-start-people">
           <div className="cs-start-group-heading"><span className="cs-start-icon"><UsersRound size={22}/></span><div><h3 id="cs-start-people">Create a character</h3><p>Build their look, then carry it into a guided photoshoot.</p></div></div>
-          <Link className="cs-start-action cs-start-action-primary" to="/create?start=build">Build a character in Studio <ChevronRight size={17}/></Link>
+          <button type="button" className="cs-start-action cs-start-action-primary" onClick={()=>selectMode('character')}>Build a character in Studio <ChevronRight size={17}/></button>
           <Link className="cs-start-action" to="/shoots">Plan with a saved character <ChevronRight size={17}/></Link>
         </section>
         <section className="cs-start-group" aria-labelledby="cs-start-image">
