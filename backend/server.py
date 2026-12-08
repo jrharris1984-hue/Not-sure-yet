@@ -5399,7 +5399,8 @@ async def ai_scene_draft(body: FreeformBody):
         raise HTTPException(400, "Keep the description under 3000 characters")
     system = (
         "Convert an image brief into structured, editable settings for adult people. Return only JSON: {\"subjects\":[{\"dna\":{...}}]}. "
-        "Treat the requested number of people, age, heritage, body traits, named clothing, colors, setting, action, camera and lighting as hard requirements; encode them in their matching DNA fields. "
+        "Treat the requested number of people, gender, age, heritage, body traits, named clothing, colors, setting, action, camera and lighting as hard requirements; encode them in their matching DNA fields. "
+        "If the user requests a woman or female subject, set identity.gender to female; if they request a man or male subject, set it to male. Never invent a character name unless the user explicitly supplies one. "
         "Keep a specifically named garment or outfit recognizable and do not substitute a different outfit. Do not add people or visual elements the user did not request. "
         "Default to exactly one subject unless the user clearly requests a couple, group, or multiple people. If they request multiple people, keep them separate and in the order described. "
         "Every subject must have identity.age at least 21. Use separate face, hair, physique and wardrobe settings for each person. "
@@ -5442,7 +5443,17 @@ async def ai_scene_draft(body: FreeformBody):
             age = int(age_match.group()) if age_match else 21
         except (TypeError, ValueError):
             age = 21
-        dna["identity"] = {**identity, "age": max(21, age)}
+        identity["age"] = max(21, age)
+        if requested == 1:
+            female_requested = re.search(r"\\b(?:woman|female|girl|lady)\\b", description, re.I)
+            male_requested = re.search(r"\\b(?:man|male)\\b", description, re.I)
+            if female_requested and not male_requested:
+                identity["gender"] = "female"
+            elif male_requested and not female_requested:
+                identity["gender"] = "male"
+        if not re.search(r"\\b(?:named|called|name\\s*(?:is|:))\\s+[A-Za-z][A-Za-z'-]*", description, re.I):
+            identity["name"] = ""
+        dna["identity"] = identity
         cleaned.append({"dna": dna})
     return {"subjects": cleaned}
 
