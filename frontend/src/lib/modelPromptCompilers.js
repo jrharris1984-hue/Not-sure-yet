@@ -1370,7 +1370,7 @@ export function compileModelPrompts(options = {}) {
     if (castPose.sharedPose) prompts = {...prompts, positive:`Shared pose for all ${castPose.subjects.length} adults: ${castPose.sharedPose}. ${prompts.positive}`} ;
     const ruled = applyCatalogRules(prompts, options.workflowKind || 'image', promptCatalog);
     const singleFrameGuard = isMulti
-      ? `SINGLE-FRAME GROUP COMPOSITION: exactly ${resolvedSubjects.length} adult people physically together in one uninterrupted scene, one shared background and one camera frame at the same moment; each person appears once. This is one photograph, not a diptych, split screen, collage, contact sheet, grid, separate panels or a bordered layout.`
+      ? `SINGLE-FRAME GROUP COMPOSITION: exactly ${resolvedSubjects.length} adult people physically together in one uninterrupted scene, one shared background and one camera frame at the same moment; each person appears once and remains visible. ${resolvedSubjects.length === 2 ? 'Place Subject A on the viewer’s left and Subject B on the viewer’s right, side by side, with both faces and bodies unobstructed.' : 'Arrange the subjects with clear space between them so every face and body is distinct and unobstructed.'} This is one photograph, not a diptych, split screen, collage, contact sheet, grid, separate panels or a bordered layout.`
       : '';
     const panelNegative = isMulti ? 'diptych, split screen, collage, contact sheet, multi-panel grid, separate image panels, divider between panels, border separating images' : '';
     const final = {
