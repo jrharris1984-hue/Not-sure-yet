@@ -46,7 +46,7 @@ export default function StudioAssistant() {
   const quickPrompts = canDraftScene
     ? [
       'Draft editable selections for an adult portrait with a specific setting, pose, camera angle, and lighting.',
-      'Draft my image idea into character and scene selections I can review in Guided Create.',
+      'Draft my image idea into character and scene selections I can review in Create Studio.',
       'Create a cinematic editorial image scene and choose the character, outfit, pose, camera, and light for me.',
     ]
     : contextPage.includes('gallery') && activeContext.render_id
@@ -97,7 +97,7 @@ export default function StudioAssistant() {
         if (!subjects.length) throw new Error('I could not turn that description into usable character selections. Try describing the number of adults and the main visual details.');
         setMessages(currentMessages => [...currentMessages, {
           role: 'assistant',
-          content: 'I turned your description into editable character and scene selections. Review them below, then apply the draft to Guided Create. Nothing renders until you choose Generate.',
+          content: 'I turned your description into editable character and scene selections. Review them below, then apply the draft to Create Studio. Nothing renders until you choose Generate.',
           sceneDraft: { subjects, description: text },
         }]);
         return;
@@ -121,7 +121,7 @@ export default function StudioAssistant() {
 
   const applySceneDraft = sceneDraft => {
     if (!sceneDraft?.subjects?.length) return;
-    navigate('/create/guided?start=build', { state: { studioAssistantDraft: sceneDraft } });
+    navigate('/create?start=build', { state: { studioAssistantDraft: sceneDraft } });
     setOpen(false);
   };
 
@@ -145,7 +145,7 @@ export default function StudioAssistant() {
       <div className="max-h-[42dvh] min-h-36 space-y-3 overflow-y-auto p-3 text-sm md:max-h-[48dvh]">
         {!ollamaSelected && <p className="rounded-lg border border-amber-400/20 bg-amber-400/5 p-3 text-xs text-amber-100">Select Ollama in <Link className="underline" to="/settings">Settings → AI Assist</Link> to use this local assistant.</p>}
         {messages.length === 0 && <>
-          <p className="text-xs leading-relaxed text-zinc-400">{canDraftScene ? 'Describe the image you want. I can turn it into editable character and scene selections for Guided Create. You review and apply the draft; I never start a render for you.' : 'Ask about the current workflow or prompt selections. I can turn an image idea into editable scene selections from here.'}</p>
+          <p className="text-xs leading-relaxed text-zinc-400">{canDraftScene ? 'Describe the image you want. I can turn it into editable character and scene selections for Create Studio. You review and apply the draft; I never start a render for you.' : 'Ask about the current workflow or prompt selections. I can turn an image idea into editable scene selections from here.'}</p>
           <div className="space-y-2" aria-label="Suggested questions">
             {quickPrompts.map(prompt => <button key={prompt} type="button" disabled={!ollamaSelected || busy}
               onClick={() => void sendMessage(prompt)}
@@ -154,7 +154,7 @@ export default function StudioAssistant() {
             </button>)}
           </div>
         </>}
-        {messages.map((message, index) => <div key={`${index}-${message.role}`} className={`whitespace-pre-wrap break-words rounded-xl p-3 ${message.role === 'user' ? 'ml-5 bg-violet-500/15 text-violet-50' : 'mr-3 border border-white/10 bg-white/[0.03] text-zinc-200'}`}><span className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-zinc-500">{message.role === 'user' ? 'You' : 'Ollama'}</span>{message.content}{message.sceneDraft && <div className="mt-3 space-y-2 rounded-lg border border-violet-300/20 bg-violet-400/[0.05] p-3 text-xs text-zinc-200"><strong className="block text-violet-100">Draft selections</strong>{message.sceneDraft.subjects.map((subject, subjectIndex) => { const dna = subject.dna || {}; const parts = [dna.identity?.age ? `${dna.identity.age}+` : '', dna.identity?.ethnicity, dna.physique?.body_type, dna.physique?.bust, dna.physique?.glute_shape || dna.physique?.butt, dna.wardrobe?.outfit_set, dna.pose?.action].filter(Boolean); return <p key={subject.id || subjectIndex}><b>Person {String.fromCharCode(65 + subjectIndex)}:</b> {parts.length ? parts.join(' · ') : 'Basic adult profile'}</p>; })}{(() => { const dna = message.sceneDraft.subjects[0]?.dna || {}; const scene = [dna.scene?.environment, dna.scene?.background, dna.pose?.angle, dna.lighting?.mood].filter(Boolean); return scene.length ? <p><b>Scene:</b> {scene.join(' · ')}</p> : null; })()}<button type="button" onClick={() => applySceneDraft(message.sceneDraft)} className="mt-1 min-h-10 rounded-lg bg-violet-300 px-3 py-2 font-semibold text-slate-950">Apply selections to Guided Create</button></div>}{message.feedbackExamples > 0 && <p className="mt-2 border-t border-white/10 pt-2 text-[10px] text-violet-200">Used {message.feedbackExamples} saved Gallery feedback record{message.feedbackExamples === 1 ? '' : 's'} for this workflow. This guides suggestions; it does not train Ollama.</p>}</div>)}
+        {messages.map((message, index) => <div key={`${index}-${message.role}`} className={`whitespace-pre-wrap break-words rounded-xl p-3 ${message.role === 'user' ? 'ml-5 bg-violet-500/15 text-violet-50' : 'mr-3 border border-white/10 bg-white/[0.03] text-zinc-200'}`}><span className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-zinc-500">{message.role === 'user' ? 'You' : 'Ollama'}</span>{message.content}{message.sceneDraft && <div className="mt-3 space-y-2 rounded-lg border border-violet-300/20 bg-violet-400/[0.05] p-3 text-xs text-zinc-200"><strong className="block text-violet-100">Draft selections</strong>{message.sceneDraft.subjects.map((subject, subjectIndex) => { const dna = subject.dna || {}; const parts = [dna.identity?.age ? `${dna.identity.age}+` : '', dna.identity?.ethnicity, dna.physique?.body_type, dna.physique?.bust, dna.physique?.glute_shape || dna.physique?.butt, dna.wardrobe?.outfit_set, dna.pose?.action].filter(Boolean); return <p key={subject.id || subjectIndex}><b>Person {String.fromCharCode(65 + subjectIndex)}:</b> {parts.length ? parts.join(' · ') : 'Basic adult profile'}</p>; })}{(() => { const dna = message.sceneDraft.subjects[0]?.dna || {}; const scene = [dna.scene?.environment, dna.scene?.background, dna.pose?.angle, dna.lighting?.mood].filter(Boolean); return scene.length ? <p><b>Scene:</b> {scene.join(' · ')}</p> : null; })()}<button type="button" onClick={() => applySceneDraft(message.sceneDraft)} className="mt-1 min-h-10 rounded-lg bg-violet-300 px-3 py-2 font-semibold text-slate-950">Apply selections to Create Studio</button></div>}{message.feedbackExamples > 0 && <p className="mt-2 border-t border-white/10 pt-2 text-[10px] text-violet-200">Used {message.feedbackExamples} saved Gallery feedback record{message.feedbackExamples === 1 ? '' : 's'} for this workflow. This guides suggestions; it does not train Ollama.</p>}</div>)}
         {busy && <p role="status" className="flex items-center gap-2 text-xs text-cyan-200"><Loader2 size={14} className="animate-spin"/>Thinking…</p>}
         {error && <p role="alert" className="text-xs text-rose-300">{error}</p>}
       </div>
