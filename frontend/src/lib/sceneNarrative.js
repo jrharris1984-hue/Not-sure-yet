@@ -43,6 +43,11 @@ export function buildSceneNarrative(subjects, catalog, compiler, raunch, {motion
   const introduction = setting
     ? sentence(`The scene is situated in ${setting}${castMoment ? `, with ${castMoment}` : ''}`)
     : castMoment ? sentence(`The frame holds ${castMoment}`) : '';
+  const groupComposition = count > 1
+    ? count === 2
+      ? 'Show both named subjects at the same time, side by side, Subject A on the viewer’s left and Subject B on the viewer’s right. Keep both faces and bodies distinct and unobstructed; neither person is hidden behind the other.'
+      : `Show all ${count} named subjects at the same time, arranged with clear space between them so every face and body remains distinct and unobstructed.`
+    : '';
 
   const people = cast.map(person => {
     const reference = characterCount > 1 ? `Subject ${person.label}` : 'The subject';
@@ -60,9 +65,11 @@ export function buildSceneNarrative(subjects, catalog, compiler, raunch, {motion
   const story = [];
   if (action) story.push(action);
   if (storyDirection.trim()) story.push(sentence(storyDirection.trim()));
-  if (frame.stage) story.push(sentence(STAGE_SENTENCES[frame.stageValue] || `The action is ${frame.stage}`));
+  if (frame.stage) story.push(sentence(count > 1
+    ? `The shared moment is ${frame.stage}`
+    : STAGE_SENTENCES[frame.stageValue] || `The action is ${frame.stage}`));
   if (frame.wardrobe) story.push(sentence(frameWardrobeOverrides
-    ? `For this shot, the subject wears ${frame.wardrobe} instead of the saved character outfit`
+    ? `For this shot, ${count > 1 ? 'every subject wears' : 'the subject wears'} ${frame.wardrobe} instead of the saved character outfit`
     : `The outfit is ${frame.wardrobe}`));
   if (frame.focus || selected('camera')) story.push(sentence(`The camera frames ${frame.focus || 'the scene'}${selected('camera') ? ` with ${selected('camera')}` : ''}`));
 
@@ -72,11 +79,11 @@ export function buildSceneNarrative(subjects, catalog, compiler, raunch, {motion
       selected('style') && `the image carries ${selected('style')}`].filter(Boolean).join('; ')));
   }
 
-  const content = [opening, framing, ...introduction, ...people, ...story,
+  const content = [opening, groupComposition, framing, introduction, ...people, ...story,
     video && motion.trim() && sentence(`As the shot continues, ${motion.trim()}`),
     video
-      ? 'Keep the selected person, outfit, setting and lighting consistent throughout the continuous shot.'
-      : 'Show the selected person, activity, clothing and surroundings together in one believable moment, with consistent perspective and lighting.',
+      ? `Keep ${count === 1 ? 'the selected person' : `all ${count} selected people`}, their outfits, setting and lighting consistent throughout the continuous shot.`
+      : `Show ${count === 1 ? 'the selected person' : `all ${count} selected people`} with the activity, clothing and surroundings together in one believable moment, with consistent perspective and lighting.`
   ].filter(Boolean);
   const present = {
     setting:!!(frame.setting || selected('scene')),
