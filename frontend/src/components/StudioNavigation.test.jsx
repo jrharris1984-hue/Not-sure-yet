@@ -31,7 +31,7 @@ const render = (component = <MobileStudioNavigation />) => act(() => root.render
 
 test("desktop exposes the main workspaces and secondary More destinations", () => {
   render(<StudioNavLinks returnTo="/character/new" compact />);
-  for (const id of ["create", "characters", "shoots", "projects", "library"]) {
+  for (const id of ["create", "shoots", "projects", "library"]) {
     expect(container.querySelector(`[data-testid="nav-${id}"]`)).not.toBeNull();
   }
   expect(container.querySelector('[data-testid="nav-more-desktop"]')).not.toBeNull();
@@ -42,7 +42,7 @@ test("desktop exposes the main workspaces and secondary More destinations", () =
 test("mobile keeps four destinations and More visible", () => {
   render();
   expect(container.querySelectorAll("a").length).toBe(4);
-  for (const id of ["create", "characters", "shoots", "library"]) {
+  for (const id of ["create", "shoots", "projects", "library"]) {
     expect(container.querySelector(`[data-testid="nav-${id}-mobile"]`)).not.toBeNull();
   }
   expect(container.querySelector('[data-testid="nav-more-mobile"]')).not.toBeNull();
@@ -55,10 +55,10 @@ test("mobile Create goes to the unified creation workspace", () => {
   expect(mockNavigate).toHaveBeenCalledWith("/create", undefined);
 });
 
-test("Gallery retains the return path to an unsaved editor", () => {
+test("Library retains the return path to an unsaved editor", () => {
   render(<MobileStudioNavigation returnTo="/character/new/s/pose" />);
   act(() => container.querySelector('[data-testid="nav-library-mobile"]').click());
-  expect(mockNavigate).toHaveBeenCalledWith("/gallery", { returnTo: "/character/new/s/pose" });
+  expect(mockNavigate).toHaveBeenCalledWith("/library", { returnTo: "/character/new/s/pose" });
 });
 
 test("image tools highlight Tools in the desktop More menu", () => {
@@ -67,9 +67,9 @@ test("image tools highlight Tools in the desktop More menu", () => {
   expect(container.querySelector('[data-testid="nav-tools"]').className).toContain("studio-nav-link-active");
 });
 
-test("builder compact header keeps Gallery return navigation", () => {
+test("builder compact header opens the unified Library on its images tab", () => {
   mockPath = "/character/new/s/pose";
   render(<MobileStudioNavigation compactHeader returnTo="/character/new/s/pose" />);
-  act(() => container.querySelector('[data-testid="nav-gallery-mobile"]').click());
-  expect(mockNavigate).toHaveBeenCalledWith("/gallery", { returnTo: "/character/new/s/pose" });
+  act(() => container.querySelector('[data-testid="nav-library-mobile"]').click());
+  expect(mockNavigate).toHaveBeenCalledWith("/library?tab=images", { returnTo: "/character/new/s/pose" });
 });

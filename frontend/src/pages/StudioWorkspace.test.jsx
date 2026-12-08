@@ -32,7 +32,7 @@ test('Create opens the workflow hub first and offers saved draft resume',async()
 });
 test('a saved draft opens the canvas workspace with app navigation and one inspector',async()=>{
   await paint();expect(container.querySelector('.cs-stage')).not.toBeNull();expect(container.querySelector('.cs-inspector')).not.toBeNull();
-  expect(container.querySelector('nav[aria-label="Studio navigation"] a[href="/gallery"]')).not.toBeNull();
+  expect(container.querySelector('nav[aria-label="Studio navigation"] a[href="/library"]')).not.toBeNull();
   expect(container.textContent).not.toContain('Continue');expect(container.textContent).not.toContain('Step 1');
   expect(container.querySelector('nav[aria-label="Studio navigation"] a[href="/projects"] span').textContent).toBe('Dashboard');
 });

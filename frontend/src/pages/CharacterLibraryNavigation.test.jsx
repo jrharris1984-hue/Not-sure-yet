@@ -30,11 +30,11 @@ async function show(Component) {
   await act(async () => { root.render(<QueryClientProvider client={client}><Component /></QueryClientProvider>); });
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)); });
 }
-test("roster offers a character gallery, unified shoots and a separate Preview Lab", async () => {
+test("roster offers images, unified shoots and the single Studio character builder", async () => {
   await show(Library);
   expect(container.querySelector('[data-testid="btn-character-gallery-0"]').getAttribute("href")).toBe("/gallery?character=char%20a&name=Alice%20%26%20Jane");
   expect(container.querySelector('[data-testid="btn-shoot-0"]').getAttribute("href")).toBe("/shoots?character=char%20a");
-  expect(container.querySelector('a[href="/create/character-preview"]')).not.toBeNull();
+  expect(container.querySelector('a[href="/create?start=build"]')).not.toBeNull();
 });
 test("Shoots offers one simplified new shoot path and preserves session history", async () => {
   mockSearch = "character=char%20a";

@@ -8,14 +8,10 @@ import "@/App.css";
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from "react-router-dom";
 import { Toaster } from "sonner";
 import AppShell from "@/components/AppShell";
-import Library from "@/pages/Library";
+import LibraryHub from "@/pages/LibraryHub";
 import Projects from "@/pages/Projects";
-import MediaLibrary from "@/pages/MediaLibrary";
-import Builder from "@/pages/Builder";
-import CharacterPreviewLab from "@/pages/CharacterPreviewLab";
 import FreeformCreate from "@/pages/FreeformCreate";
 import AIResearchPanel from '@/components/AIResearchPanel';
-import Gallery from "@/pages/Gallery";
 import Queue from "@/pages/Queue";
 import Settings from "@/pages/Settings";
 import Shoots from "@/pages/Shoots";
@@ -46,6 +42,23 @@ function NewCharacterEntry() {
   return <Navigate to={`/create?${search.toString()}`} replace state={location.state} />;
 }
 
+function SavedCharacterEntry() {
+  const location = useLocation();
+  const { id, section } = useParams();
+  const search = new URLSearchParams(location.search);
+  search.set("start", "build");
+  search.set("character", id);
+  if (section) search.set("section", section);
+  return <Navigate to={`/create?${search.toString()}`} replace state={location.state} />;
+}
+
+function LibraryTabRedirect({ tab }) {
+  const location = useLocation();
+  const search = new URLSearchParams(location.search);
+  search.set("tab", tab);
+  return <Navigate to={`/library?${search.toString()}`} replace state={location.state} />;
+}
+
 const StudioWorkspace = lazy(() => import("@/pages/StudioWorkspace"));
 
 function App() {
@@ -56,7 +69,7 @@ function App() {
         <AppShell>
           <Routes>
             <Route path="/" element={<Navigate to="/projects" replace />} />
-            <Route path="/library" element={<Library />} />
+            <Route path="/library" element={<LibraryHub />} />
             <Route path="/projects" element={<Projects />} />
             <Route path="/create/image-start" element={<Navigate to="/create" replace />} />
             <Route path="/research" element={<div className="mx-auto max-w-4xl p-6"><AIResearchPanel open /></div>} />
@@ -64,12 +77,12 @@ function App() {
             <Route path="/create/guided" element={<CreateStudioRedirect />} />
             <Route path="/create/tools" element={<Navigate to="/create" replace />} />
             <Route path="/create/workspace-preview" element={<CreateStudioRedirect />} />
-            <Route path="/create/character-preview" element={<CharacterPreviewLab />} />
+            <Route path="/create/character-preview" element={<Navigate to="/create?start=build" replace />} />
             <Route path="/create/image" element={<FreeformCreate key="image" mode="image" />} />
             <Route path="/create/video" element={<FreeformCreate key="video" mode="video" />} />
             <Route path="/create/text-video" element={<FreeformCreate key="text_video" mode="text_video" />} />
             <Route path="/image-tools/:workflowId" element={<ImageToolRoute />} />
-            <Route path="/media" element={<MediaLibrary />} />
+            <Route path="/media" element={<LibraryTabRedirect tab="media" />} />
             <Route path="/studios" element={<Navigate to="/create" replace />} />
             <Route path="/studio/:studio/:id/s/:section" element={<LegacyStudioRedirect />} />
             <Route path="/studio/:studio/:id" element={<LegacyStudioRedirect />} />
@@ -77,10 +90,10 @@ function App() {
             <Route path="/studio/:studio" element={<LegacyStudioRedirect />} />
             <Route path="/character/new" element={<NewCharacterEntry />} />
             <Route path="/character/new/s/:section" element={<NewCharacterEntry />} />
-            <Route path="/character/:id" element={<Builder />} />
-            <Route path="/character/:id/s/:section" element={<Builder />} />
+            <Route path="/character/:id" element={<SavedCharacterEntry />} />
+            <Route path="/character/:id/s/:section" element={<SavedCharacterEntry />} />
             <Route path="/compare/:id" element={<LearningComparison />} />
-            <Route path="/gallery" element={<Gallery />} />
+            <Route path="/gallery" element={<LibraryTabRedirect tab="images" />} />
             <Route path="/tools" element={<Tools />} />
             <Route path="/queue" element={<Queue />} />
             <Route path="/shoots" element={<Shoots />} />

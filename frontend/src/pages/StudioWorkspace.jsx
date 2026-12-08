@@ -34,8 +34,8 @@ const castRelationships = [
   {value:'roommates',label:'Roommates'},
 ];
 const navigation = [
-  {to:'/projects',label:'Dashboard',icon:Layers}, {to:'/library',label:'Characters',icon:UsersRound},
-  {to:'/gallery',label:'Gallery',icon:Images}, {to:'/queue',label:'Queue',icon:ListOrdered},
+  {to:'/projects',label:'Dashboard',icon:Layers}, {to:'/library',label:'Library',icon:Images},
+  {to:'/queue',label:'Queue',icon:ListOrdered},
   {to:'/tools',label:'Tools',icon:WandSparkles}, {to:'/settings',label:'Settings',icon:Settings},
 ];
 const sectionFor = studioFeatureSection;
@@ -45,6 +45,7 @@ export default function StudioWorkspace() {
   const [initialDraft]=useState(loadStudioDraft);
   const startParams=new URLSearchParams(location.search);
   const startMode=({build:'character',character:'character',describe:'describe',image:'image'})[startParams.get('start')];
+  const requestedCharacterId=startParams.get('character');
   const requestedSection=startParams.get('section');
   const requestedPanel=sceneSections.includes(requestedSection)?'scene':'character';
   const [showStart,setShowStart]=useState(()=>!startMode && !location.state?.studioAssistantDraft);
@@ -68,7 +69,7 @@ export default function StudioWorkspace() {
   const [sceneName,setSceneName]=useState('Use current scene');
   const [sceneOverrides,setSceneOverrides]=useState(initialDraft?.sceneOverrides || {});
   const effectiveDescription=[description,...Object.entries(sceneOverrides).map(([key,value])=>{const [section,field]=key.split('.');const label=sectionFor(section)?.fields.find(item=>item.key===field)?.label || field;return `${label}: ${Array.isArray(value)?value.join(', '):value}.`;})].join(' ');
-  const fileUrl=useRef(''), mounted=useRef(true), appliedAssistantDraft=useRef('');
+  const fileUrl=useRef(''), mounted=useRef(true), appliedAssistantDraft=useRef(''), appliedCharacterId=useRef('');
   const editInstruction=mode==='image' && preserveFace && instruction.trim()
     ? `Keep the adult subject's face, identity, hair, expression, and camera framing unchanged. Make only this requested edit: ${instruction.trim()}`
     : instruction;
@@ -93,6 +94,26 @@ export default function StudioWorkspace() {
     setMode('character');setPanel('character');setShowStart(false);generation.clearResults();
     navigate({pathname:location.pathname,search:location.search},{replace:true,state:null});
   },[generation.clearResults,location.key,location.pathname,location.search,location.state,navigate]);
+  useEffect(()=>{
+    if(!requestedCharacterId){appliedCharacterId.current='';return;}
+    if(appliedCharacterId.current===requestedCharacterId)return;
+    appliedCharacterId.current=requestedCharacterId;
+    let cancelled=false;
+    endpoints.getCharacter(requestedCharacterId).then(character=>{
+      if(cancelled || !mounted.current)return;
+      const subjects=Array.isArray(character.subjects) && character.subjects.length
+        ? character.subjects.map((subject,index)=>previewPerson({name:subject.name || `Person ${index+1}`,dna:subject.dna,subjects:[subject],thumbnail:character.thumbnail,locks:character.locks}))
+        : [previewPerson(character)];
+      setPeople(subjects);setActive(0);setMode('character');setPanel('character');setShowStart(false);
+      generation.clearResults();setSelectedOutput('');
+      const next=new URLSearchParams(location.search);next.delete('character');
+      navigate({pathname:'/create',search:next.toString()?`?${next.toString()}`:''},{replace:true,state:null});
+    }).catch(()=>{
+      if(cancelled || !mounted.current)return;
+      appliedCharacterId.current='';setError('Could not load that saved character. Open it from Library and try again.');
+    });
+    return()=>{cancelled=true;};
+  },[generation.clearResults,location.search,navigate,requestedCharacterId]);
   useEffect(()=>{setDraftSaved(saveStudioDraft({mode,people,relationship,description,instruction,count,shape,sceneOverrides}));},[mode,people,relationship,description,instruction,count,shape,sceneOverrides]);
   const open = value => {
     setQuery('');setChoiceGroup('All');setSearchOpen(false);
@@ -209,7 +230,7 @@ export default function StudioWorkspace() {
         <p className="cs-note">{mode==='image'?"Image edits retain the selected workflow’s canvas.":'Each image uses a different seed and is saved to Gallery.'}</p>
         <details className="cs-advanced" open={advancedOpen} onToggle={event=>setAdvancedOpen(event.currentTarget.open)}><summary>Advanced controls</summary>{advancedOpen && <div className="cs-advanced-content"><label className="cs-label">Seed · blank for random<input value={generation.seed} onChange={event=>generation.setSeed(event.target.value)}/></label><label className="cs-label">Negative prompt<textarea rows={3} value={generation.negative} onChange={event=>generation.setNegative(event.target.value)}/></label>
           {mode!=='image' && generation.workflow && <UniversalLoraPicker workflow={generation.workflow} value={generation.lora} onChange={generation.setLora}/>}
-          <label className="cs-label">Final prompt<textarea aria-label="Final prompt" readOnly rows={5} value={generation.prompt.positive}/></label><p className="cs-note">Sampling settings come from the selected workflow.</p><Link to={generation.saved?.id?`/character/${generation.saved.id}`:'/character/new'}>Open classic editor{generation.saved?.id?' with this saved character':''}</Link>{!generation.saved && mode==='character' && <p className="cs-note">Save a copy first to carry this character into the classic editor.</p>}</div>}</details>
+          <label className="cs-label">Final prompt<textarea aria-label="Final prompt" readOnly rows={5} value={generation.prompt.positive}/></label><p className="cs-note">Sampling settings come from the selected workflow.</p>{generation.saved?.id && <Link to={`/create?start=build&character=${encodeURIComponent(generation.saved.id)}`}>Reopen this character in Create</Link>}</div>}</details>
       </>}
     </fieldset>
   </>;
@@ -226,7 +247,7 @@ export default function StudioWorkspace() {
       <div className="cs-start-grid" aria-label="Choose a creation workflow">
         <section className="cs-start-group cs-start-featured" aria-labelledby="cs-start-people">
           <div className="cs-start-group-heading"><span className="cs-start-icon"><UsersRound size={22}/></span><div><h3 id="cs-start-people">Create a character</h3><p>Build their look, then carry it into a guided photoshoot.</p></div></div>
-          <Link className="cs-start-action cs-start-action-primary" to="/create/guided?start=build">Start character wizard <ChevronRight size={17}/></Link>
+          <Link className="cs-start-action cs-start-action-primary" to="/create?start=build">Build a character in Studio <ChevronRight size={17}/></Link>
           <Link className="cs-start-action" to="/shoots">Plan with a saved character <ChevronRight size={17}/></Link>
         </section>
         <section className="cs-start-group" aria-labelledby="cs-start-image">

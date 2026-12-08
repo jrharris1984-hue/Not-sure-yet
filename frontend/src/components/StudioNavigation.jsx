@@ -8,7 +8,7 @@ const ICONS = { home: Home, create: Plus, characters: Users, shoots: Camera, pro
 
 function isDestinationActive(item, pathname) {
   if (item.id === "create") return pathname.startsWith("/create");
-  if (item.id === "characters") return pathname.startsWith("/library") || pathname.startsWith("/character");
+  if (item.id === "library") return ["/library", "/gallery", "/media"].some(path => pathname === path || pathname.startsWith(path + "/"));
   if (item.id === "shoots") return pathname.startsWith("/shoot");
   if (item.id === "tools") return pathname.startsWith("/tools") || pathname.startsWith("/image-tools");
   return pathname === item.path || pathname.startsWith(item.path + "/");
@@ -64,9 +64,9 @@ export default function MobileStudioNavigation({ returnTo, compactHeader = false
           <DestinationLink key={item.id} item={item} returnTo={returnTo} mobile />
         ))}
         {compactHeader && (
-          <Link to="/gallery" state={returnTo ? { returnTo } : undefined}
-            data-testid="nav-gallery-mobile" className="studio-nav-link flex min-h-11 items-center gap-1 px-2 text-xs">
-            <Images size={18} /><span>Gallery</span>
+          <Link to="/library?tab=images" state={returnTo ? { returnTo } : undefined}
+            data-testid="nav-library-mobile" className="studio-nav-link flex min-h-11 items-center gap-1 px-2 text-xs">
+            <Images size={18} /><span>Library</span>
           </Link>
         )}
         <Sheet open={open} onOpenChange={setOpen}>

@@ -1,17 +1,15 @@
 import { Link } from "react-router-dom";
-import { ArrowRight, Camera, FileText, Images, Layers3, Plus, Search, Sparkles, UserRound, WandSparkles } from "lucide-react";
+import { ArrowRight, Camera, FileText, Images, Layers3, Plus, Sparkles, WandSparkles } from "lucide-react";
 import "./Projects.css";
 
 const startActions = [
   { to: "/create", title: "Open Studio", detail: "Create or edit images and video in one workspace.", Icon: WandSparkles, primary: true },
-  { to: "/create/guided?start=build", title: "Create a character", detail: "Follow the guided setup, then continue into a photoshoot.", Icon: UserRound },
+  { to: "/create?start=build", title: "Create a character", detail: "Build a character in the same Studio workspace.", Icon: Images },
   { to: "/shoots", title: "Plan a photoshoot", detail: "Choose a saved character and open the storyboard.", Icon: Camera },
 ];
 
 const workspaces = [
-  { to: "/gallery", title: "Gallery", detail: "Find renders, compare results, and continue editing.", Icon: Images },
-  { to: "/library", title: "Characters", detail: "Open saved characters and their creative history.", Icon: UserRound },
-  { to: "/create", title: "Control library", detail: "Search detailed character, wardrobe, and scene controls in Studio.", Icon: Search },
+  { to: "/library?tab=images", title: "Library", detail: "Browse images, characters, and source media with item details.", Icon: Images },
   { to: "/settings/prompts", title: "Prompt library", detail: "Search, organize, and manage reusable prompt entries.", Icon: FileText },
 ];
 
@@ -43,7 +41,7 @@ export default function Projects() {
       </section>
 
       <section aria-labelledby="continue-heading" className="projects-section projects-continue-section">
-        <div className="projects-section-title projects-section-secondary"><Layers3 size={17}/><h2 id="continue-heading">Your libraries</h2></div>
+        <div className="projects-section-title projects-section-secondary"><Layers3 size={17}/><h2 id="continue-heading">Your library</h2></div>
         <div className="projects-library-grid">
           {workspaces.map(({to,title,detail,Icon}) => (
             <Link key={title} to={to} className="projects-library-link">
@@ -53,7 +51,7 @@ export default function Projects() {
             </Link>
           ))}
         </div>
-        <p className="mt-4 text-xs text-zinc-500">Project collections and saved project timelines are not yet available; these shortcuts open your existing Studio libraries.</p>
+        <p className="mt-4 text-xs text-zinc-500">The Library keeps generated work, saved characters, and source media together. Reusable prompt entries stay in Prompt Library.</p>
       </section>
     </main>
   );
