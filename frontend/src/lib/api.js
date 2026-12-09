@@ -155,6 +155,8 @@ export const endpoints = {
   aiCompileOllama: (positive, signal, context = {}) => api.post("/ai/compile-ollama", {positive, workflow_name:context.workflowName || "", prompt_style:context.promptStyle || ""}, {signal, timeout:130000}).then(r => r.data),
   aiImproveEditOllama: (instruction, workflowName = "", preserveIdentity = true) =>
     api.post("/ai/improve-edit-ollama", {instruction, workflow_name:workflowName, preserve_identity:preserveIdentity}, {timeout:130000}).then(r => r.data),
+  aiImproveImageIdeaOllama: (idea, workflowName = "") =>
+    api.post("/ai/improve-image-idea-ollama", {idea, workflow_name:workflowName}, {timeout:130000}).then(r => r.data),
   aiStudioAssistant: (body) => api.post("/ai/studio-assistant", body, {timeout:130000}).then(r => r.data),
   aiPromptLibrary: (body) => api.post("/ai/prompt-library", body, {timeout:600000}).then(r => r.data),
   aiFreeform: (text) => api.post("/ai/freeform", { text }).then((r) => r.data),
