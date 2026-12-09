@@ -169,12 +169,14 @@ export default function StudioWorkspace() {
     if(generation.settings?.ai_provider!=='ollama'){setIdeaAssistant({busy:false,suggestion:null,error:'Select Ollama in Settings → AI Assist to use local prompt improvement.'});return;}
     setIdeaAssistant({busy:true,suggestion:null,error:''});
     try {
-      const result=await endpoints.aiCompileOllama(source,undefined,{
-        workflowName:generation.workflow?.name || (mode==='image'?'Image edit':'Text to image'),
-        promptStyle:generation.workflow?.prompt_style || (mode==='image'?'reference_edit':'venice'),
-      });
-      const positive=String(result.positive || '').trim();
-      if(!result.accepted)throw new Error(result.reason || 'Ollama could not safely improve this prompt.');
+      const result=mode==='image'
+        ? await endpoints.aiImproveEditOllama(source,generation.workflow?.name || 'Image edit',preserveFace)
+        : await endpoints.aiCompileOllama(source,undefined,{
+            workflowName:generation.workflow?.name || 'Text to image',
+            promptStyle:generation.workflow?.prompt_style || 'venice',
+          });
+      const positive=String(result.instruction || result.positive || '').trim();
+      if(result.accepted===false)throw new Error(result.reason || 'Ollama could not safely improve this prompt.');
       if(!positive)throw new Error('Ollama returned an empty suggestion. Try again.');
       if(mounted.current)setIdeaAssistant({busy:false,suggestion:{positive,source,mode},error:''});
     } catch(error) {
