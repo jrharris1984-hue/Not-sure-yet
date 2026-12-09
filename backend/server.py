@@ -5895,6 +5895,10 @@ class OllamaEditInstructionBody(BaseModel):
     workflow_name: str = Field(default="", max_length=200)
     preserve_identity: bool = True
 
+class OllamaImageIdeaBody(BaseModel):
+    idea: str = Field(min_length=1, max_length=3000)
+    workflow_name: str = Field(default="", max_length=200)
+
 
 class StudioAssistantTurn(BaseModel):
     role: Literal["user", "assistant"]
@@ -5983,6 +5987,46 @@ async def ai_improve_edit_ollama(body: OllamaEditInstructionBody):
     if not candidate or len(candidate) > 5000:
         raise HTTPException(502, "Ollama did not return a usable edit instruction. Try again.")
     return {"instruction": candidate}
+
+
+@api.post("/ai/improve-image-idea-ollama")
+async def ai_improve_image_idea_ollama(body: OllamaImageIdeaBody):
+    """Expand a rough image idea with local Ollama while keeping explicit requests intact."""
+    idea = body.idea.strip()
+    if not idea:
+        raise HTTPException(400, "Describe the image idea first.")
+    settings = await get_settings()
+    if settings.ai_provider != "ollama":
+        raise HTTPException(400, "Select Ollama in Settings → AI Assist to improve an image idea locally.")
+    model = await _ollama_model(settings, vision=False)
+    system = (
+        "You are Ultra Studio's image-idea writer. Rewrite the user's rough idea as one coherent, vivid "
+        "image-generation direction that connects the subject, action, setting, moment, composition, lighting "
+        "and mood. Preserve the requested number of people and all named traits, actions, locations, clothing "
+        "and visual constraints. Do not change the user's intent. You may supply compatible setting and "
+        "photographic details when the idea leaves them open, but do not invent a precise age or identity. "
+        "If people are present, they must be clearly adults. Return JSON with exactly one string field named "
+        "positive. No advice, headings, markdown, or commentary."
+    )
+    payload = {
+        "model": model, "stream": False, "format": "json", "think": False,
+        "options": {"temperature": 0.25},
+        "messages": [
+            {"role": "system", "content": system},
+            {"role": "user", "content":
+                f"WORKFLOW: {body.workflow_name or 'Text to image'}\nUSER'S IMAGE IDEA (keep its intent):\n{idea}"},
+        ],
+    }
+    request_timeout = configure_prompt_request(model, payload)
+    async with httpx.AsyncClient(timeout=request_timeout) as client:
+        response = await client.post(f"{settings.ollama_url.rstrip('/')}/api/chat", json=payload)
+        response.raise_for_status()
+    result = extract_json(response.json()["message"]["content"])
+    candidate = result.get("positive") if isinstance(result, dict) else None
+    candidate = str(candidate or "").strip()
+    if not candidate or len(candidate) > 10000:
+        raise HTTPException(502, "Ollama did not return a usable image idea. Try again.")
+    return {"positive": candidate}
 
 
 @api.post("/ai/studio-assistant")
