@@ -171,10 +171,7 @@ export default function StudioWorkspace() {
     try {
       const result=mode==='image'
         ? await endpoints.aiImproveEditOllama(source,generation.workflow?.name || 'Image edit',preserveFace)
-        : await endpoints.aiCompileOllama(source,undefined,{
-            workflowName:generation.workflow?.name || 'Text to image',
-            promptStyle:generation.workflow?.prompt_style || 'venice',
-          });
+        : await endpoints.aiImproveImageIdeaOllama(source,generation.workflow?.name || 'Text to image');
       const positive=String(result.instruction || result.positive || '').trim();
       if(result.accepted===false)throw new Error(result.reason || 'Ollama could not safely improve this prompt.');
       if(!positive)throw new Error('Ollama returned an empty suggestion. Try again.');
