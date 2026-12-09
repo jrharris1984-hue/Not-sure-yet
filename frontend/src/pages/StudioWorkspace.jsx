@@ -65,7 +65,7 @@ export default function StudioWorkspace() {
   const [returnToInspector,setReturnToInspector]=useState(false);
   const [advancedOpen,setAdvancedOpen]=useState(initialDraft?.advancedOpen || false);
   const [characters,setCharacters]=useState([]), [libraryState,setLibraryState]=useState('');
-  const [error,setError]=useState(''), [selectedOutput,setSelectedOutput]=useState('');
+  const [error,setError]=useState(''), [selectedOutput,setSelectedOutput]=useState(initialDraft?.selectedOutput || '');
   const [ideaAssistant,setIdeaAssistant]=useState({busy:false,suggestion:null,error:''});
   const [savedIdeas,setSavedIdeas]=useState([]), [savedIdeaState,setSavedIdeaState]=useState('idle');
   const [savedIdeaName,setSavedIdeaName]=useState(''), [savedIdeaBusy,setSavedIdeaBusy]=useState(false);
@@ -136,10 +136,10 @@ export default function StudioWorkspace() {
     const ok=saveStudioDraft({
       mode,people,relationship,description,instruction,preserveFace,count,shape,sceneOverrides,
       sceneName,active,panel,category,bodyGroup,outfitGroup,intimateGroup,showInactiveWardrobe,advancedOpen,
-      workflowId:generation.workflow?.id || '',negative:generation.negative || '',seed:generation.seed ?? '',lora:generation.lora || {name:'',strength:0.8,triggerWords:[]},
+      workflowId:generation.workflow?.id || '',negative:generation.negative || '',seed:generation.seed ?? '',lora:generation.lora || {name:'',strength:0.8,triggerWords:[]},renders:generation.renders.slice(-8),selectedOutput,
     });
     setDraftSaved(ok);setHasDraft(ok);
-  },[mode,people,relationship,description,instruction,preserveFace,count,shape,sceneOverrides,sceneName,active,panel,category,bodyGroup,outfitGroup,intimateGroup,showInactiveWardrobe,advancedOpen,generation.workflow?.id,generation.negative,generation.seed,generation.lora]);
+  },[mode,people,relationship,description,instruction,preserveFace,count,shape,sceneOverrides,sceneName,active,panel,category,bodyGroup,outfitGroup,intimateGroup,showInactiveWardrobe,advancedOpen,generation.workflow?.id,generation.negative,generation.seed,generation.lora,generation.renders,selectedOutput]);
   const open = value => {
     setQuery('');setChoiceGroup('All');setSearchOpen(false);
     setReturnToInspector(dialog?.type==='inspector' && ['field','library','new','categories'].includes(value.type));
