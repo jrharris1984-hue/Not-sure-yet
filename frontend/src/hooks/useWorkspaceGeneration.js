@@ -57,9 +57,12 @@ export function useWorkspaceGeneration(values) {
       }
       let source=null;
       if(jobValues.mode==='image'){
-        if(!jobValues.file)throw new Error('Choose a starting image.');
-        if(sourceCache.current?.file===jobValues.file)source=sourceCache.current.source;
-        else {source=await endpoints.uploadReferenceImage(jobValues.file);sourceCache.current={file:jobValues.file,source};}
+        if(jobValues.referenceSource?.name)source=jobValues.referenceSource;
+        else {
+          if(!jobValues.file)throw new Error('Choose a starting image.');
+          if(sourceCache.current?.file===jobValues.file)source=sourceCache.current.source;
+          else {source=await endpoints.uploadReferenceImage(jobValues.file);sourceCache.current={file:jobValues.file,source};}
+        }
       }
       const base=workspacePayload({...preliminary,source});
       const firstSeed=jobSeed===''?Math.floor(Math.random()*2147483647):Number(jobSeed);
