@@ -359,6 +359,14 @@ export default function Gallery() {
   const openRecipe = useMutation({
     mutationFn: (render) => endpoints.getRenderRecipe(render.id).then((result) => ({ render, result })),
     onSuccess: ({ render, result }) => {
+      const recipe=result?.recipe || {};
+      const isFreeformImage=!render.character_id &&
+        (recipe.workflow_type || render.workflow_type)==='image' &&
+        recipe.operation!=='edit' && render.operation!=='edit';
+      if(isFreeformImage) {
+        nav("/create?start=describe", { state: { renderRecipe: result, renderRecipeMode: "exact" } });
+        return;
+      }
       const path = render.character_id ? `/character/${render.character_id}` : "/character/new";
       nav(path, { state: { renderRecipe: result, renderRecipeMode: "exact" } });
     },
