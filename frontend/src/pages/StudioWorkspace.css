@@ -20,8 +20,10 @@
 .cs-category-browser { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; padding:10px 12px; border:1px solid #494053; border-radius:9px; color:#d6c9ef; font-size:12px; text-align:left; }.cs-category-browser>span { font-size:10px; color:var(--cs-muted); white-space:nowrap; }.cs-casting-summary h3 { font-size:15px; margin-bottom:8px; font-weight:600; }.cs-category-directory { display:grid; gap:20px; max-height:65dvh; overflow:auto; }.cs-category-directory h3 { font-size:12px; color:var(--cs-muted); margin-bottom:8px; }.cs-category-directory button { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:2px 12px; min-height:58px; width:100%; padding:12px; border-bottom:1px solid var(--cs-line); text-align:left; }.cs-category-directory button:hover { background:#c8b9ff0a; }.cs-category-directory small { grid-column:1; color:var(--cs-muted); font-size:11px; }.cs-category-directory svg { grid-column:2; grid-row:1/3; color:var(--cs-accent); }
 
 @media(min-width:1024px) {
-  .canvas-studio:not(.cs-starting) { grid-template-columns:88px minmax(0,1fr) minmax(400px,440px); }
-  .cs-panel-tabs button { min-height:48px; font-size:14px; }
+  .canvas-studio:not(.cs-starting) { grid-template-columns:88px minmax(0,1fr) minmax(460px,520px); }
+  .cs-inspector-scroll { padding:26px; }
+  .cs-inspector-heading h2 { font-size:22px; }
+  .cs-panel-tabs button { min-height:50px; font-size:14px; }
   .cs-category-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
   .cs-category-grid button { min-height:46px; padding:8px 10px; text-align:left; font-size:12px; line-height:1.25; }
 }
