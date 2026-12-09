@@ -708,11 +708,19 @@ export default function Gallery() {
                     <span className="absolute top-1 right-1 z-10 hidden sm:block text-[9px] font-mono px-1.5 py-0.5 rounded backdrop-blur-sm bg-black/60 text-emerald-300 pointer-events-none">
                       {r.anatomy_guard_status === "failed" ? "QC flagged" : isVideoUrl(output) ? "video" : r.output_variants?.enhanced?.length ? "enhanced" : "done"}
                     </span>
-                    {!selectionMode && <button type="button" onClick={() => openRecipe.mutate(r)} disabled={openRecipe.isPending}
-                      className="absolute bottom-2 right-2 z-10 hidden sm:inline-flex rounded-lg border border-cyan-300/30 bg-black/80 px-2 py-1.5 text-[10px] font-semibold text-cyan-100 disabled:opacity-40"
-                      aria-label={`Open exact recipe for ${r.workflow_name || "render"}`} title="Load the saved prompt, seed and settings into Builder for review; does not queue a render" data-testid={`gallery-use-recipe-${r.id}`}>
-                      Open exact recipe
-                    </button>}
+                    {!selectionMode && <div className="absolute bottom-2 right-2 z-10 hidden sm:flex gap-1">
+                      {!isVideoUrl(output) && <button type="button" onClick={() => recreate.mutate({ id: r.id, variation: true })}
+                        disabled={recreate.isPending || rebuildCurrentCompiler.isPending}
+                        className="rounded-lg border border-violet-300/30 bg-black/85 px-2 py-1.5 text-[10px] font-semibold text-violet-100 disabled:opacity-40"
+                        aria-label={`Try a new seed for ${r.workflow_name || "render"}`} title="Queue this recipe with a different seed" data-testid={`gallery-new-seed-${r.id}`}>
+                        New seed
+                      </button>}
+                      <button type="button" onClick={() => openRecipe.mutate(r)} disabled={openRecipe.isPending}
+                        className="rounded-lg border border-cyan-300/30 bg-black/85 px-2 py-1.5 text-[10px] font-semibold text-cyan-100 disabled:opacity-40"
+                        aria-label={`Open exact recipe for ${r.workflow_name || "render"}`} title="Load the saved prompt, seed and settings into Builder for review; does not queue a render" data-testid={`gallery-use-recipe-${r.id}`}>
+                        Open exact recipe
+                      </button>
+                    </div>}
                     {r.album && <span className="absolute bottom-10 left-1 z-10 hidden sm:block max-w-[90%] truncate rounded bg-black/65 px-1.5 py-0.5 text-[9px] text-zinc-200 pointer-events-none">{r.album}</span>}
                   </div>
                 );
