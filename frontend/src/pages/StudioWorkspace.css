@@ -112,3 +112,9 @@
   .cs-start-group,.cs-start-action { transition:none; }
   .cs-start-group:hover,.cs-start-action:hover { transform:none; }
 }
+
+.cs-reset-draft { border-color:#8d7ab455; color:var(--cs-muted); }
+@media(max-width:1023px) {
+  .cs-header-actions .cs-reset-draft span { display:inline; }
+  .cs-header-actions .cs-reset-draft { min-height:38px; padding:8px 10px; font-size:11px; }
+}
