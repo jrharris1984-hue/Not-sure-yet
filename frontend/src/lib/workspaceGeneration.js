@@ -12,7 +12,11 @@ export function workspaceWorkflows(rows, settings, mode) {
   const available=selectableCatalogWorkflows(rows,settings.default_workflow_id,'');
   if(mode==='image')return available.filter(workflow=>{
     const style=String(workflow.prompt_style || '').toLowerCase();
-    return workflow.kind==='edit' || workflow.kind==='image_edit' ||
+    const capabilities=workflow.capabilities || {};
+    // Exact-recipe edits should include any graph that can consume a source image,
+    // even when the workflow is catalogued as an image model rather than "edit".
+    return capabilities.supports_reference_image === true ||
+      workflow.kind==='edit' || workflow.kind==='image_edit' ||
       style==='qwen_reference' || style==='reference_edit' || style.endsWith('_edit');
   });
   return available.filter(workflow=>workflow.kind==='image');
