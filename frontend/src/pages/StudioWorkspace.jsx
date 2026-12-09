@@ -49,16 +49,20 @@ export default function StudioWorkspace() {
   const requestedCharacterId=startParams.get('character');
   const requestedSection=startParams.get('section');
   const requestedPanel=sceneSections.includes(requestedSection)?'scene':'character';
-  const [showStart,setShowStart]=useState(()=>!startMode && !initialDraft && !location.state?.studioAssistantDraft);
+  const recipeNavigation=location.state?.renderRecipe;
+  const incomingRecipe=recipeNavigation?.recipe || {};
+  const exactImageRecipe=location.state?.renderRecipeMode==='exact' &&
+    (incomingRecipe.workflow_type || recipeNavigation?.workflow_type)==='image' && incomingRecipe.operation!=='edit';
+  const [showStart,setShowStart]=useState(()=>!startMode && !initialDraft && !location.state?.studioAssistantDraft && !exactImageRecipe);
   const [draftSaved,setDraftSaved]=useState(!!initialDraft), [hasDraft,setHasDraft]=useState(!!initialDraft), [draftClearVersion,setDraftClearVersion]=useState(0);
-  const [mode,setMode]=useState(location.state?.studioAssistantDraft?'character':startMode || initialDraft?.mode || 'character');
+  const [mode,setMode]=useState(exactImageRecipe?'describe':location.state?.studioAssistantDraft?'character':startMode || initialDraft?.mode || 'character');
   const [people,setPeople]=useState(()=>initialDraft?.people || [previewPerson()]), [active,setActive]=useState(()=>Number.isInteger(initialDraft?.active) && initialDraft.active>=0 && initialDraft.active<initialDraft.people.length?initialDraft.active:0);
   const [relationship,setRelationship]=useState(initialDraft?.relationship || 'Choose later');
-  const [description,setDescription]=useState(initialDraft?.description || ''), [instruction,setInstruction]=useState(initialDraft?.instruction || '');
+  const [description,setDescription]=useState(exactImageRecipe?String(incomingRecipe.prompt_positive || ''):initialDraft?.description || ''), [instruction,setInstruction]=useState(initialDraft?.instruction || '');
   const [preserveFace,setPreserveFace]=useState(initialDraft?.preserveFace ?? true);
   const [count,setCount]=useState([1,2,4].includes(initialDraft?.count)?initialDraft.count:1), [shape,setShape]=useState(['Portrait','Square','Landscape'].includes(initialDraft?.shape)?initialDraft.shape:'Portrait');
   const [file,setFile]=useState(null), [sourceUrl,setSourceUrl]=useState('');
-  const [panel,setPanel]=useState(requestedSection?requestedPanel:initialDraft?.panel || (initialDraft?.mode && initialDraft.mode!=='character'?'prompt':'character')), [category,setCategory]=useState(sectionFor(requestedSection)?requestedSection:sectionFor(initialDraft?.category)?initialDraft.category:'identity');
+  const [panel,setPanel]=useState(exactImageRecipe?'prompt':requestedSection?requestedPanel:initialDraft?.panel || (initialDraft?.mode && initialDraft.mode!=='character'?'prompt':'character')), [category,setCategory]=useState(sectionFor(requestedSection)?requestedSection:sectionFor(initialDraft?.category)?initialDraft.category:'identity');
   const [bodyGroup,setBodyGroup]=useState(initialDraft?.bodyGroup || 'build'), [outfitGroup,setOutfitGroup]=useState(initialDraft?.outfitGroup || 'outfit'), [intimateGroup,setIntimateGroup]=useState(initialDraft?.intimateGroup || 'grooming');
   const [showInactiveWardrobe,setShowInactiveWardrobe]=useState(initialDraft?.showInactiveWardrobe || false);
   const [detailQuery,setDetailQuery]=useState(''), [dialog,setDialog]=useState(null);
@@ -73,7 +77,7 @@ export default function StudioWorkspace() {
   const [sceneName,setSceneName]=useState(initialDraft?.sceneName || 'Use current scene');
   const [sceneOverrides,setSceneOverrides]=useState(initialDraft?.sceneOverrides || {});
   const effectiveDescription=[description,...Object.entries(sceneOverrides).map(([key,value])=>{const [section,field]=key.split('.');const label=sectionFor(section)?.fields.find(item=>item.key===field)?.label || field;return `${label}: ${Array.isArray(value)?value.join(', '):value}.`;})].join(' ');
-  const fileUrl=useRef(''), mounted=useRef(true), appliedAssistantDraft=useRef(''), appliedCharacterId=useRef(''), clearNextDraft=useRef(false);
+  const fileUrl=useRef(''), mounted=useRef(true), appliedAssistantDraft=useRef(''), appliedCharacterId=useRef(''), appliedRenderRecipe=useRef(''), clearNextDraft=useRef(false);
   const editInstruction=mode==='image' && preserveFace && instruction.trim()
     ? `Keep the adult subject's face, identity, hair, expression, and camera framing unchanged. Make only this requested edit: ${instruction.trim()}`
     : instruction;
@@ -98,6 +102,22 @@ export default function StudioWorkspace() {
   const ready=!!generation.workflow && !generation.loading && !generation.promptError &&
     (mode==='character' || (mode==='describe'?!!description.trim():!!file && !!instruction.trim()));
 
+  useEffect(()=>{
+    if(!exactImageRecipe || generation.loading || appliedRenderRecipe.current===location.key)return;
+    appliedRenderRecipe.current=location.key;
+    const recipe=incomingRecipe;
+    setMode('describe');setPanel('prompt');setShowStart(false);
+    setDescription(String(recipe.prompt_positive || ''));setSceneOverrides({});setSceneName('Use current scene');
+    setShape(Number(recipe.width)>Number(recipe.height)?'Landscape':Number(recipe.width)===Number(recipe.height)?'Square':'Portrait');
+    setCount([1,2,4].includes(Number(recipe.batch_size))?Number(recipe.batch_size):1);
+    generation.setNegative(String(recipe.prompt_negative || ''));
+    generation.setSeed(recipe.seed==null?'':String(recipe.seed));
+    if(recipe.workflow_id)generation.chooseWorkflow(recipe.workflow_id);
+    const savedLora=Array.isArray(recipe.selected_loras)?recipe.selected_loras[0]:null;
+    generation.setLora(savedLora?{name:savedLora.name || '',strength:Number(savedLora.strength ?? 0.8),triggerWords:savedLora.triggers || []}:{name:'',strength:0.8,triggerWords:[]});
+    generation.clearResults();setSelectedOutput('');setError('');
+    setIdeaAssistant({busy:false,suggestion:null,error:''});
+  },[exactImageRecipe,generation.loading,location.key]);
   useEffect(()=>{
     mounted.current=true;
     let cancelled=false;
