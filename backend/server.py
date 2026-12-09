@@ -6029,6 +6029,55 @@ async def ai_improve_image_idea_ollama(body: OllamaImageIdeaBody):
     return {"positive": candidate}
 
 
+@api.post("/ai/improve-image-idea-venice")
+async def ai_improve_image_idea_venice(body: OllamaImageIdeaBody):
+    """Structure a first text-to-image idea with Venice, independent of the global AI provider."""
+    idea = body.idea.strip()
+    if not idea:
+        raise HTTPException(400, "Describe the image idea first.")
+    settings = await get_settings()
+    api_key = os.environ.get("VENICE_API_KEY", "").strip() or settings.openrouter_api_key.strip()
+    if not api_key:
+        raise HTTPException(400, "Venice API key is not configured. Add VENICE_API_KEY to backend/.env or save the Venice key in Settings → AI Assist.")
+    model = os.environ.get("VENICE_MODEL", "venice-uncensored").strip() or "venice-uncensored"
+    system = (
+        "You are Ultra Studio's text-to-image scene writer. Turn the user's rough idea into one coherent, "
+        "sentence-structured image prompt that describes the subject or subjects, what is happening, the setting, "
+        "clothing, composition, camera, lighting, and mood. Preserve the user's intent, requested number of people, "
+        "names, adult ages, heritage, actions, wardrobe, and visual constraints. Do not replace or omit requested "
+        "details, and do not invent exact ages, names, or identities. Add compatible visual detail only where the "
+        "idea leaves room for it. Keep all people clearly adults. Return JSON with exactly one string field named "
+        "positive. Return only the prompt, with no advice, headings, markdown, or commentary."
+    )
+    payload = {
+        "model": model,
+        "messages": [
+            {"role": "system", "content": system},
+            {"role": "user", "content": f"WORKFLOW: {body.workflow_name or 'Text to image'}\nUSER'S IMAGE IDEA:\n{idea}"},
+        ],
+        "temperature": 0.65,
+        "response_format": {"type": "json_object"},
+    }
+    try:
+        async with httpx.AsyncClient(timeout=90.0) as client:
+            response = await client.post(
+                "https://api.venice.ai/api/v1/chat/completions",
+                headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+                json=payload,
+            )
+            response.raise_for_status()
+        result = extract_json(response.json()["choices"][0]["message"]["content"])
+    except httpx.HTTPStatusError as exc:
+        raise HTTPException(502, f"Venice prompt request failed: HTTP {exc.response.status_code}.") from exc
+    except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as exc:
+        raise HTTPException(502, f"Venice did not return a usable image prompt: {exc}") from exc
+    candidate = result.get("positive") if isinstance(result, dict) else None
+    candidate = str(candidate or "").strip()
+    if not candidate or len(candidate) > 10000:
+        raise HTTPException(502, "Venice did not return a usable image prompt. Try again.")
+    return {"positive": candidate}
+
+
 @api.post("/ai/studio-assistant")
 async def ai_studio_assistant(body: StudioAssistantBody):
     """Answer a user question with local Ollama and the active Studio context."""
