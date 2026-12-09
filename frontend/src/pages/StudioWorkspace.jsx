@@ -342,7 +342,7 @@ export default function StudioWorkspace() {
         {['describe','image'].includes(mode) && <section className="cs-ai-idea" aria-label={mode==='image'?'Improve image edit with Ollama':'Improve image idea with Ollama'}>
           <div><strong>{mode==='image'?'Need help shaping the edit?':'Need help shaping the idea?'}</strong><p className="cs-note">{mode==='image'?'Ollama can make your edit instruction clearer while preserving the source details you did not ask to change. Review it before applying.':'Ollama can clean up the wording and make the scene clearer. Review its suggestion before applying; it won’t start a render.'}</p></div>
           <div className="cs-inline-actions">
-            <button type="button" disabled={ideaAssistant.busy || locked || generation.settings?.ai_provider!=='ollama' || !(mode==='image'?instruction.trim():description.trim())} onClick={improveImageIdea}>
+            <button type="button" disabled={ideaAssistant.busy || locked} onClick={improveImageIdea}>
               {ideaAssistant.busy?'Improving…':mode==='image'?'Improve edit with Ollama':'Improve idea with Ollama'}
             </button>
             {generation.settings?.ai_provider!=='ollama' && <Link to="/settings" className="cs-text-button">Choose Ollama in Settings</Link>}
