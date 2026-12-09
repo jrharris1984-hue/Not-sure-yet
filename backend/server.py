@@ -1820,6 +1820,9 @@ class DispatchBody(BaseModel):
     prompt_positive: str = ""
     prompt_negative: str = ""
     workflow_id: Optional[str] = None
+    # Server-owned snapshot of the workflow template used by this render. Exact
+    # Gallery recreation reuses it even if the editable template later changes.
+    workflow_template_snapshot: Optional[Dict[str, Any]] = None
     workflow_type: str = "image"  # legacy fallback
     lora_overrides: Dict[str, Dict[str, Any]] = Field(default_factory=dict)  # node_id -> filename + weights
     seed: Optional[int] = None  # if provided, override any seed/noise_seed in workflow
@@ -2297,7 +2300,14 @@ async def _perform_dispatch(body: "DispatchBody", queue_id: Optional[str] = None
             raise HTTPException(409, 'The saved comparison recipe does not match this request.')
     s = await get_settings()
     wf_template: Optional[WorkflowTemplate] = None
-    if body.workflow_id:
+    if body.workflow_template_snapshot:
+        try:
+            wf_template = WorkflowTemplate.model_validate(body.workflow_template_snapshot)
+        except Exception as exc:
+            raise HTTPException(422, f"The saved workflow snapshot is invalid: {exc}")
+        if body.workflow_id and wf_template.id != body.workflow_id:
+            raise HTTPException(422, "The saved workflow snapshot does not match this render.")
+    elif body.workflow_id:
         wf_template = next((w for w in s.workflows if w.id == body.workflow_id), None)
         if not wf_template:
             raise HTTPException(404, "The selected workflow no longer exists. Choose another workflow.")
@@ -2305,6 +2315,8 @@ async def _perform_dispatch(body: "DispatchBody", queue_id: Optional[str] = None
         wf_template = next((w for w in s.workflows if w.id == s.default_workflow_id), None)
     if not wf_template and s.workflows:
         wf_template = s.workflows[0]
+    if wf_template and not body.workflow_template_snapshot:
+        body.workflow_template_snapshot = wf_template.model_dump()
 
     r = Render(
         character_id=body.character_id,
@@ -3071,12 +3083,23 @@ async def _enqueue_render(body: DispatchBody, queue_id: Optional[str] = None) ->
     if body.seed is None:
         body.seed = random.randint(0, 2**31 - 1)
     settings = await get_settings()
-    selected = next((w for w in settings.workflows if w.id == body.workflow_id), None)
-    if body.workflow_id and not selected:
-        raise HTTPException(404, "The selected workflow no longer exists. Choose another workflow.")
+    selected = None
+    if body.workflow_template_snapshot:
+        try:
+            selected = WorkflowTemplate.model_validate(body.workflow_template_snapshot)
+        except Exception as exc:
+            raise HTTPException(422, f"The saved workflow snapshot is invalid: {exc}")
+        if body.workflow_id and selected.id != body.workflow_id:
+            raise HTTPException(422, "The saved workflow snapshot does not match this render.")
+    elif body.workflow_id:
+        selected = next((w for w in settings.workflows if w.id == body.workflow_id), None)
+        if not selected:
+            raise HTTPException(404, "The selected workflow no longer exists. Choose another workflow.")
     if not body.workflow_id and settings.workflows:
         selected = next((w for w in settings.workflows if w.id == settings.default_workflow_id), settings.workflows[0])
         body.workflow_id = selected.id
+        if selected and not body.workflow_template_snapshot:
+            body.workflow_template_snapshot = selected.model_dump()
     created = now_iso()
     job = {
         "id": queue_id or new_id(),
@@ -3116,6 +3139,9 @@ async def _enqueue_render(body: DispatchBody, queue_id: Optional[str] = None) ->
 
 @api.post("/renders/dispatch")
 async def dispatch_render(body: DispatchBody):
+    # Workflow snapshots are attached by the server after selecting a template;
+    # never accept a client-supplied graph as a normal generation request.
+    body.workflow_template_snapshot = None
     return await _enqueue_render(body)
 
 
