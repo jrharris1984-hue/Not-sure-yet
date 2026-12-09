@@ -1,5 +1,5 @@
 import {SECTIONS} from './dna';
-export const STUDIO_CHARACTER_SECTIONS=['identity','scenario','hair','face','physique','intimate','wardrobe','skin','feet'];
+export const STUDIO_CHARACTER_SECTIONS=['scenario','identity','hair','face','physique','intimate','wardrobe','skin','feet'];
 export const STUDIO_SECTION_NAMES={identity:'Identity',scenario:'People & casting',hair:'Hair',face:'Face',physique:'Physical features',intimate:'Intimate details',wardrobe:'Outfit',skin:'Skin',feet:'Feet',scene:'Setting',pose:'Pose',lighting:'Lighting',camera:'Camera',style:'Style'};
 export const INTIMATE_DETAIL_GROUPS=[
   {key:'grooming',label:'Grooming',fields:['body_hair','pubic_hair']},
