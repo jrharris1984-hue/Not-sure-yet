@@ -1481,6 +1481,7 @@ class SavedImageIdeaBody(BaseModel):
     scene_name: str = Field(default="Use current scene", max_length=120)
     negative_prompt: str = Field(default="", max_length=12000)
     seed: Optional[int] = Field(default=None, ge=0, le=2147483646)
+    selected_lora: Dict[str, Any] = Field(default_factory=dict)
 
 
 @api.get("/image-ideas")
