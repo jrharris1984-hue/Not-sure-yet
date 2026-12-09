@@ -1,4 +1,4 @@
-import { builderCatalogWorkflows } from './workflowCatalog';
+import { selectableCatalogWorkflows } from './workflowCatalog';
 import { compileModelPrompts, resolvePromptCompiler } from './modelPromptCompilers';
 import { assembleFinalPrompts } from './finalPromptAssembly';
 import { freeformPayload } from './freeformGeneration';
@@ -7,8 +7,15 @@ import { skinAfterAgeChange } from './ageAppearance';
 import { updateWorkspaceField } from './workspaceFields';
 
 export function workspaceWorkflows(rows, settings, mode) {
-  return builderCatalogWorkflows(rows, settings.default_workflow_id, '', settings.builder_hidden_workflow_ids)
-    .filter(w => mode === 'image' ? w.kind === 'edit' : w.kind === 'image');
+  // Builder visibility hides are for character workflows. Dedicated image-edit entry
+  // points must still expose edit graphs, including Qwen/Flux reference-edit workflows.
+  const available=selectableCatalogWorkflows(rows,settings.default_workflow_id,'');
+  if(mode==='image')return available.filter(workflow=>{
+    const style=String(workflow.prompt_style || '').toLowerCase();
+    return workflow.kind==='edit' || workflow.kind==='image_edit' ||
+      style==='qwen_reference' || style==='reference_edit' || style.endsWith('_edit');
+  });
+  return available.filter(workflow=>workflow.kind==='image');
 }
 const FEATURE_LINKED_PAIRINGS=new Set(['twins','identical twins','triplets','sisters','mother and daughter']);
 // Keep family resemblance editable as a group while leaving expression, hairstyle,
