@@ -258,8 +258,12 @@ export default function Gallery() {
     onSuccess: (result, variables) => {
       qc.invalidateQueries({ queryKey: ["renders"] });
       qc.invalidateQueries({ queryKey: ["queue"] });
+      const queuePosition = result.queue_position ? `Queue position #${result.queue_position}` : "";
+      const snapshotNote = !variables.variation && !result.workflow_snapshot_used
+        ? "This older render has no pinned workflow version, so its current saved workflow is being used."
+        : "";
       toast.success(variables.variation ? "New seed added to the render queue" : "Exact recreation added to the render queue", {
-        description: result.queue_position ? `Queue position #${result.queue_position}` : undefined,
+        description: [queuePosition, snapshotNote].filter(Boolean).join(" · ") || undefined,
       });
     },
     onError: (error) => toast.error(error?.response?.data?.detail || "Could not recreate this render"),
@@ -932,7 +936,7 @@ export default function Gallery() {
                       {[
                         ['Open exact recipe', 'Loads saved prompts, seed and settings into Builder. Review or change them before rendering. The card shortcut does the same thing.'],
                         ['Review image / Review again', 'AI compares the image with saved selections and reports missing details. It does not generate or edit an image.'],
-                        ['Recreate Exact', 'Queues the saved recipe with the same seed. ComfyUI may reuse cached results when the graph is unchanged.'],
+                        ['Recreate Exact', 'Reuses the saved prompt, seed, settings and pinned workflow version. The same model files and ComfyUI nodes are needed; image generation may still vary slightly. Older renders without a pinned version use the current workflow.'],
                         ['New seed', 'Queues the saved recipe with a different seed. This is a new generation, not an edit of the image.'],
                         ['Rebuild prompt', 'Opens saved selections in Builder and replaces the saved prompt with the current compiler output and starts with a new seed. Does not render until you choose Render.'],
                         ['Change body setup', 'Opens the original creation setup at Body controls to generate a new image with revised proportions. Does not edit the existing image.'],
