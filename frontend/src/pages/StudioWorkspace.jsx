@@ -101,7 +101,7 @@ export default function StudioWorkspace() {
   const canvasImage=output?.url || reference;
   const title=mode==='character'?person.name:mode==='image'?'Image edit':'Image idea';
   const ready=!!generation.workflow && !generation.loading && !generation.promptError &&
-    (mode==='character' || (mode==='describe'?!!description.trim():!!file && !!instruction.trim()));
+    (mode==='character' || (mode==='describe'?!!description.trim():!!(file || referenceSource) && !!instruction.trim()));
 
   useEffect(()=>{
     if(!exactImageRecipe || generation.loading || appliedRenderRecipe.current===location.key)return;
