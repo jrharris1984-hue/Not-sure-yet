@@ -118,3 +118,7 @@
   .cs-header-actions .cs-reset-draft span { display:inline; }
   .cs-header-actions .cs-reset-draft { min-height:38px; padding:8px 10px; font-size:11px; }
 }
+
+.cs-render-progress-indeterminate i { width:34%; animation:cs-progress-sweep 1.35s ease-in-out infinite; }
+@keyframes cs-progress-sweep { from { transform:translateX(-115%); } to { transform:translateX(310%); } }
+@media(prefers-reduced-motion:reduce) { .cs-render-progress-indeterminate i { width:55%; animation:none; transform:translateX(40%); } }
