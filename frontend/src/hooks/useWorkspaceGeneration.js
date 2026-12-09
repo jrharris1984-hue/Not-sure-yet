@@ -8,7 +8,7 @@ const message=e=>{const detail=e?.response?.data?.detail || e.message;return typ
 export function useWorkspaceGeneration(values) {
   const [rows,setRows]=useState([]),[settings,setSettings]=useState({}),[workflowId,setWorkflowId]=useState('');
   const [loading,setLoading]=useState(true),[error,setError]=useState(''),[busy,setBusy]=useState(''),[queuedSetups,setQueuedSetups]=useState(0);
-  const [renders,setRenders]=useState([]),[pollError,setPollError]=useState(''),[saved,setSaved]=useState(null);
+  const [renders,setRenders]=useState([]),[pollError,setPollError]=useState(''),[saved,setSaved]=useState(null),[seedRetryingId,setSeedRetryingId]=useState('');
   const [negative,setNegative]=useState(''),[seed,setSeed]=useState(''),[lora,setLora]=useState({name:'',strength:0.8,triggerWords:[]});
   const live=useRef(true),operation=useRef(false),sourceCache=useRef(null),submissionQueue=useRef([]),drainingQueue=useRef(false);
   useEffect(()=>{live.current=true;return()=>{live.current=false;};},[]);
@@ -99,6 +99,16 @@ export function useWorkspaceGeneration(values) {
       }
     })();
   }
+  async function tryNewSeed(renderId){
+    if(!renderId || seedRetryingId)return;
+    setSeedRetryingId(renderId);setError('');
+    try {
+      const result=await endpoints.recreateRender(renderId,true);
+      if(!result?.id)throw new Error('The new-seed render could not be added to the queue.');
+      if(live.current)setRenders(current=>current.some(render=>render.id===result.id)?current:[...current,result]);
+    }catch(e){if(live.current)setError(message(e));}
+    finally{if(live.current)setSeedRetryingId('');}
+  }
   async function save(){
     if(operation.current)return;operation.current=true;setBusy('Saving');setError('');setSaved(null);
     try{
@@ -111,5 +121,5 @@ export function useWorkspaceGeneration(values) {
   }
   const clearResults=useCallback(()=>{if(!operation.current && !pending){setRenders([]);setSaved(null);setError('');setPollError('');}},[pending]);
   return {clearResults,workflow,workflows,chooseWorkflow,loading,load,error,promptError,busy,pending,renders,pollError,prompt,
-    negative,setNegative,seed,setSeed,lora,setLora,generate,save,saved,queuedSetups};
+    negative,setNegative,seed,setSeed,lora,setLora,generate,save,saved,queuedSetups,tryNewSeed,seedRetryingId};
 }
