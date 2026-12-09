@@ -5890,6 +5890,11 @@ class OllamaCompileBody(BaseModel):
     workflow_name: str = Field(default="", max_length=200)
     prompt_style: str = Field(default="", max_length=80)
 
+class OllamaEditInstructionBody(BaseModel):
+    instruction: str = Field(min_length=1, max_length=3000)
+    workflow_name: str = Field(default="", max_length=200)
+    preserve_identity: bool = True
+
 
 class StudioAssistantTurn(BaseModel):
     role: Literal["user", "assistant"]
@@ -5934,6 +5939,50 @@ async def ai_compile_ollama(body: OllamaCompileBody):
     candidate = result.get('positive') if isinstance(result,dict) else None
     accepted,reason = validate_ollama_prompt(body.positive,candidate)
     return {"positive":candidate.strip() if accepted else body.positive,"accepted":accepted,"reason":reason}
+
+
+@api.post("/ai/improve-edit-ollama")
+async def ai_improve_edit_ollama(body: OllamaEditInstructionBody):
+    """Clarify an image-edit instruction with local Ollama without the phrase-exact prompt validator."""
+    instruction = body.instruction.strip()
+    if not instruction:
+        raise HTTPException(400, "Describe the image change first.")
+    settings = await get_settings()
+    if settings.ai_provider != "ollama":
+        raise HTTPException(400, "Select Ollama in Settings → AI Assist to improve an edit locally.")
+    model = await _ollama_model(settings, vision=False)
+    preservation = (
+        "Preserve the source person's face, identity, hairstyle, expression and camera framing. "
+        if body.preserve_identity else
+        "Do not change identity or any source detail unless the user explicitly asks for that change. "
+    )
+    system = (
+        "You refine a user's image-edit instruction for a reference-image editing workflow. "
+        "Rewrite it as one clear, concise instruction. Preserve every requested visual change and its target; "
+        "do not omit, weaken, broaden, or replace the requested edit. Do not invent extra edits. "
+        + preservation
+        + "Keep every other unmentioned source-image detail unchanged. Do not turn the request into a new text-to-image scene. "
+        "Return JSON with exactly one string field named instruction. No explanation or markdown."
+    )
+    payload = {
+        "model": model, "stream": False, "format": "json", "think": False,
+        "options": {"temperature": 0.1},
+        "messages": [
+            {"role": "system", "content": system},
+            {"role": "user", "content":
+                f"WORKFLOW: {body.workflow_name or 'Image edit'}\nREQUESTED EDIT (preserve its meaning exactly):\n{instruction}"},
+        ],
+    }
+    request_timeout = configure_prompt_request(model, payload)
+    async with httpx.AsyncClient(timeout=request_timeout) as client:
+        response = await client.post(f"{settings.ollama_url.rstrip('/')}/api/chat", json=payload)
+        response.raise_for_status()
+    result = extract_json(response.json()["message"]["content"])
+    candidate = result.get("instruction") or result.get("positive") if isinstance(result, dict) else None
+    candidate = str(candidate or "").strip()
+    if not candidate or len(candidate) > 5000:
+        raise HTTPException(502, "Ollama did not return a usable edit instruction. Try again.")
+    return {"instruction": candidate}
 
 
 @api.post("/ai/studio-assistant")
