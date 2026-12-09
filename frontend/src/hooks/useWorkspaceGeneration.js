@@ -9,7 +9,7 @@ export function useWorkspaceGeneration(values) {
   const draft=values.initialDraft || {};
   const [rows,setRows]=useState([]),[settings,setSettings]=useState({}),[workflowId,setWorkflowId]=useState(draft.workflowId || '');
   const [loading,setLoading]=useState(true),[error,setError]=useState(''),[busy,setBusy]=useState(''),[queuedSetups,setQueuedSetups]=useState(0);
-  const [renders,setRenders]=useState([]),[pollError,setPollError]=useState(''),[saved,setSaved]=useState(null),[seedRetryingId,setSeedRetryingId]=useState('');
+  const [renders,setRenders]=useState(()=>Array.isArray(draft.renders)?draft.renders:[]),[pollError,setPollError]=useState(''),[saved,setSaved]=useState(null),[seedRetryingId,setSeedRetryingId]=useState('');
   const [negative,setNegative]=useState(draft.negative || ''),[seed,setSeed]=useState(draft.seed ?? ''),[lora,setLora]=useState(draft.lora || {name:'',strength:0.8,triggerWords:[]});
   const live=useRef(true),operation=useRef(false),sourceCache=useRef(null),submissionQueue=useRef([]),drainingQueue=useRef(false);
   useEffect(()=>{live.current=true;return()=>{live.current=false;};},[]);
