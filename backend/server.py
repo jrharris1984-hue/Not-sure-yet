@@ -3721,6 +3721,7 @@ async def recreate_render(rid: str, variation: bool = Query(False)):
     queued = await _enqueue_render(body)
     queued["recreated_from"] = rid
     queued["variation"] = variation
+    queued["workflow_snapshot_used"] = bool(recipe.get("workflow_template_snapshot"))
     return queued
 
 
