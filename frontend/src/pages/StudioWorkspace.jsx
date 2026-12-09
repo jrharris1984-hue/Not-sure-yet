@@ -163,17 +163,22 @@ export default function StudioWorkspace() {
     setPeople(current=>applyWorkspaceRelationship(current,value));
   };
   async function improveImageIdea() {
-    const source=description.trim();
-    if(!source){setIdeaAssistant({busy:false,suggestion:null,error:'Add a rough idea first, then ask Ollama to improve it.'});return;}
+    const source=(mode==='image'?instruction:description).trim();
+    const ideaLabel=mode==='image'?'edit instruction':'image idea';
+    if(!source){setIdeaAssistant({busy:false,suggestion:null,error:`Add a rough ${ideaLabel} first, then ask Ollama to improve it.`});return;}
     if(generation.settings?.ai_provider!=='ollama'){setIdeaAssistant({busy:false,suggestion:null,error:'Select Ollama in Settings → AI Assist to use local prompt improvement.'});return;}
     setIdeaAssistant({busy:true,suggestion:null,error:''});
     try {
-      const result=await endpoints.aiImproveGeneratedPrompt(source,'',generation.workflow?.prompt_style || 'venice',generation.workflow?.name || 'Text to image',true);
+      const result=await endpoints.aiCompileOllama(source,undefined,{
+        workflowName:generation.workflow?.name || (mode==='image'?'Image edit':'Text to image'),
+        promptStyle:generation.workflow?.prompt_style || (mode==='image'?'reference_edit':'venice'),
+      });
       const positive=String(result.positive || '').trim();
+      if(!result.accepted)throw new Error(result.reason || 'Ollama could not safely improve this prompt.');
       if(!positive)throw new Error('Ollama returned an empty suggestion. Try again.');
-      if(mounted.current)setIdeaAssistant({busy:false,suggestion:{positive,source},error:''});
+      if(mounted.current)setIdeaAssistant({busy:false,suggestion:{positive,source,mode},error:''});
     } catch(error) {
-      if(mounted.current)setIdeaAssistant({busy:false,suggestion:null,error:error?.response?.data?.detail || error.message || 'Ollama could not improve this idea.'});
+      if(mounted.current)setIdeaAssistant({busy:false,suggestion:null,error:error?.response?.data?.detail || error.message || 'Ollama could not improve this prompt.'});
     } finally {
       if(mounted.current)setIdeaAssistant(current=>({...current,busy:false}));
     }
@@ -181,8 +186,10 @@ export default function StudioWorkspace() {
   function applyImprovedIdea() {
     const suggestion=ideaAssistant.suggestion;
     if(!suggestion)return;
-    if(suggestion.source!==description.trim()){setIdeaAssistant(current=>({...current,error:'Your idea changed after this suggestion. Improve it again before applying.'}));return;}
-    setDescription(suggestion.positive);
+    const currentSource=(suggestion.mode==='image'?instruction:description).trim();
+    if(suggestion.source!==currentSource){setIdeaAssistant(current=>({...current,error:'Your text changed after this suggestion. Improve it again before applying.'}));return;}
+    if(suggestion.mode==='image')setInstruction(suggestion.positive);
+    else setDescription(suggestion.positive);
     setIdeaAssistant({busy:false,suggestion:null,error:''});
   }
   const addPerson = () => {
@@ -332,19 +339,19 @@ export default function StudioWorkspace() {
           <button type="button" onClick={openSaveIdea} disabled={!description.trim() || savedIdeaBusy}>Save this idea</button>
           <button type="button" onClick={openSavedIdeas} disabled={savedIdeaBusy}>Saved ideas{savedIdeas.length?' (' + savedIdeas.length + ')':''}</button>
         </div>}
-        {mode==='describe' && <section className="cs-ai-idea" aria-label="Improve image idea with Ollama">
-          <div><strong>Need help shaping the idea?</strong><p className="cs-note">Ollama can clean up the wording and make the scene clearer. Review its suggestion before applying; it won’t start a render.</p></div>
+        {['describe','image'].includes(mode) && <section className="cs-ai-idea" aria-label={mode==='image'?'Improve image edit with Ollama':'Improve image idea with Ollama'}>
+          <div><strong>{mode==='image'?'Need help shaping the edit?':'Need help shaping the idea?'}</strong><p className="cs-note">{mode==='image'?'Ollama can make your edit instruction clearer while preserving the source details you did not ask to change. Review it before applying.':'Ollama can clean up the wording and make the scene clearer. Review its suggestion before applying; it won’t start a render.'}</p></div>
           <div className="cs-inline-actions">
-            <button type="button" disabled={ideaAssistant.busy || locked || generation.settings?.ai_provider!=='ollama' || !description.trim()} onClick={improveImageIdea}>
-              {ideaAssistant.busy?'Improving…':'Improve idea with Ollama'}
+            <button type="button" disabled={ideaAssistant.busy || locked || generation.settings?.ai_provider!=='ollama' || !(mode==='image'?instruction.trim():description.trim())} onClick={improveImageIdea}>
+              {ideaAssistant.busy?'Improving…':mode==='image'?'Improve edit with Ollama':'Improve idea with Ollama'}
             </button>
             {generation.settings?.ai_provider!=='ollama' && <Link to="/settings" className="cs-text-button">Choose Ollama in Settings</Link>}
           </div>
           {ideaAssistant.error && <p className="cs-error" role="alert">{ideaAssistant.error}</p>}
           {ideaAssistant.suggestion && <div className="cs-ai-suggestion">
-            <label className="cs-label">Suggested image idea<textarea aria-label="Ollama improved image idea" rows={6} value={ideaAssistant.suggestion.positive} onChange={event=>setIdeaAssistant(current=>({...current,suggestion:{...current.suggestion,positive:event.target.value}}))}/></label>
-            {ideaAssistant.suggestion.source!==description.trim() && <p className="cs-note" role="status">Your idea changed after this suggestion. Ask Ollama again to refresh it.</p>}
-            <div className="cs-inline-actions"><button type="button" disabled={ideaAssistant.suggestion.source!==description.trim() || !ideaAssistant.suggestion.positive.trim()} onClick={applyImprovedIdea}>Use improved idea</button><button type="button" className="cs-text-button" onClick={()=>setIdeaAssistant({busy:false,suggestion:null,error:''})}>Discard</button></div>
+            <label className="cs-label">{ideaAssistant.suggestion.mode==='image'?'Suggested edit instruction':'Suggested image idea'}<textarea aria-label={ideaAssistant.suggestion.mode==='image'?'Ollama improved edit instruction':'Ollama improved image idea'} rows={6} value={ideaAssistant.suggestion.positive} onChange={event=>setIdeaAssistant(current=>({...current,suggestion:{...current.suggestion,positive:event.target.value}}))}/></label>
+            {ideaAssistant.suggestion.source!==(ideaAssistant.suggestion.mode==='image'?instruction:description).trim() && <p className="cs-note" role="status">Your text changed after this suggestion. Ask Ollama again to refresh it.</p>}
+            <div className="cs-inline-actions"><button type="button" disabled={ideaAssistant.suggestion.source!==(ideaAssistant.suggestion.mode==='image'?instruction:description).trim() || !ideaAssistant.suggestion.positive.trim()} onClick={applyImprovedIdea}>{ideaAssistant.suggestion.mode==='image'?'Use improved edit':'Use improved idea'}</button><button type="button" className="cs-text-button" onClick={()=>setIdeaAssistant({busy:false,suggestion:null,error:''})}>Discard</button></div>
           </div>}
         </section>}
         <CreativeInspirationPanel mode={mode==='image'?'edit':'image'} value={mode==='image'?instruction:description} disabled={locked} onChange={value=>mode==='image'?setInstruction(value):setDescription(value)}/>
