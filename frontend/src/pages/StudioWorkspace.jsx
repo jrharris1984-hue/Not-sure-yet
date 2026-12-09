@@ -199,7 +199,7 @@ export default function StudioWorkspace() {
     void loadSavedIdeas();
   }
   function openSaveIdea() {
-    const firstLine=description.trim().split(/[\\r\\n.!?]/).find(part=>part.trim()) || '';
+    const firstLine=description.trim().split(/[\r\n.!?]/).find(part=>part.trim()) || '';
     setSavedIdeaName(firstLine.trim().slice(0,80));
     open({type:'save_idea',title:'Name this image idea'});
   }
