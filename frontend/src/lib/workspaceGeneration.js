@@ -127,7 +127,8 @@ export function workspacePayload({mode,workflow,people,relationship,prompt,shape
   const subjects=mode==='character'?workspaceSubjects(people,relationship):[];
   return {workflow_id:workflow.id,workflow_type:workflow.kind,prompt_positive:prompt.positive,prompt_negative:prompt.negative,
     ...(subjects.length?{subjects,dna:subjects[0].dna,locks:people[0].locks,lora_overrides:likenessOverrides(subjects)}:{}),
-    ...(mode==='image'?{reference_image:[source.subfolder,source.name].filter(Boolean).join('/'),edit_instruction:prompt.positive,preserve_unmentioned:true,operation:'edit'}:
+    ...(mode==='image'?{reference_image:[source.subfolder,source.name].filter(Boolean).join('/'),edit_instruction:prompt.positive,preserve_unmentioned:true,operation:'edit',
+      ...(source.source_render_id?{reference_source_render_id:source.source_render_id}:{})}:
       {width:shape==='Landscape'?1024:768,height:shape==='Portrait'?1024:768,batch_size:1}),
     ...(seed!==''?{seed:Number(seed)}:{}),
     selected_loras:lora?.name && mode!=='image'?[{name:lora.name,strength:lora.strength,triggers:lora.triggerWords || []}]:[]};
