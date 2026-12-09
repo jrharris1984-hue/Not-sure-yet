@@ -48,7 +48,7 @@ export default function StudioWorkspace() {
   const requestedCharacterId=startParams.get('character');
   const requestedSection=startParams.get('section');
   const requestedPanel=sceneSections.includes(requestedSection)?'scene':'character';
-  const [showStart,setShowStart]=useState(()=>!startMode && !location.state?.studioAssistantDraft);
+  const [showStart,setShowStart]=useState(()=>!startMode && !initialDraft && !location.state?.studioAssistantDraft);
   const [draftSaved,setDraftSaved]=useState(!!initialDraft), [hasDraft,setHasDraft]=useState(!!initialDraft);
   const [mode,setMode]=useState(location.state?.studioAssistantDraft?'character':startMode || initialDraft?.mode || 'character');
   const [people,setPeople]=useState(()=>initialDraft?.people || [previewPerson()]), [active,setActive]=useState(()=>Number.isInteger(initialDraft?.active) && initialDraft.active>=0 && initialDraft.active<initialDraft.people.length?initialDraft.active:0);
