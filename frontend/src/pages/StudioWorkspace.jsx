@@ -49,7 +49,7 @@ export default function StudioWorkspace() {
   const requestedSection=startParams.get('section');
   const requestedPanel=sceneSections.includes(requestedSection)?'scene':'character';
   const [showStart,setShowStart]=useState(()=>!startMode && !initialDraft && !location.state?.studioAssistantDraft);
-  const [draftSaved,setDraftSaved]=useState(!!initialDraft), [hasDraft,setHasDraft]=useState(!!initialDraft);
+  const [draftSaved,setDraftSaved]=useState(!!initialDraft), [hasDraft,setHasDraft]=useState(!!initialDraft), [draftClearVersion,setDraftClearVersion]=useState(0);
   const [mode,setMode]=useState(location.state?.studioAssistantDraft?'character':startMode || initialDraft?.mode || 'character');
   const [people,setPeople]=useState(()=>initialDraft?.people || [previewPerson()]), [active,setActive]=useState(()=>Number.isInteger(initialDraft?.active) && initialDraft.active>=0 && initialDraft.active<initialDraft.people.length?initialDraft.active:0);
   const [relationship,setRelationship]=useState(initialDraft?.relationship || 'Choose later');
@@ -139,7 +139,7 @@ export default function StudioWorkspace() {
       workflowId:generation.workflow?.id || '',negative:generation.negative || '',seed:generation.seed ?? '',lora:generation.lora || {name:'',strength:0.8,triggerWords:[]},renders:generation.renders.slice(-8),selectedOutput,
     });
     setDraftSaved(ok);setHasDraft(ok);
-  },[mode,people,relationship,description,instruction,preserveFace,count,shape,sceneOverrides,sceneName,active,panel,category,bodyGroup,outfitGroup,intimateGroup,showInactiveWardrobe,advancedOpen,generation.workflow?.id,generation.negative,generation.seed,generation.lora,generation.renders,selectedOutput]);
+  },[mode,people,relationship,description,instruction,preserveFace,count,shape,sceneOverrides,sceneName,active,panel,category,bodyGroup,outfitGroup,intimateGroup,showInactiveWardrobe,advancedOpen,generation.workflow?.id,generation.negative,generation.seed,generation.lora,generation.renders,selectedOutput,draftClearVersion]);
   const open = value => {
     setQuery('');setChoiceGroup('All');setSearchOpen(false);
     setReturnToInspector(dialog?.type==='inspector' && ['field','library','new','categories'].includes(value.type));
@@ -268,7 +268,7 @@ export default function StudioWorkspace() {
     setPeople(current=>current.map((p,index)=>index===active?previewPerson():p));generation.clearResults();closeDialog();
   }
   function resetWorkspace() {
-    clearNextDraft.current=true;void clearStudioReference();
+    clearNextDraft.current=true;setDraftClearVersion(version=>version+1);void clearStudioReference();
     if(fileUrl.current)URL.revokeObjectURL(fileUrl.current);
     fileUrl.current='';setFile(null);setSourceUrl('');
     setMode('character');setPeople([previewPerson()]);setActive(0);setRelationship('Choose later');
