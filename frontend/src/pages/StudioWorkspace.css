@@ -19,6 +19,33 @@
 .cs-category-grid .cs-feature-category { grid-column:span 2; font-size:12px; min-height:42px; }.cs-feature-groups h3 { font-size:15px; font-weight:600; margin-bottom:8px; }.cs-feature-groups>div { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; }.cs-feature-groups button { min-height:42px; padding:8px 12px; border:1px solid var(--cs-line); border-radius:8px; color:var(--cs-muted); font-size:12px; }.cs-feature-groups [aria-pressed=true] { color:var(--cs-accent); border-color:#c8b9ff70; background:#c8b9ff10; }
 .cs-category-browser { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; padding:10px 12px; border:1px solid #494053; border-radius:9px; color:#d6c9ef; font-size:12px; text-align:left; }.cs-category-browser>span { font-size:10px; color:var(--cs-muted); white-space:nowrap; }.cs-casting-summary h3 { font-size:15px; margin-bottom:8px; font-weight:600; }.cs-category-directory { display:grid; gap:20px; max-height:65dvh; overflow:auto; }.cs-category-directory h3 { font-size:12px; color:var(--cs-muted); margin-bottom:8px; }.cs-category-directory button { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:2px 12px; min-height:58px; width:100%; padding:12px; border-bottom:1px solid var(--cs-line); text-align:left; }.cs-category-directory button:hover { background:#c8b9ff0a; }.cs-category-directory small { grid-column:1; color:var(--cs-muted); font-size:11px; }.cs-category-directory svg { grid-column:2; grid-row:1/3; color:var(--cs-accent); }
 
+@media(min-width:1024px) {
+  .canvas-studio:not(.cs-starting) { grid-template-columns:88px minmax(0,1fr) minmax(400px,440px); }
+  .cs-panel-tabs button { min-height:48px; font-size:14px; }
+  .cs-category-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .cs-category-grid button { min-height:46px; padding:8px 10px; text-align:left; font-size:12px; line-height:1.25; }
+}
+.cs-category-browser { width:100%; min-height:54px; padding:12px 14px; border-color:#8d7ab4; background:#c8b9ff10; }
+.cs-category-browser-title { font-size:14px; font-weight:650; color:#eee8ff; }
+.cs-category-browser>span:last-child { font-size:11px; }
+.cs-saved-idea-actions { display:flex; gap:10px; }
+.cs-saved-idea-actions button { flex:1; min-height:42px; padding:9px 12px; border:1px solid #8d7ab455; border-radius:9px; color:#ded4fa; background:#c8b9ff0d; font-size:12px; font-weight:600; }
+.cs-saved-idea-actions button:hover:not(:disabled) { background:#c8b9ff1c; border-color:#8d7ab4; }
+.cs-saved-ideas-list { display:grid; gap:12px; max-height:68dvh; overflow:auto; }
+.cs-saved-idea-card { display:grid; gap:12px; padding:14px; border:1px solid var(--cs-line); border-radius:12px; background:#ffffff05; }
+.cs-saved-idea-card strong { font-size:14px; color:var(--cs-text); }
+.cs-saved-idea-card p { margin:6px 0; color:var(--cs-muted); font-size:12px; line-height:1.45; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+.cs-saved-idea-card small { color:#8f99a8; font-size:11px; }
+.cs-saved-idea-card>div:last-child,.cs-save-idea-form>div { display:flex; gap:10px; }
+.cs-saved-idea-card>div:last-child button,.cs-save-idea-form>div button { min-height:40px; padding:8px 12px; border:1px solid #8d7ab455; border-radius:9px; color:#ded4fa; font-size:12px; }
+.cs-saved-idea-card>div:last-child button:first-child,.cs-save-idea-form>div button:first-child { background:#c8b9ff18; font-weight:600; }
+.cs-save-idea-form { display:grid; gap:16px; }
+.cs-dialog.cs-sheet .cs-saved-ideas-list { max-height:62dvh; }
+@media(max-width:1023px) {
+  .cs-saved-idea-actions button { min-height:46px; font-size:13px; }
+  .cs-saved-idea-card>div:last-child button,.cs-save-idea-form>div button { min-height:44px; font-size:13px; }
+}
+
 /* Unified Create workflow start screen. */
 .canvas-studio.cs-starting { grid-template-columns:88px minmax(0,1fr); grid-template-rows:72px minmax(0,1fr); grid-template-areas:'rail header' 'rail canvas'; }
 .cs-start-hub { grid-area:canvas; min-width:0; overflow:auto; padding:clamp(28px,6vh,72px) clamp(20px,6vw,84px); background:radial-gradient(ellipse at 50% 0%,#29253655,transparent 52%),var(--cs-bg); }
