@@ -62,6 +62,7 @@ export default function StudioWorkspace() {
   const [preserveFace,setPreserveFace]=useState(initialDraft?.preserveFace ?? true);
   const [count,setCount]=useState([1,2,4].includes(initialDraft?.count)?initialDraft.count:1), [shape,setShape]=useState(['Portrait','Square','Landscape'].includes(initialDraft?.shape)?initialDraft.shape:'Portrait');
   const [file,setFile]=useState(null), [sourceUrl,setSourceUrl]=useState('');
+  const [referenceSource,setReferenceSource]=useState(null), [openingEdit,setOpeningEdit]=useState(false);
   const [panel,setPanel]=useState(exactImageRecipe?'prompt':requestedSection?requestedPanel:initialDraft?.panel || (initialDraft?.mode && initialDraft.mode!=='character'?'prompt':'character')), [category,setCategory]=useState(sectionFor(requestedSection)?requestedSection:sectionFor(initialDraft?.category)?initialDraft.category:'identity');
   const [bodyGroup,setBodyGroup]=useState(initialDraft?.bodyGroup || 'build'), [outfitGroup,setOutfitGroup]=useState(initialDraft?.outfitGroup || 'outfit'), [intimateGroup,setIntimateGroup]=useState(initialDraft?.intimateGroup || 'grooming');
   const [showInactiveWardrobe,setShowInactiveWardrobe]=useState(initialDraft?.showInactiveWardrobe || false);
@@ -81,7 +82,7 @@ export default function StudioWorkspace() {
   const editInstruction=mode==='image' && preserveFace && instruction.trim()
     ? `Keep the adult subject's face, identity, hair, expression, and camera framing unchanged. Make only this requested edit: ${instruction.trim()}`
     : instruction;
-  const generation=useWorkspaceGeneration({mode,people,relationship,description:effectiveDescription,instruction:editInstruction,file,count,shape,sceneName,initialDraft});
+  const generation=useWorkspaceGeneration({mode,people,relationship,description:effectiveDescription,instruction:editInstruction,file,referenceSource,count,shape,sceneName,initialDraft});
   const locked=generation.busy==='Saving';
   const person=people[active] || people[0];
   const outputs=generation.renders.flatMap(render=>(render.output_files || []).map(url=>({url,id:render.id})));
@@ -202,6 +203,21 @@ export default function StudioWorkspace() {
       if(mounted.current)setIdeaAssistant(current=>({...current,busy:false}));
     }
   }
+  async function editOriginalImage() {
+    const sourceRenderId=location.state?.sourceRenderId;
+    const sourceOutputUrl=location.state?.sourceOutputUrl;
+    if(!sourceRenderId || !sourceOutputUrl){setError('The original Gallery image is unavailable. Open it from Gallery again.');return;}
+    setOpeningEdit(true);setError('');
+    try {
+      const source=await endpoints.prepareRenderReference(sourceRenderId,sourceOutputUrl);
+      if(fileUrl.current){URL.revokeObjectURL(fileUrl.current);fileUrl.current='';}
+      setReferenceSource(source);setFile(null);setSourceUrl(sourceOutputUrl);setInstruction('');
+      setMode('image');setPanel('prompt');setShowStart(false);setSelectedOutput('');
+      setIdeaAssistant({busy:false,suggestion:null,error:''});generation.clearResults();
+    } catch(error) {
+      setError(error?.response?.data?.detail || error.message || 'Could not prepare the original image for editing.');
+    } finally {setOpeningEdit(false);}
+  }
   function applyImprovedIdea() {
     const suggestion=ideaAssistant.suggestion;
     if(!suggestion)return;
@@ -228,7 +244,7 @@ export default function StudioWorkspace() {
     const next=event.target.files?.[0];event.target.value='';if(!next)return;
     if(!['image/jpeg','image/png','image/webp'].includes(next.type) || !next.size || next.size>20*1024*1024){setError('Choose a JPG, PNG or WebP image under 20 MB.');return;}
     if(fileUrl.current)URL.revokeObjectURL(fileUrl.current);
-    fileUrl.current=URL.createObjectURL(next);setSourceUrl(fileUrl.current);setFile(next);void saveStudioReference(next);setError('');generation.clearResults();
+    if(fileUrl.current)URL.revokeObjectURL(fileUrl.current);fileUrl.current=URL.createObjectURL(next);setSourceUrl(fileUrl.current);setFile(next);setReferenceSource(null);void saveStudioReference(next);setError('');generation.clearResults();
   }
   async function loadCharacters() {
     open({type:'library',title:'Your characters'});setLibraryState('loading');
