@@ -1469,6 +1469,53 @@ async def comfyui_ws_proxy(websocket: WebSocket, client_id: str):
 
 
 # ============================================================
+# Saved image ideas
+# ============================================================
+class SavedImageIdeaBody(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    description: str = Field(min_length=1, max_length=12000)
+    scene_overrides: Dict[str, Any] = Field(default_factory=dict)
+    workflow_id: str = Field(default="", max_length=120)
+    count: Literal[1, 2, 4] = 1
+    shape: Literal["Portrait", "Square", "Landscape"] = "Portrait"
+    scene_name: str = Field(default="Use current scene", max_length=120)
+    negative_prompt: str = Field(default="", max_length=12000)
+    seed: Optional[int] = Field(default=None, ge=0, le=2147483646)
+
+
+@api.get("/image-ideas")
+async def list_image_ideas():
+    return await db.image_ideas.find({}, {"_id": 0}).sort("updated_at", -1).to_list(500)
+
+
+@api.post("/image-ideas")
+async def create_image_idea(body: SavedImageIdeaBody):
+    now = now_iso()
+    doc = {"id": new_id(), **body.model_dump(), "created_at": now, "updated_at": now}
+    await db.image_ideas.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
+
+
+@api.put("/image-ideas/{idea_id}")
+async def update_image_idea(idea_id: str, body: SavedImageIdeaBody):
+    patch = body.model_dump()
+    patch["updated_at"] = now_iso()
+    result = await db.image_ideas.update_one({"id": idea_id}, {"$set": patch})
+    if not result.matched_count:
+        raise HTTPException(404, "Saved image idea not found")
+    return await db.image_ideas.find_one({"id": idea_id}, {"_id": 0})
+
+
+@api.delete("/image-ideas/{idea_id}")
+async def delete_image_idea(idea_id: str):
+    result = await db.image_ideas.delete_one({"id": idea_id})
+    if not result.deleted_count:
+        raise HTTPException(404, "Saved image idea not found")
+    return {"ok": True, "id": idea_id}
+
+
+# ============================================================
 # Characters
 # ============================================================
 @api.get("/characters")
