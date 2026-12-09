@@ -7,10 +7,10 @@ const terminal=r=>['done','failed','offline','cancelled'].includes(r.status);
 const message=e=>{const detail=e?.response?.data?.detail || e.message;return typeof detail==='string'?detail:'The request failed. Please try again.';};
 export function useWorkspaceGeneration(values) {
   const [rows,setRows]=useState([]),[settings,setSettings]=useState({}),[workflowId,setWorkflowId]=useState('');
-  const [loading,setLoading]=useState(true),[error,setError]=useState(''),[busy,setBusy]=useState('');
+  const [loading,setLoading]=useState(true),[error,setError]=useState(''),[busy,setBusy]=useState(''),[queuedSetups,setQueuedSetups]=useState(0);
   const [renders,setRenders]=useState([]),[pollError,setPollError]=useState(''),[saved,setSaved]=useState(null);
   const [negative,setNegative]=useState(''),[seed,setSeed]=useState(''),[lora,setLora]=useState({name:'',strength:0.8,triggerWords:[]});
-  const live=useRef(true),operation=useRef(false),sourceCache=useRef(null);
+  const live=useRef(true),operation=useRef(false),sourceCache=useRef(null),submissionQueue=useRef([]),drainingQueue=useRef(false);
   useEffect(()=>{live.current=true;return()=>{live.current=false;};},[]);
   const load=useCallback(async()=>{
     setLoading(true);setError('');
@@ -38,39 +38,38 @@ export function useWorkspaceGeneration(values) {
     },2500);
     return()=>{stopped=true;clearInterval(timer);};
   },[pending,renders]);
-  async function generate(){
-    if(operation.current)return;
-    operation.current=true;setBusy('Generating');setError('');
+  async function submitGeneration(job){
+    const {values:jobValues,workflow:jobWorkflow,prompt:jobPrompt,seed:jobSeed,lora:jobLora,negative:jobNegative,promptError:jobPromptError,settings:jobSettings}=job;
     const queued=[];
     try {
-      if(promptError)throw new Error(promptError);
+      if(jobPromptError)throw new Error(jobPromptError);
       // Validate before uploading and before queuing any jobs.
-      const preliminary={...values,workflow,prompt,seed,lora,source:values.mode==='image'?{name:'pending-upload'}:null};
+      const preliminary={...jobValues,workflow:jobWorkflow,prompt:jobPrompt,seed:jobSeed,lora:jobLora,negative:jobNegative,source:jobValues.mode==='image'?{name:'pending-upload'}:null};
       workspacePayload(preliminary);
-      if(values.mode==='character' && values.people.some(p=>p.likeness?.enabled)) {
-        const result=await endpoints.workflowLoras(workflow.id);
-        for(const person of values.people.filter(p=>p.likeness?.enabled)) {
+      if(jobValues.mode==='character' && jobValues.people.some(p=>p.likeness?.enabled)) {
+        const result=await endpoints.workflowLoras(jobWorkflow.id);
+        for(const person of jobValues.people.filter(p=>p.likeness?.enabled)) {
           if(!(result.loras || []).some(node=>node.dedicated_likeness && String(node.node_id)===String(person.likeness.node_id)))
             throw new Error('This character uses a likeness LoRA that is not mapped to this workflow. Open the saved character in the full editor to configure it.');
         }
       }
       let source=null;
-      if(values.mode==='image'){
-        if(!values.file)throw new Error('Choose a starting image.');
-        if(sourceCache.current?.file===values.file)source=sourceCache.current.source;
-        else {source=await endpoints.uploadReferenceImage(values.file);sourceCache.current={file:values.file,source};}
+      if(jobValues.mode==='image'){
+        if(!jobValues.file)throw new Error('Choose a starting image.');
+        if(sourceCache.current?.file===jobValues.file)source=sourceCache.current.source;
+        else {source=await endpoints.uploadReferenceImage(jobValues.file);sourceCache.current={file:jobValues.file,source};}
       }
       const base=workspacePayload({...preliminary,source});
-      const firstSeed=seed===''?Math.floor(Math.random()*2147483647):Number(seed);
-      for(let i=0;i<values.count;i++){
-        const smartShoot=values.smartShootEnabled && values.mode==='character'
-          ? smartPhotoshootVariation({subjects:values.people,promptCatalog:values.promptCatalog,index:i,
-              seed:values.smartPlanSeed || 1,options:values.smartShootOptions,preset:values.smartPreset,
-              plan:values.smartPlan,strength:values.smartStrength})
+      const firstSeed=jobSeed===''?Math.floor(Math.random()*2147483647):Number(jobSeed);
+      for(let i=0;i<jobValues.count;i++){
+        const smartShoot=jobValues.smartShootEnabled && jobValues.mode==='character'
+          ? smartPhotoshootVariation({subjects:jobValues.people,promptCatalog:jobValues.promptCatalog,index:i,
+              seed:jobValues.smartPlanSeed || 1,options:jobValues.smartShootOptions,preset:jobValues.smartPreset,
+              plan:jobValues.smartPlan,strength:jobValues.smartStrength})
           : null;
         const shotPrompt=smartShoot
-          ? workspacePrompt({...values,people:smartShoot.subjects,workflow,settings,negative,lora})
-          : prompt;
+          ? workspacePrompt({...jobValues,people:smartShoot.subjects,workflow:jobWorkflow,settings:jobSettings,negative:jobNegative,lora:jobLora})
+          : jobPrompt;
         const shotPayload=smartShoot
           ? workspacePayload({...preliminary,people:smartShoot.subjects,prompt:shotPrompt,source})
           : base;
@@ -78,8 +77,27 @@ export function useWorkspaceGeneration(values) {
         if(!result.id || ['failed','offline'].includes(result.status))throw new Error(result.error || 'Generation could not start. Check ComfyUI and the selected workflow.');
         queued.push(result);if(live.current)setRenders(current=>[...current,...queued.filter(item=>!current.some(existing=>existing.id===item.id))]);
       }
-    }catch(e){if(live.current)setError(`${queued.length?`${queued.length} of ${values.count} images queued. `:''}${message(e)}`);}
-    finally{operation.current=false;if(live.current)setBusy('');}
+    }catch(e){if(live.current)setError(`${queued.length?`${queued.length} of ${jobValues.count} images queued. `:''}${message(e)}`);}
+  }
+  function generate(){
+    if(busy==='Saving')return;
+    submissionQueue.current.push({values:{...values},workflow,prompt,seed,lora:{...lora},negative,promptError,settings:{...settings}});
+    if(live.current)setQueuedSetups(submissionQueue.current.length);
+    if(drainingQueue.current)return;
+    drainingQueue.current=true;operation.current=true;setBusy('Generating');
+    void (async()=>{
+      try {
+        while(submissionQueue.current.length){
+          const job=submissionQueue.current.shift();
+          if(live.current)setQueuedSetups(submissionQueue.current.length);
+          if(live.current)setError('');
+          await submitGeneration(job);
+        }
+      } finally {
+        drainingQueue.current=false;operation.current=false;
+        if(live.current){setQueuedSetups(0);setBusy('');}
+      }
+    })();
   }
   async function save(){
     if(operation.current)return;operation.current=true;setBusy('Saving');setError('');setSaved(null);
@@ -93,5 +111,5 @@ export function useWorkspaceGeneration(values) {
   }
   const clearResults=useCallback(()=>{if(!operation.current && !pending){setRenders([]);setSaved(null);setError('');setPollError('');}},[pending]);
   return {clearResults,workflow,workflows,chooseWorkflow,loading,load,error,promptError,busy,pending,renders,pollError,prompt,
-    negative,setNegative,seed,setSeed,lora,setLora,generate,save,saved};
+    negative,setNegative,seed,setSeed,lora,setLora,generate,save,saved,queuedSetups};
 }
