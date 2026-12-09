@@ -10,7 +10,7 @@ import {previewPerson} from '@/lib/workspacePreview';
 import {BODY_GROUPS, workspaceFieldLocked, wardrobeFieldDisabled} from '@/lib/workspaceFields';
 import {wardrobeGroups} from '@/lib/wardrobeLayout';
 import {sizeControlSummary, physiqueControlStatus} from '@/lib/physiqueControlPriority';
-import {loadStudioDraft, saveStudioDraft, clearStudioDraft} from '@/lib/studioDraft';
+import {loadStudioDraft, saveStudioDraft, clearStudioDraft, loadStudioReference, saveStudioReference, clearStudioReference} from '@/lib/studioDraft';
 import {matchingWorkspaceFields} from '@/lib/workspaceNavigation';
 import {applyWorkspaceRelationship, editWorkspaceRelationshipFeature} from '@/lib/workspaceGeneration';
 import {useWorkspaceGeneration} from '@/hooks/useWorkspaceGeneration';
@@ -93,7 +93,15 @@ export default function StudioWorkspace() {
   const ready=!!generation.workflow && !generation.loading && !generation.promptError &&
     (mode==='character' || (mode==='describe'?!!description.trim():!!file && !!instruction.trim()));
 
-  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;if(fileUrl.current)URL.revokeObjectURL(fileUrl.current);};},[]);
+  useEffect(()=>{
+    mounted.current=true;
+    let cancelled=false;
+    if(initialDraft?.mode==='image')loadStudioReference().then(restored=>{
+      if(cancelled || !mounted.current || fileUrl.current || !restored)return;
+      fileUrl.current=URL.createObjectURL(restored);setFile(restored);setSourceUrl(fileUrl.current);
+    });
+    return()=>{cancelled=true;mounted.current=false;if(fileUrl.current)URL.revokeObjectURL(fileUrl.current);};
+  },[initialDraft?.mode]);
   useEffect(()=>{
     const draft=location.state?.studioAssistantDraft;
     if(!draft || !Array.isArray(draft.subjects) || !draft.subjects.length || appliedAssistantDraft.current===location.key)return;
@@ -189,7 +197,7 @@ export default function StudioWorkspace() {
     const next=event.target.files?.[0];event.target.value='';if(!next)return;
     if(!['image/jpeg','image/png','image/webp'].includes(next.type) || !next.size || next.size>20*1024*1024){setError('Choose a JPG, PNG or WebP image under 20 MB.');return;}
     if(fileUrl.current)URL.revokeObjectURL(fileUrl.current);
-    fileUrl.current=URL.createObjectURL(next);setSourceUrl(fileUrl.current);setFile(next);setError('');generation.clearResults();
+    fileUrl.current=URL.createObjectURL(next);setSourceUrl(fileUrl.current);setFile(next);void saveStudioReference(next);setError('');generation.clearResults();
   }
   async function loadCharacters() {
     open({type:'library',title:'Your characters'});setLibraryState('loading');
@@ -260,7 +268,7 @@ export default function StudioWorkspace() {
     setPeople(current=>current.map((p,index)=>index===active?previewPerson():p));generation.clearResults();closeDialog();
   }
   function resetWorkspace() {
-    clearNextDraft.current=true;
+    clearNextDraft.current=true;void clearStudioReference();
     if(fileUrl.current)URL.revokeObjectURL(fileUrl.current);
     fileUrl.current='';setFile(null);setSourceUrl('');
     setMode('character');setPeople([previewPerson()]);setActive(0);setRelationship('Choose later');
@@ -312,7 +320,7 @@ export default function StudioWorkspace() {
         {people.length>1 && <label className="cs-label">How are they connected?<select aria-label="Relationship" value={relationship} onChange={event=>changeRelationship(event.target.value)}>{castRelationships.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select><small className="cs-note">{['twins','sisters','mother and daughter'].includes(relationship)?'Family preset aligns heritage, skin tone, hair color and texture, and key facial traits. Edit a linked trait on any subject to update the others. Ages and expressions stay individual unless you change an age.':'This guides their shared composition and relationship cues. Each person keeps separate appearance settings.'}</small></label>}
       </>}
       {panel==='prompt' && <>
-        {mode==='image' && <label className="cs-upload"><ImagePlus size={24}/><strong>{file?.name || 'Choose a starting image'}</strong><span>JPG, PNG or WebP · up to 20 MB</span>{initialDraft?.mode==='image' && !file && <span>Choose the file again after refreshing.</span>}<input aria-label="Starting image" type="file" accept="image/jpeg,image/png,image/webp" onChange={upload}/></label>}
+        {mode==='image' && <label className="cs-upload"><ImagePlus size={24}/><strong>{file?.name || 'Choose a starting image'}</strong><span>JPG, PNG or WebP · up to 20 MB</span><input aria-label="Starting image" type="file" accept="image/jpeg,image/png,image/webp" onChange={upload}/></label>}
         {mode==='image' && <label className="cs-preserve-toggle"><input type="checkbox" checked={preserveFace} onChange={event=>setPreserveFace(event.target.checked)}/><span><strong>Keep face and identity consistent</strong><small>Ultra Studio adds this instruction to your edit. Results depend on the selected model.</small></span></label>}
         <label className="cs-label">{mode==='image'?'What should change?':'Your image idea'}<textarea aria-label="Image description" rows={7} value={mode==='image'?instruction:description} onChange={event=>mode==='image'?setInstruction(event.target.value):setDescription(event.target.value)} placeholder={mode==='image'?'Change the jacket to navy. Keep everything else.':'A relaxed portrait in a bright studio, soft daylight…'}/></label>
         {mode==='describe' && <div className="cs-saved-idea-actions" aria-label="Saved image ideas">
