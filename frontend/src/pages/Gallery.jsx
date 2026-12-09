@@ -364,7 +364,10 @@ export default function Gallery() {
         (recipe.workflow_type || render.workflow_type)==='image' &&
         recipe.operation!=='edit' && render.operation!=='edit';
       if(isFreeformImage) {
-        nav("/create?start=describe", { state: { renderRecipe: result, renderRecipeMode: "exact" } });
+        nav("/create?start=describe", { state: {
+          renderRecipe: result, renderRecipeMode: "exact",
+          sourceRenderId: render.id, sourceOutputUrl: primaryOutput(render),
+        } });
         return;
       }
       const path = render.character_id ? `/character/${render.character_id}` : "/character/new";
