@@ -6,10 +6,11 @@ import {batchSeed} from '@/lib/batchSeeds';
 const terminal=r=>['done','failed','offline','cancelled'].includes(r.status);
 const message=e=>{const detail=e?.response?.data?.detail || e.message;return typeof detail==='string'?detail:'The request failed. Please try again.';};
 export function useWorkspaceGeneration(values) {
-  const [rows,setRows]=useState([]),[settings,setSettings]=useState({}),[workflowId,setWorkflowId]=useState('');
+  const draft=values.initialDraft || {};
+  const [rows,setRows]=useState([]),[settings,setSettings]=useState({}),[workflowId,setWorkflowId]=useState(draft.workflowId || '');
   const [loading,setLoading]=useState(true),[error,setError]=useState(''),[busy,setBusy]=useState(''),[queuedSetups,setQueuedSetups]=useState(0);
   const [renders,setRenders]=useState([]),[pollError,setPollError]=useState(''),[saved,setSaved]=useState(null),[seedRetryingId,setSeedRetryingId]=useState('');
-  const [negative,setNegative]=useState(''),[seed,setSeed]=useState(''),[lora,setLora]=useState({name:'',strength:0.8,triggerWords:[]});
+  const [negative,setNegative]=useState(draft.negative || ''),[seed,setSeed]=useState(draft.seed ?? ''),[lora,setLora]=useState(draft.lora || {name:'',strength:0.8,triggerWords:[]});
   const live=useRef(true),operation=useRef(false),sourceCache=useRef(null),submissionQueue=useRef([]),drainingQueue=useRef(false);
   useEffect(()=>{live.current=true;return()=>{live.current=false;};},[]);
   const load=useCallback(async()=>{
@@ -22,6 +23,7 @@ export function useWorkspaceGeneration(values) {
   const workflows=workspaceWorkflows(rows,settings,values.mode);
   const workflow=workflows.find(w=>w.id===workflowId) || workflows.find(w=>w.id===settings.default_workflow_id) || workflows[0];
   const chooseWorkflow=id=>{setWorkflowId(id);setLora({name:'',strength:0.8,triggerWords:[]});};
+  const resetControls=()=>{setWorkflowId('');setNegative('');setSeed('');setLora({name:'',strength:0.8,triggerWords:[]});setSaved(null);setError('');setPollError('');};
   let prompt={positive:'',negative:''},promptError='';
   try {if(values.mode && (values.mode!=='describe' || values.description.trim()))prompt=workspacePrompt({...values,workflow,settings,negative,lora});}
   catch(e){promptError=message(e);}
@@ -120,6 +122,6 @@ export function useWorkspaceGeneration(values) {
     }catch(e){if(live.current)setError(message(e));}finally{operation.current=false;if(live.current)setBusy('');}
   }
   const clearResults=useCallback(()=>{if(!operation.current && !pending){setRenders([]);setSaved(null);setError('');setPollError('');}},[pending]);
-  return {clearResults,workflow,workflows,chooseWorkflow,loading,load,error,promptError,busy,pending,renders,pollError,prompt,
+  return {clearResults,workflow,workflows,chooseWorkflow,resetControls,loading,load,error,promptError,busy,pending,renders,pollError,prompt,
     negative,setNegative,seed,setSeed,lora,setLora,generate,save,saved,queuedSetups,tryNewSeed,seedRetryingId};
 }
