@@ -66,6 +66,7 @@ export default function StudioWorkspace() {
   const [advancedOpen,setAdvancedOpen]=useState(false);
   const [characters,setCharacters]=useState([]), [libraryState,setLibraryState]=useState('');
   const [error,setError]=useState(''), [selectedOutput,setSelectedOutput]=useState('');
+  const [ideaAssistant,setIdeaAssistant]=useState({busy:false,suggestion:null,error:''});
   const [sceneName,setSceneName]=useState('Use current scene');
   const [sceneOverrides,setSceneOverrides]=useState(initialDraft?.sceneOverrides || {});
   const effectiveDescription=[description,...Object.entries(sceneOverrides).map(([key,value])=>{const [section,field]=key.split('.');const label=sectionFor(section)?.fields.find(item=>item.key===field)?.label || field;return `${label}: ${Array.isArray(value)?value.join(', '):value}.`;})].join(' ');
@@ -138,6 +139,29 @@ export default function StudioWorkspace() {
     setRelationship(value);
     setPeople(current=>applyWorkspaceRelationship(current,value));
   };
+  async function improveImageIdea() {
+    const source=description.trim();
+    if(!source){setIdeaAssistant({busy:false,suggestion:null,error:'Add a rough idea first, then ask Ollama to improve it.'});return;}
+    if(generation.settings?.ai_provider!=='ollama'){setIdeaAssistant({busy:false,suggestion:null,error:'Select Ollama in Settings → AI Assist to use local prompt improvement.'});return;}
+    setIdeaAssistant({busy:true,suggestion:null,error:''});
+    try {
+      const result=await endpoints.aiImproveGeneratedPrompt(source,'',generation.workflow?.prompt_style || 'venice',generation.workflow?.name || 'Text to image',true);
+      const positive=String(result.positive || '').trim();
+      if(!positive)throw new Error('Ollama returned an empty suggestion. Try again.');
+      if(mounted.current)setIdeaAssistant({busy:false,suggestion:{positive,source},error:''});
+    } catch(error) {
+      if(mounted.current)setIdeaAssistant({busy:false,suggestion:null,error:error?.response?.data?.detail || error.message || 'Ollama could not improve this idea.'});
+    } finally {
+      if(mounted.current)setIdeaAssistant(current=>({...current,busy:false}));
+    }
+  }
+  function applyImprovedIdea() {
+    const suggestion=ideaAssistant.suggestion;
+    if(!suggestion)return;
+    if(suggestion.source!==description.trim()){setIdeaAssistant(current=>({...current,error:'Your idea changed after this suggestion. Improve it again before applying.'}));return;}
+    setDescription(suggestion.positive);
+    setIdeaAssistant({busy:false,suggestion:null,error:''});
+  }
   const addPerson = () => {
     setPeople(current=>applyWorkspaceRelationship([...current,previewPerson()],relationship));
     setActive(people.length);
@@ -213,6 +237,21 @@ export default function StudioWorkspace() {
         {mode==='image' && <label className="cs-upload"><ImagePlus size={24}/><strong>{file?.name || 'Choose a starting image'}</strong><span>JPG, PNG or WebP · up to 20 MB</span>{initialDraft?.mode==='image' && !file && <span>Choose the file again after refreshing.</span>}<input aria-label="Starting image" type="file" accept="image/jpeg,image/png,image/webp" onChange={upload}/></label>}
         {mode==='image' && <label className="cs-preserve-toggle"><input type="checkbox" checked={preserveFace} onChange={event=>setPreserveFace(event.target.checked)}/><span><strong>Keep face and identity consistent</strong><small>Ultra Studio adds this instruction to your edit. Results depend on the selected model.</small></span></label>}
         <label className="cs-label">{mode==='image'?'What should change?':'Your image idea'}<textarea aria-label="Image description" rows={7} value={mode==='image'?instruction:description} onChange={event=>mode==='image'?setInstruction(event.target.value):setDescription(event.target.value)} placeholder={mode==='image'?'Change the jacket to navy. Keep everything else.':'A relaxed portrait in a bright studio, soft daylight…'}/></label>
+        {mode==='describe' && <section className="cs-ai-idea" aria-label="Improve image idea with Ollama">
+          <div><strong>Need help shaping the idea?</strong><p className="cs-note">Ollama can clean up the wording and make the scene clearer. Review its suggestion before applying; it won’t start a render.</p></div>
+          <div className="cs-inline-actions">
+            <button type="button" disabled={ideaAssistant.busy || locked || generation.settings?.ai_provider!=='ollama' || !description.trim()} onClick={improveImageIdea}>
+              {ideaAssistant.busy?'Improving…':'Improve idea with Ollama'}
+            </button>
+            {generation.settings?.ai_provider!=='ollama' && <Link to="/settings" className="cs-text-button">Choose Ollama in Settings</Link>}
+          </div>
+          {ideaAssistant.error && <p className="cs-error" role="alert">{ideaAssistant.error}</p>}
+          {ideaAssistant.suggestion && <div className="cs-ai-suggestion">
+            <label className="cs-label">Suggested image idea<textarea aria-label="Ollama improved image idea" rows={6} value={ideaAssistant.suggestion.positive} onChange={event=>setIdeaAssistant(current=>({...current,suggestion:{...current.suggestion,positive:event.target.value}}))}/></label>
+            {ideaAssistant.suggestion.source!==description.trim() && <p className="cs-note" role="status">Your idea changed after this suggestion. Ask Ollama again to refresh it.</p>}
+            <div className="cs-inline-actions"><button type="button" disabled={ideaAssistant.suggestion.source!==description.trim() || !ideaAssistant.suggestion.positive.trim()} onClick={applyImprovedIdea}>Use improved idea</button><button type="button" className="cs-text-button" onClick={()=>setIdeaAssistant({busy:false,suggestion:null,error:''})}>Discard</button></div>
+          </div>}
+        </section>}
         <CreativeInspirationPanel mode={mode==='image'?'edit':'image'} value={mode==='image'?instruction:description} disabled={locked} onChange={value=>mode==='image'?setInstruction(value):setDescription(value)}/>
         <p className="cs-note">{mode==='image'?'Describe exactly what should change. For body or wardrobe edits, name the feature and preserve pose and framing. Face consistency varies by workflow.':'Your words go to the selected workflow. Scene choices can add a coordinated setting.'}</p>
       </>}
@@ -276,7 +315,7 @@ export default function StudioWorkspace() {
         {(generation.pending || generation.busy==='Generating') && <div className="cs-generating" role="status" data-testid="workspace-render-status"><span/><div><strong>{renderStatus || (generation.busy==='Generating'?'Preparing render request…':'Render queued or in progress')}</strong><small>{activeRenderCount} render{activeRenderCount===1?'':'s'} active{completedRenderCount?` · ${completedRenderCount} complete`:''}. Keep editing; each queue click saves these settings for a later render.</small>{activeRender?.status==='running' && <div className="cs-render-progress" role="progressbar" aria-label="Render progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={renderProgress}><i style={{width:`${renderProgress}%`}}/></div>}{generation.queuedSetups>0 && <small>{generation.queuedSetups} edited setup{generation.queuedSetups===1?'':'s'} waiting to submit</small>}</div></div>}
       </div>
       <div className="cs-canvas-bottom"><span>{output?'Last result · edits apply on Generate':canvasImage?'Reference':'Canvas ready'}{outputs.length?` · ${outputs.length} result${outputs.length>1?'s':''}`:''}</span>{canvasImage && <div><button type="button" aria-label="Enlarge image" onClick={()=>open({type:'image',title:output?'Generated image':'Reference image'})}><Maximize2 size={17}/></button>{output && <a href={mediaUrl(output.url)} target="_blank" rel="noreferrer" aria-label="Open image to download"><Download size={17}/></a>}</div>}</div>
-      {output && <div className="cs-result-actions"><span>Seed {selectedRender?.seed_used ?? '—'}</span><button type="button" disabled={!!generation.seedRetryingId || locked} onClick={()=>generation.tryNewSeed(output.id)} data-testid="workspace-try-new-seed"><Shuffle size={15}/>{generation.seedRetryingId===output.id?'Queuing…':'Try a new seed'}</button></div>}
+      {output && <div className="cs-result-actions"><span>Seed {selectedRender?.seed_used ?? '—'}</span><button type="button" disabled={!!generation.seedRetryingId || locked} onClick={()=>generation.tryNewSeed(selectedRender?.render_id || selectedRender?.id || output.id)} data-testid="workspace-try-new-seed"><Shuffle size={15}/>{generation.seedRetryingId===(selectedRender?.render_id || selectedRender?.id || output.id)?'Queuing…':'Try a new seed'}</button></div>}
       {!!outputs.length && <div className="cs-filmstrip" aria-label="Generated images">{outputs.map((item,index)=><button type="button" key={`${item.id}-${index}`} aria-label={`View result ${index+1}`} aria-pressed={output?.url===item.url} onClick={()=>setSelectedOutput(item.url)}><img src={mediaUrl(item.url)} alt=""/></button>)}</div>}
       {(error || generation.error || generation.promptError || generation.pollError) && <p className="cs-error" role="alert">{error || generation.error || generation.promptError || generation.pollError}</p>}
       {generation.saved && <p className="cs-save-status" role="status">Copy saved. <Link to={`/character/${generation.saved.id}`}>Open saved character</Link>{mode==='character' && <> · <Link to={`/shoot/new/${generation.saved.id}`}>Plan their photoshoot</Link></>}</p>}
