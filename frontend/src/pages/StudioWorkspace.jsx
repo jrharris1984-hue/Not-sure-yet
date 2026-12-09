@@ -319,7 +319,7 @@ export default function StudioWorkspace() {
     if(fileUrl.current)URL.revokeObjectURL(fileUrl.current);
     fileUrl.current='';setFile(null);setSourceUrl('');
     setMode('character');setPeople([previewPerson()]);setActive(0);setRelationship('Choose later');
-    setDescription('');setInstruction('');setPreserveFace(true);setCount(1);setShape('Portrait');
+    setDescription('');setInstruction('');setPreserveFace(true);setCount(1);setShape('Portrait');setReferenceSource(null);setOpeningEdit(false);
     setSceneName('Use current scene');setSceneOverrides({});setPanel('character');setCategory('scenario');
     setBodyGroup('build');setOutfitGroup('outfit');setIntimateGroup('grooming');setShowInactiveWardrobe(false);
     setAdvancedOpen(false);setDetailQuery('');setSelectedOutput('');setError('');
