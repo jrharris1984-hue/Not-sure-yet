@@ -288,3 +288,9 @@
 .cs-file-context-menu button{display:block;width:100%;padding:9px 11px;border:0;border-radius:6px;background:transparent;color:#e8e7ed;text-align:left;font-size:12px;cursor:pointer}
 .cs-file-context-menu button:hover{background:#ffffff14}
 @media(max-width:760px){.cs-scenario-explorer{grid-template-columns:1fr;min-height:unset}.cs-scenario-tree{max-height:22dvh}.cs-scenario-tree>.cs-note{display:none}.cs-scenario-files{min-height:50dvh}.cs-file-explorer-toolbar input{max-width:100%;flex:1}.cs-file-listing-heading,.cs-file-listing-row{min-width:500px}.cs-file-listing{overflow:auto}}
+
+.cs-file-tree-line{display:flex;align-items:center;gap:2px;padding-left:calc(var(--tree-depth,0)*14px)}
+.cs-file-tree-line .cs-file-tree-item{flex:1;min-width:0;padding-left:7px}
+.cs-file-tree-toggle,.cs-file-tree-spacer{width:18px;height:26px;flex:none;display:grid;place-items:center}
+.cs-file-tree-toggle{border:0;border-radius:4px;background:transparent;color:var(--cs-muted);font-size:15px;cursor:pointer}
+.cs-file-tree-toggle:hover{background:#ffffff12;color:#fff}
