@@ -239,12 +239,12 @@ export default function StudioWorkspace() {
     const source=description.trim(),changeRequest=veniceChangeRequest.trim();
     if(!source){setIdeaAssistant({busy:false,suggestion:null,error:'Write or load a scenario first, then describe the change.'});return;}
     if(!changeRequest){setIdeaAssistant({busy:false,suggestion:null,error:'Describe the small change you want Venice to make.'});return;}
-    setIdeaAssistant({busy:true,suggestion:null,error:'',provider:'venice'});
+    setIdeaAssistant({busy:true,suggestion:null,error:'',provider:'venice',task:'revision'});
     try {
       const result=await endpoints.aiEditSavedImageIdeaVenice(source,changeRequest,generation.workflow?.name || 'Text to image');
       const positive=String(result?.positive || '').trim();
       if(!positive)throw new Error('Venice returned an empty revision.');
-      if(mounted.current)setIdeaAssistant({busy:false,suggestion:{positive,source,mode:'describe',provider:'venice',revision:true},error:''});
+      if(mounted.current)setIdeaAssistant({busy:false,suggestion:{positive,source,mode:'describe',provider:'venice',task:'revision',revision:true},error:''});
     } catch(error) {
       if(mounted.current)setIdeaAssistant({busy:false,suggestion:null,error:error?.response?.data?.detail || error.message || 'Venice could not revise this scenario.'});
     }
@@ -271,6 +271,7 @@ export default function StudioWorkspace() {
     if(suggestion.source!==currentSource){setIdeaAssistant(current=>({...current,error:'Your text changed after this suggestion. Improve it again before applying.'}));return;}
     if(suggestion.mode==='image')setInstruction(suggestion.positive);
     else setDescription(suggestion.positive);
+    if(suggestion.revision)setVeniceChangeRequest('');
     setIdeaAssistant({busy:false,suggestion:null,error:''});
   }
   const addPerson = () => {
@@ -523,7 +524,7 @@ export default function StudioWorkspace() {
             </button>}
             {mode==='describe' && <>
               <label className="cs-label cs-venice-change-label">Small changes for Venice<textarea rows={2} maxLength={3000} value={veniceChangeRequest} onChange={event=>setVeniceChangeRequest(event.target.value)} placeholder="Change her outfit to a red sari; keep the same people, pose, and lighting."/></label>
-              <button type="button" disabled={ideaAssistant.busy || locked || !description.trim()} onClick={reviseImageIdeaWithVenice}>{ideaAssistant.busy && ideaAssistant.provider==='venice'&&ideaAssistant.suggestion?.revision?'Revising…':'Revise scenario with Venice'}</button>
+              <button type="button" disabled={ideaAssistant.busy || locked || !description.trim()} onClick={reviseImageIdeaWithVenice}>{ideaAssistant.busy && ideaAssistant.provider==='venice'&&ideaAssistant.task==='revision'?'Revising…':'Revise scenario with Venice'}</button>
               <button type="button" disabled={ideaAssistant.busy || locked} onClick={()=>improveImageIdea('venice')}>
                 {ideaAssistant.busy && ideaAssistant.provider==='venice'&&!ideaAssistant.suggestion?.revision?'Structuring…':'Structure idea with Venice'}
               </button>
@@ -532,9 +533,9 @@ export default function StudioWorkspace() {
           </div>
           {ideaAssistant.error && <p className="cs-error" role="alert">{ideaAssistant.error}</p>}
           {ideaAssistant.suggestion && <div className="cs-ai-suggestion">
-            <label className="cs-label">{ideaAssistant.suggestion.mode==='image'?'Suggested edit instruction':'Suggested image idea'}<textarea aria-label={ideaAssistant.suggestion.mode==='image'?'Ollama improved edit instruction':'Ollama improved image idea'} rows={6} value={ideaAssistant.suggestion.positive} onChange={event=>setIdeaAssistant(current=>({...current,suggestion:{...current.suggestion,positive:event.target.value}}))}/></label>
+            <label className="cs-label">{ideaAssistant.suggestion.mode==='image'?'Suggested edit instruction':ideaAssistant.suggestion.revision?'Suggested scenario revision':'Suggested image idea'}<textarea aria-label={ideaAssistant.suggestion.mode==='image'?'Ollama improved edit instruction':ideaAssistant.suggestion.revision?'Venice revised scenario':'Improved image idea'} rows={6} value={ideaAssistant.suggestion.positive} onChange={event=>setIdeaAssistant(current=>({...current,suggestion:{...current.suggestion,positive:event.target.value}}))}/></label>
             {ideaAssistant.suggestion.source!==(ideaAssistant.suggestion.mode==='image'?instruction:description).trim() && <p className="cs-note" role="status">Your text changed after this suggestion. Ask the selected assistant again to refresh it.</p>}
-            <div className="cs-inline-actions"><button type="button" disabled={ideaAssistant.suggestion.source!==(ideaAssistant.suggestion.mode==='image'?instruction:description).trim() || !ideaAssistant.suggestion.positive.trim()} onClick={applyImprovedIdea}>{ideaAssistant.suggestion.mode==='image'?'Use improved edit':'Use improved idea'}</button><button type="button" className="cs-text-button" onClick={()=>setIdeaAssistant({busy:false,suggestion:null,error:''})}>Discard</button></div>
+            <div className="cs-inline-actions"><button type="button" disabled={ideaAssistant.suggestion.source!==(ideaAssistant.suggestion.mode==='image'?instruction:description).trim() || !ideaAssistant.suggestion.positive.trim()} onClick={applyImprovedIdea}>{ideaAssistant.suggestion.mode==='image'?'Use improved edit':ideaAssistant.suggestion.revision?'Use revised scenario':'Use improved idea'}</button><button type="button" className="cs-text-button" onClick={()=>setIdeaAssistant({busy:false,suggestion:null,error:''})}>Discard</button></div>
           </div>}
         </section>}
         <CreativeInspirationPanel mode={mode==='image'?'edit':'image'} value={mode==='image'?instruction:description} disabled={locked} onChange={value=>mode==='image'?setInstruction(value):setDescription(value)}/>
