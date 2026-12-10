@@ -84,10 +84,7 @@ export function useWorkspaceGeneration(values) {
       }
     }catch(e){if(live.current)setError(`${queued.length?`${queued.length} of ${jobValues.count} images queued. `:''}${message(e)}`);}
   }
-  function generate(){
-    if(busy==='Saving')return;
-    submissionQueue.current.push({values:{...values},workflow,prompt,seed,lora:{...lora},negative,promptError,settings:{...settings}});
-    if(live.current)setQueuedSetups(submissionQueue.current.length);
+  function drainSubmissionQueue(){
     if(drainingQueue.current)return;
     drainingQueue.current=true;operation.current=true;setBusy('Generating');
     void (async()=>{
@@ -103,6 +100,24 @@ export function useWorkspaceGeneration(values) {
         if(live.current){setQueuedSetups(0);setBusy('');}
       }
     })();
+  }
+  function generate(){
+    if(busy==='Saving')return;
+    submissionQueue.current.push({values:{...values},workflow,prompt,seed,lora:{...lora},negative,promptError,settings:{...settings}});
+    if(live.current)setQueuedSetups(submissionQueue.current.length);
+    drainSubmissionQueue();
+  }
+  function queuePromptBatch(prompts=[]){
+    const cleanPrompts=prompts.map(item=>String(item||'').trim()).filter(Boolean);
+    if(busy==='Saving'||cleanPrompts.length===0)return false;
+    cleanPrompts.forEach(positive=>submissionQueue.current.push({
+      values:{...values,count:1,smartShootEnabled:false},workflow,
+      prompt:{positive,negative:prompt.negative||''},seed:'',
+      lora:{...lora},negative,promptError:'',settings:{...settings},
+    }));
+    if(live.current)setQueuedSetups(submissionQueue.current.length);
+    drainSubmissionQueue();
+    return true;
   }
   async function tryNewSeed(renderId){
     if(!renderId || seedRetryingId)return;
@@ -126,5 +141,5 @@ export function useWorkspaceGeneration(values) {
   }
   const clearResults=useCallback(()=>{if(!operation.current && !pending){setRenders([]);setSaved(null);setError('');setPollError('');}},[pending]);
   return {clearResults,workflow,workflows,chooseWorkflow,resetControls,loading,load,error,promptError,busy,pending,renders,pollError,prompt,settings,
-    negative,setNegative,seed,setSeed,lora,setLora,generate,save,saved,queuedSetups,tryNewSeed,seedRetryingId};
+    negative,setNegative,seed,setSeed,lora,setLora,generate,queuePromptBatch,save,saved,queuedSetups,tryNewSeed,seedRetryingId};
 }
