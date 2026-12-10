@@ -1485,10 +1485,20 @@ class ImageIdeaTaxonomyBody(BaseModel):
     groups: List[Dict[str, Any]] = Field(default_factory=list, max_length=20)
 
 
+class ImageIdeaFolderBody(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    parent_id: Optional[str] = Field(default=None, max_length=80)
+
+
+class ImageIdeaFolderRenameBody(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+
+
 class SavedImageIdeaBody(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     description: str = Field(min_length=1, max_length=12000)
     cast_category: str = Field(default="Uncategorized", min_length=1, max_length=80)
+    folder_id: str = Field(default="", max_length=80)
     tags: List[str] = Field(default_factory=list, max_length=24)
     scene_overrides: Dict[str, Any] = Field(default_factory=dict)
     workflow_id: str = Field(default="", max_length=120)
@@ -1499,6 +1509,79 @@ class SavedImageIdeaBody(BaseModel):
     negative_prompt: str = Field(default="", max_length=12000)
     seed: Optional[int] = Field(default=None, ge=0, le=2147483646)
     selected_lora: Dict[str, Any] = Field(default_factory=dict)
+
+
+async def ensure_image_idea_folders():
+    folders = await db.image_idea_folders.find({}, {"_id": 0}).to_list(1000)
+    if not folders:
+        legacy_categories = await db.image_ideas.distinct("cast_category")
+        cast_group = next((group for group in DEFAULT_IMAGE_IDEA_TAXONOMY["groups"] if group["id"] == "cast"), {})
+        categories = list(dict.fromkeys((cast_group.get("options") or []) + [value for value in legacy_categories if value]))
+        folders = []
+        for category in categories:
+            name = "Unsorted" if str(category).casefold() == "uncategorized" else str(category)
+            folder = {"id": new_id(), "name": name, "parent_id": "", "created_at": now_iso()}
+            folders.append(folder)
+        if folders:
+            await db.image_idea_folders.insert_many(folders)
+    folders = await db.image_idea_folders.find({}, {"_id": 0}).to_list(1000)
+    by_name = {str(folder["name"]).casefold(): folder["id"] for folder in folders}
+    async for idea in db.image_ideas.find({"$or": [{"folder_id": {"$exists": False}}, {"folder_id": ""}, {"folder_id": None}]}):
+        legacy_name = str(idea.get("cast_category") or "Uncategorized")
+        folder_id = by_name.get(legacy_name.casefold()) or by_name.get("unsorted") or (folders[0]["id"] if folders else "")
+        if folder_id:
+            await db.image_ideas.update_one({"id": idea["id"]}, {"$set": {"folder_id": folder_id}})
+    return folders
+
+
+@api.get("/image-idea-folders")
+async def list_image_idea_folders():
+    return await ensure_image_idea_folders()
+
+
+@api.post("/image-idea-folders")
+async def create_image_idea_folder(body: ImageIdeaFolderBody):
+    name = body.name.strip()
+    if not name:
+        raise HTTPException(400, "Folder name cannot be empty.")
+    parent_id = body.parent_id or ""
+    if parent_id and not await db.image_idea_folders.find_one({"id": parent_id}):
+        raise HTTPException(404, "Parent folder not found.")
+    siblings = await db.image_idea_folders.find({"parent_id": parent_id}, {"_id": 0, "name": 1}).to_list(1000)
+    if any(str(item.get("name", "")).casefold() == name.casefold() for item in siblings):
+        raise HTTPException(409, "A folder with that name already exists here.")
+    folder = {"id": new_id(), "name": name[:80], "parent_id": parent_id, "created_at": now_iso()}
+    await db.image_idea_folders.insert_one(folder)
+    folder.pop("_id", None)
+    return folder
+
+
+@api.patch("/image-idea-folders/{folder_id}")
+async def rename_image_idea_folder(folder_id: str, body: ImageIdeaFolderRenameBody):
+    folder = await db.image_idea_folders.find_one({"id": folder_id})
+    if not folder:
+        raise HTTPException(404, "Folder not found.")
+    name = body.name.strip()
+    if not name:
+        raise HTTPException(400, "Folder name cannot be empty.")
+    siblings = await db.image_idea_folders.find({"parent_id": folder.get("parent_id", ""), "id": {"$ne": folder_id}}, {"_id": 0, "name": 1}).to_list(1000)
+    if any(str(item.get("name", "")).casefold() == name.casefold() for item in siblings):
+        raise HTTPException(409, "A folder with that name already exists here.")
+    await db.image_idea_folders.update_one({"id": folder_id}, {"$set": {"name": name[:80], "updated_at": now_iso()}})
+    return await db.image_idea_folders.find_one({"id": folder_id}, {"_id": 0})
+
+
+@api.delete("/image-idea-folders/{folder_id}")
+async def delete_image_idea_folder(folder_id: str):
+    folder = await db.image_idea_folders.find_one({"id": folder_id})
+    if not folder:
+        raise HTTPException(404, "Folder not found.")
+    if await db.image_idea_folders.find_one({"parent_id": folder_id}):
+        raise HTTPException(409, "Move or delete the subfolders first.")
+    if await db.image_ideas.find_one({"folder_id": folder_id}):
+        raise HTTPException(409, "Move or delete the scenario files first.")
+    await db.image_idea_folders.delete_one({"id": folder_id})
+    return {"ok": True, "id": folder_id}
 
 
 @api.get("/image-idea-taxonomy")
@@ -1538,13 +1621,20 @@ async def update_image_idea_taxonomy(body: ImageIdeaTaxonomyBody):
 
 @api.get("/image-ideas")
 async def list_image_ideas():
+    await ensure_image_idea_folders()
     return await db.image_ideas.find({}, {"_id": 0}).sort("updated_at", -1).to_list(500)
 
 
 @api.post("/image-ideas")
 async def create_image_idea(body: SavedImageIdeaBody):
+    await ensure_image_idea_folders()
     now = now_iso()
     doc = {"id": new_id(), **body.model_dump(), "created_at": now, "updated_at": now}
+    if not doc.get("folder_id"):
+        legacy = await db.image_idea_folders.find_one({"name": body.cast_category}, {"_id": 0})
+        doc["folder_id"] = (legacy or {}).get("id", "")
+    elif not await db.image_idea_folders.find_one({"id": doc["folder_id"]}):
+        raise HTTPException(404, "Scenario folder not found.")
     await db.image_ideas.insert_one(doc)
     doc.pop("_id", None)
     return doc
@@ -1553,6 +1643,8 @@ async def create_image_idea(body: SavedImageIdeaBody):
 @api.put("/image-ideas/{idea_id}")
 async def update_image_idea(idea_id: str, body: SavedImageIdeaBody):
     patch = body.model_dump()
+    if patch.get("folder_id") and not await db.image_idea_folders.find_one({"id": patch["folder_id"]}):
+        raise HTTPException(404, "Scenario folder not found.")
     patch["updated_at"] = now_iso()
     result = await db.image_ideas.update_one({"id": idea_id}, {"$set": patch})
     if not result.matched_count:
