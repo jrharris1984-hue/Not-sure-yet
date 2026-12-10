@@ -567,6 +567,8 @@ export default function StudioWorkspace() {
             {poseVariationNotice&&<p className="cs-note" role="status">{poseVariationNotice}</p>}
             {poseVariationPlan&&<div className="cs-pose-variation-review">
               <strong>Review {poseVariationPlan.variants.length} prompts</strong>
+              {poseVariationPlan.source!==description.trim()&&<p className="cs-note">The scenario changed after planning. Create a new pose set to match it.</p>}
+              {poseVariationPlan.workflowId!==(generation.workflow?.id||'')&&<p className="cs-note">The selected workflow changed. Create a new pose set for it.</p>}
               {poseVariationPlan.variants.map((item,index)=><details key={item.id}><summary>{String(index+1).padStart(2,'0')} · {item.pose}</summary><textarea rows={4} value={item.positive} onChange={event=>setPoseVariationPlan(current=>({...current,variants:current.variants.map((variant,i)=>i===index?{...variant,positive:event.target.value}:variant)}))}/></details>)}
               <div className="cs-inline-actions"><button type="button" disabled={locked||poseVariationBusy||poseVariationPlan.source!==description.trim()||poseVariationPlan.workflowId!==(generation.workflow?.id||'')} onClick={queuePoseVariations}>Queue {poseVariationPlan.variants.length} images</button><button type="button" className="cs-text-button" onClick={()=>setPoseVariationPlan(null)}>Discard set</button></div>
             </div>}
