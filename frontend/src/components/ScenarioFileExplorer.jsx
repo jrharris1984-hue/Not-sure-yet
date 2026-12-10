@@ -38,7 +38,7 @@ export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChang
   async function newFolder(parentId=currentFolderId){
     const name=window.prompt('New folder name');if(!name?.trim())return;
     setBusy(true);setError('');
-    try{const folder=await endpoints.createImageIdeaFolder({name:name.trim(),parent_id:parentId||null});await refreshFolders();setCurrentFolderId(folder.id);setSelectedId(folder.id);}
+    try{const folder=await endpoints.createImageIdeaFolder({name:name.trim(),parent_id:parentId||null});await refreshFolders();setCollapsedFolders(current=>({...current,[parentId]:false}));setCurrentFolderId(folder.id);setSelectedId(folder.id);}
     catch(e){setError(e?.response?.data?.detail||e.message||'Could not create folder.');}
     finally{setBusy(false);setContext(null);}
   }
