@@ -1526,7 +1526,7 @@ async def ensure_image_idea_folders():
             await db.image_idea_folders.insert_many(folders)
     folders = await db.image_idea_folders.find({}, {"_id": 0}).to_list(1000)
     by_name = {str(folder["name"]).casefold(): folder["id"] for folder in folders}
-    async for idea in db.image_ideas.find({"$or": [{"folder_id": {"$exists": False}}, {"folder_id": ""}, {"folder_id": None}]}):
+    async for idea in db.image_ideas.find({"$or": [{"folder_id": {"$exists": False}}, {"folder_id": None}]}):
         legacy_name = str(idea.get("cast_category") or "Uncategorized")
         folder_id = by_name.get(legacy_name.casefold()) or by_name.get("unsorted") or (folders[0]["id"] if folders else "")
         if folder_id:
