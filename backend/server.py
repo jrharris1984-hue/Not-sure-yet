@@ -1474,6 +1474,8 @@ async def comfyui_ws_proxy(websocket: WebSocket, client_id: str):
 class SavedImageIdeaBody(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     description: str = Field(min_length=1, max_length=12000)
+    cast_category: Literal["Uncategorized", "Solo", "Two people", "Twins", "Three or more"] = "Uncategorized"
+    tags: List[str] = Field(default_factory=list, max_length=24)
     scene_overrides: Dict[str, Any] = Field(default_factory=dict)
     workflow_id: str = Field(default="", max_length=120)
     workflow_name: str = Field(default="", max_length=160)
