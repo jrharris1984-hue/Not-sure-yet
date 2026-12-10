@@ -5901,6 +5901,11 @@ class OllamaImageIdeaBody(BaseModel):
     idea: str = Field(min_length=1, max_length=3000)
     workflow_name: str = Field(default="", max_length=200)
 
+class VeniceSavedIdeaEditBody(BaseModel):
+    idea: str = Field(min_length=1, max_length=12000)
+    change_request: str = Field(min_length=1, max_length=3000)
+    workflow_name: str = Field(default="", max_length=200)
+
 
 class StudioAssistantTurn(BaseModel):
     role: Literal["user", "assistant"]
@@ -6077,6 +6082,56 @@ async def ai_improve_image_idea_venice(body: OllamaImageIdeaBody):
     candidate = str(candidate or "").strip()
     if not candidate or len(candidate) > 10000:
         raise HTTPException(502, "Venice did not return a usable image prompt. Try again.")
+    return {"positive": candidate}
+
+
+@api.post("/ai/edit-saved-image-idea-venice")
+async def ai_edit_saved_image_idea_venice(body: VeniceSavedIdeaEditBody):
+    """Apply a narrowly scoped requested change to a saved image prompt using Venice."""
+    idea = body.idea.strip()
+    change_request = body.change_request.strip()
+    if not idea or not change_request:
+        raise HTTPException(400, "Provide the saved image prompt and the change you want.")
+    settings = await get_settings()
+    api_key = os.environ.get("VENICE_API_KEY", "").strip() or settings.openrouter_api_key.strip()
+    if not api_key:
+        raise HTTPException(400, "Venice API key is not configured. Add VENICE_API_KEY to backend/.env or save the Venice key in Settings → AI Assist.")
+    model = os.environ.get("VENICE_MODEL", "venice-uncensored").strip() or "venice-uncensored"
+    system = (
+        "You are editing an existing text-to-image prompt at the user's direction. Make only the specific change "
+        "requested. Preserve every unrelated fact, person, count, name, adult age, relationship, ethnicity, outfit "
+        "detail, action, setting, composition, camera, lighting, and mood. Do not add a new scene or broaden the "
+        "request. For example, if asked to change red hair to black, change only the hair color and leave the rest "
+        "of the prompt intact. Return JSON with exactly one string field named positive. Return only the complete "
+        "revised prompt, without commentary or markdown."
+    )
+    payload = {
+        "model": model,
+        "messages": [
+            {"role": "system", "content": system},
+            {"role": "user", "content":
+                f"WORKFLOW: {body.workflow_name or 'Text to image'}\nSAVED PROMPT (preserve all unmentioned details):\n{idea}\n\nREQUESTED CHANGE (apply only this):\n{change_request}"},
+        ],
+        "temperature": 0.2,
+        "response_format": {"type": "json_object"},
+    }
+    try:
+        async with httpx.AsyncClient(timeout=90.0) as client:
+            response = await client.post(
+                "https://api.venice.ai/api/v1/chat/completions",
+                headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+                json=payload,
+            )
+            response.raise_for_status()
+        result = extract_json(response.json()["choices"][0]["message"]["content"])
+    except httpx.HTTPStatusError as exc:
+        raise HTTPException(502, f"Venice prompt edit failed: HTTP {exc.response.status_code}.") from exc
+    except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as exc:
+        raise HTTPException(502, f"Venice did not return a usable revised prompt: {exc}") from exc
+    candidate = result.get("positive") if isinstance(result, dict) else None
+    candidate = str(candidate or "").strip()
+    if not candidate or len(candidate) > 12000:
+        raise HTTPException(502, "Venice did not return a usable revised prompt. Try again.")
     return {"positive": candidate}
 
 
