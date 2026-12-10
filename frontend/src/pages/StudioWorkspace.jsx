@@ -305,7 +305,7 @@ export default function StudioWorkspace() {
     finally {setIdeaTaxonomyBusy(false);}
   }
   function openSavedIdeas() {
-    open({type:'saved_ideas',title:'Saved image ideas'});
+    open({type:'saved_ideas',title:'Scenario files'});
     setQuery('');setSavedIdeaFolderFilter('');setSavedIdeasPage(0);setSelectedSavedIdeaId('');setEditingSavedIdeaId('');setEditingSavedPromptId('');setShowIdeaTaxonomy(false);
     void loadSavedIdeas();void loadIdeaTaxonomy();
   }
@@ -327,7 +327,7 @@ export default function StudioWorkspace() {
     const firstLine=description.trim().split(/[\r\n.!?]/).find(part=>part.trim()) || '';
     setSavedIdeaName(firstLine.trim().slice(0,80));
     setSavedIdeaCategory('Uncategorized');setSavedIdeaTags('');
-    open({type:'save_idea',title:'Name and categorize this idea'});
+    open({type:'save_idea',title:'Save scenario to a folder'});
   }
   async function saveImageIdea() {
     const name=savedIdeaName.trim();
@@ -599,7 +599,7 @@ export default function StudioWorkspace() {
           <button type="button" className="cs-idea-add-group" onClick={()=>setIdeaTaxonomyDraft(current=>({...current,groups:[...current.groups,{id:'custom-'+Date.now(),name:'New folder group',options:['New folder']}]}))}>Add folder group</button></div>
           <div className="cs-inline-actions"><button type="button" disabled={ideaTaxonomyBusy} onClick={saveIdeaTaxonomy}>{ideaTaxonomyBusy?'Saving…':'Save folders'}</button><button type="button" className="cs-text-button" disabled={ideaTaxonomyBusy} onClick={()=>setShowIdeaTaxonomy(false)}>Cancel</button></div>
         </section> : savedIdeaState==='loading'?<p role="status">Loading saved ideas…</p>:savedIdeaState==='error'?<p role="alert">Could not load saved ideas. <button type="button" onClick={loadSavedIdeas}>Try again</button></p>:<div className="cs-idea-explorer">
-          <aside className="cs-idea-folder-sidebar" aria-label="Idea folders" onContextMenu={event=>{event.preventDefault();setIdeaFolderMenu({x:event.clientX,y:event.clientY});}}>
+          <aside className="cs-idea-folder-sidebar" aria-label="Idea folders" onContextMenu={event=>{event.preventDefault();setIdeaFolderMenu({x:event.clientX,y:event.clientY});}} onClick={()=>{if(ideaFolderMenu)setIdeaFolderMenu(null);}}>
             <button type="button" className={'cs-idea-folder-item cs-idea-all-folder '+(!savedIdeaFolderFilter?'is-active':'')} onClick={()=>{setSavedIdeaFolderFilter('');setSavedIdeasPage(0);setSelectedSavedIdeaId('');}}><span>All ideas</span><small>{savedIdeas.length}</small></button>
             <div className="cs-idea-folder-group"><p className="cs-idea-folder-section-title">Folders <small>Right-click here to add one</small></p>
               {ideaCastCategories.map(option=>{const key='cast::'+option;const count=savedIdeas.filter(idea=>(idea.cast_category || 'Uncategorized')===option).length;return <button type="button" key={key} className={'cs-idea-folder-item '+(savedIdeaFolderFilter===key?'is-active':'')} onClick={()=>{setSavedIdeaFolderFilter(key);setSavedIdeasPage(0);setSelectedSavedIdeaId('');}}><span>▰ {option}</span><small>{count}</small></button>;})}
@@ -607,7 +607,7 @@ export default function StudioWorkspace() {
             {ideaFolderMenu && <div className="cs-idea-context-menu" style={{left:ideaFolderMenu.x,top:ideaFolderMenu.y}} onClick={event=>event.stopPropagation()}><button type="button" onClick={()=>{setIdeaFolderMenu(null);void createIdeaFolder();}}>＋ New folder</button></div>}
           </aside>
           <div className="cs-idea-explorer-main">
-            <section className="cs-idea-file-list" aria-label="Saved scenarios">
+            <section role="table" className="cs-idea-file-list" aria-label="Saved scenarios">
               <div className="cs-idea-file-list-heading cs-idea-sheet-row" role="row"><span role="columnheader">Scenario name</span><span role="columnheader">Folder</span><span role="columnheader">Labels</span><span role="columnheader">Prompt preview</span></div>
               <div className="cs-idea-sheet-body" role="rowgroup">
                 {visibleSavedIdeas.map(idea=><div role="row" tabIndex={0} key={idea.id} aria-selected={selectedSavedIdea?.id===idea.id} className={'cs-idea-file-row cs-idea-sheet-row '+(selectedSavedIdea?.id===idea.id?'is-selected':'')} onClick={()=>setSelectedSavedIdeaId(idea.id)} onKeyDown={event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();setSelectedSavedIdeaId(idea.id);}}}>
