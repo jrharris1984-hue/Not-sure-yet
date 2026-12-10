@@ -301,3 +301,12 @@
 
 .cs-venice-change-label{width:100%;flex-basis:100%}
 .cs-venice-change-label textarea{min-height:58px;resize:vertical}
+
+.cs-pose-variation-panel{display:grid;gap:10px;margin-top:14px;padding:14px;border:1px solid var(--cs-line);border-radius:12px;background:#ffffff05}
+.cs-pose-variation-panel>div:first-child strong{display:block;font-size:13px}
+.cs-pose-variation-panel>div:first-child p{margin:5px 0 0;color:var(--cs-muted);font-size:11px;line-height:1.45}
+.cs-pose-variation-panel>button{justify-self:start}
+.cs-pose-variation-review{display:grid;gap:7px;margin-top:5px}
+.cs-pose-variation-review>details{padding:8px 10px;border:1px solid var(--cs-line);border-radius:8px;background:#0002}
+.cs-pose-variation-review summary{cursor:pointer;font-size:11px;font-weight:650}
+.cs-pose-variation-review textarea{width:100%;min-height:90px;margin-top:8px;font:11px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace}
