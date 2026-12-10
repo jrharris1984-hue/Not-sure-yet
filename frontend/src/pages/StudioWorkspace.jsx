@@ -118,6 +118,7 @@ export default function StudioWorkspace() {
   const ready=!!generation.workflow && !generation.loading && !generation.promptError &&
     (mode==='character' || (mode==='describe'?!!description.trim():!!(file || referenceSource) && !!instruction.trim()));
 
+  useEffect(()=>{void loadIdeaTaxonomy();},[]);
   useEffect(()=>{
     if(!exactImageRecipe || generation.loading || appliedRenderRecipe.current===location.key)return;
     appliedRenderRecipe.current=location.key;
@@ -540,7 +541,7 @@ export default function StudioWorkspace() {
           <div className="cs-idea-category-groups">{ideaTaxonomyDraft.groups.map((group,index)=><section key={group.id} className="cs-idea-category-group">
             <label className="cs-label">{group.id==='cast'?'Category group':'Subcategory group'}<input value={group.name} disabled={group.id==='cast'} onChange={event=>updateIdeaTaxonomyGroup(index,{name:event.target.value})}/></label>
             <div className="cs-idea-category-options">{group.options.map((option,optionIndex)=><div key={optionIndex}><input aria-label={group.name+' option '+(optionIndex+1)} value={option} onChange={event=>updateIdeaTaxonomyGroup(index,{options:group.options.map((value,i)=>i===optionIndex?event.target.value:value)})}/><button type="button" aria-label={'Remove '+option} disabled={group.id==='cast' && group.options.length<=1} onClick={()=>updateIdeaTaxonomyGroup(index,{options:group.options.filter((_,i)=>i!==optionIndex)})}>Remove</button></div>)}</div>
-            <button type="button" className="cs-text-button" onClick={()=>updateIdeaTaxonomyGroup(index,{options:[...group.options,'']})}>Add option</button>
+            <div className="cs-inline-actions"><button type="button" className="cs-text-button" onClick={()=>updateIdeaTaxonomyGroup(index,{options:[...group.options,'']})}>Add option</button>{group.id!=='cast' && <button type="button" className="cs-text-button" onClick={()=>setIdeaTaxonomyDraft(current=>({...current,groups:current.groups.filter((_,i)=>i!==index)}))}>Remove group</button>}</div>
           </section>)}
           <button type="button" className="cs-idea-add-group" onClick={()=>setIdeaTaxonomyDraft(current=>({...current,groups:[...current.groups,{id:'custom-'+Date.now(),name:'New group',options:['New option']}]}))}>Add category group</button></div>
           <div className="cs-inline-actions"><button type="button" disabled={ideaTaxonomyBusy} onClick={saveIdeaTaxonomy}>{ideaTaxonomyBusy?'Saving…':'Save category lists'}</button><button type="button" className="cs-text-button" disabled={ideaTaxonomyBusy} onClick={()=>setShowIdeaTaxonomy(false)}>Cancel</button></div>
@@ -550,7 +551,7 @@ export default function StudioWorkspace() {
           {savedIdeas.filter(idea=>{const searchable=[idea.name,idea.description,idea.cast_category,...(idea.tags||[])].map(value=>String(value||'').toLowerCase()).join(' ');return (savedIdeaCategoryFilter==='All categories' || (idea.cast_category || 'Uncategorized')===savedIdeaCategoryFilter) && searchable.includes(query.toLowerCase());}).map(idea=><article className="cs-idea-database-row" key={idea.id}>
             {editingSavedIdeaId===idea.id?<div className="cs-idea-database-editor">
               <label className="cs-label">Idea name<input maxLength={80} value={editingSavedIdeaName} onChange={event=>setEditingSavedIdeaName(event.target.value)}/></label>
-              <label className="cs-label">Main category<select value={editingSavedIdeaCategory} onChange={event=>setEditingSavedIdeaCategory(event.target.value)}>{IDEA_CAST_CATEGORIES.map(category=><option key={category} value={category}>{category}</option>)}</select></label>
+              <label className="cs-label">Main category<select value={editingSavedIdeaCategory} onChange={event=>setEditingSavedIdeaCategory(event.target.value)}>{ideaCastCategories.map(category=><option key={category} value={category}>{category}</option>)}</select></label>
               <label className="cs-label">Tags / subcategories<input maxLength={300} value={editingSavedIdeaTags} onChange={event=>setEditingSavedIdeaTags(event.target.value)} placeholder="Lesbian couple, mature adults, Bollywood, Japanese"/></label><div className="cs-idea-tag-suggestions">{ideaTaxonomy.groups.filter(group=>group.id!=='cast').map(group=><section key={group.id}><strong>{group.name}</strong><div>{group.options.map(option=><button type="button" key={option} aria-pressed={splitIdeaTags(editingSavedIdeaTags).includes(option)} onClick={()=>toggleIdeaTag(editingSavedIdeaTags,setEditingSavedIdeaTags,option)}>{option}</button>)}</div></section>)}</div>
               <label className="cs-label">Full prompt<textarea rows={8} maxLength={12000} value={editingSavedIdeaDescription} onChange={event=>setEditingSavedIdeaDescription(event.target.value)}/></label>
               <div className="cs-inline-actions"><button type="button" disabled={savedIdeaBusy} onClick={()=>saveSavedIdeaLabels(idea)}>{savedIdeaBusy?'Saving…':'Save changes'}</button><button type="button" className="cs-text-button" disabled={savedIdeaBusy} onClick={()=>setEditingSavedIdeaId('')}>Cancel</button></div>
