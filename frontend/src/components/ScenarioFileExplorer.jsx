@@ -29,6 +29,7 @@ export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChang
         <button type="button" className={'cs-file-tree-item '+(currentFolderId===folder.id?'is-active':'')} onClick={()=>{setCurrentFolderId(folder.id);setSelectedId('');setEditor(null);}} onContextMenu={event=>{event.preventDefault();event.stopPropagation();setContext({x:event.clientX,y:event.clientY,item:{type:'folder',...folder}});}}>
           <span>📁 {folder.name}</span><small>{childCount(folder.id)}</small>
         </button>
+        <button type="button" className="cs-file-tree-more" aria-label={'Options for '+folder.name} onClick={event=>openContext(event,{type:'folder',...folder})}>⋮</button>
       </div>
       {!collapsed&&nested.map(item=>renderFolder(item,depth+1))}
     </div>;
@@ -81,6 +82,7 @@ export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChang
     finally{setBusy(false);setContext(null);}
   }
   const selected=ideas.find(idea=>idea.id===selectedId);
+  const selectedFolder=folders.find(folder=>folder.id===selectedId);
   return <div className="cs-scenario-explorer" onClick={()=>{if(context)setContext(null);}}>
     <aside className="cs-scenario-tree" onContextMenu={event=>openContext(event,null)}>
       <div className="cs-file-explorer-title"><strong>Folders</strong><button type="button" disabled={busy} onClick={()=>newFolder('')} title="Create top-level folder">＋</button></div>
@@ -102,7 +104,7 @@ export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChang
         {visibleFolders.map(folder=><button type="button" key={folder.id} className="cs-file-listing-row" onClick={()=>setSelectedId(folder.id)} onDoubleClick={()=>{setCurrentFolderId(folder.id);setSelectedId('');}} onContextMenu={event=>openContext(event,{type:'folder',...folder})}><span>📁 {folder.name}</span><span>Folder</span><span>{childCount(folder.id)} items</span></button>)}
         {files.map(idea=><button type="button" key={idea.id} className={'cs-file-listing-row '+(selectedId===idea.id?'is-selected':'')} onClick={()=>setSelectedId(idea.id)} onDoubleClick={()=>{setSelectedId(idea.id);setEditor({...idea});}} onContextMenu={event=>openContext(event,{type:'file',...idea})}><span>📄 {idea.name}</span><span>Scenario</span><span>{idea.updated_at?new Date(idea.updated_at).toLocaleDateString():'—'}</span></button>)}
         {!visibleFolders.length&&!files.length&&<p className="cs-note">This folder is empty. Right-click here to add a folder or scenario.</p>}
-        {selected&&<div className="cs-file-selection-bar"><span>Selected: {selected.name}</span><button type="button" onClick={()=>setEditor({...selected})}>Open / edit</button><button type="button" onClick={()=>onLoadIdea(selected)}>Open in Create</button></div>}
+        {(selected||selectedFolder)&&<div className="cs-file-selection-bar"><span>Selected: {selected?.name || selectedFolder?.name}</span>{selectedFolder&&<button type="button" onClick={()=>{setCurrentFolderId(selectedFolder.id);setSelectedId('');}}>Open folder</button>}{selected&&<><button type="button" onClick={()=>setEditor({...selected})}>Open / edit</button><button type="button" onClick={()=>onLoadIdea(selected)}>Open in Create</button></>}<button type="button" onClick={event=>openContext(event,selected?{type:'file',...selected}:{type:'folder',...selectedFolder})}>⋮ Options</button></div>}
       </div>}
     </section>
     {context&&<div className="cs-file-context-menu" style={{left:context.x,top:context.y}} onClick={event=>event.stopPropagation()}>
