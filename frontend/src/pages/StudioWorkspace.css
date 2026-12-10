@@ -234,3 +234,22 @@
   .cs-idea-file-labels { padding-left:23px; }
   .cs-idea-detail-actions button { min-height:42px; }
 }
+
+/* Saved scenarios spreadsheet and quick folder creation */
+.cs-idea-new-folder{white-space:nowrap}
+.cs-idea-folder-sidebar{position:relative}
+.cs-idea-folder-section-title{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;margin:0;color:var(--muted,#a6a1b7);font-size:.78rem;font-weight:700}
+.cs-idea-folder-section-title small{font-size:.65rem;font-weight:500;opacity:.75}
+.cs-idea-context-menu{position:fixed;z-index:1200;min-width:150px;padding:5px;border:1px solid var(--border,#383545);border-radius:9px;background:var(--panel,#1b1a23);box-shadow:0 10px 28px #0008}
+.cs-idea-context-menu button{display:block;width:100%;padding:9px 12px;border:0;border-radius:6px;text-align:left;background:transparent;color:inherit;cursor:pointer}
+.cs-idea-context-menu button:hover{background:#ffffff12}
+.cs-idea-sheet-row{display:grid;grid-template-columns:minmax(130px,1.25fr) minmax(105px,.75fr) minmax(145px,1fr) minmax(220px,1.8fr);align-items:center;gap:0}
+.cs-idea-file-list-heading.cs-idea-sheet-row{position:sticky;top:0;z-index:1;padding:9px 10px;border-bottom:1px solid var(--border,#383545);background:var(--panel,#1b1a23);font-size:.72rem;font-weight:700;color:var(--muted,#a6a1b7)}
+.cs-idea-sheet-body{min-width:650px}
+.cs-idea-file-row.cs-idea-sheet-row{width:100%;min-height:48px;padding:0 10px;border:0;border-bottom:1px solid #ffffff0c;text-align:left;background:transparent;color:inherit;cursor:pointer}
+.cs-idea-file-row.cs-idea-sheet-row:hover{background:#ffffff08}
+.cs-idea-file-row.cs-idea-sheet-row.is-selected{background:#8d6ce51f;box-shadow:inset 3px 0 #a88bff}
+.cs-idea-sheet-row>span{min-width:0;padding:8px 9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cs-idea-sheet-folder,.cs-idea-sheet-labels{font-size:.76rem;color:var(--muted,#a6a1b7)}
+.cs-idea-sheet-prompt{font-size:.74rem;color:var(--muted,#a6a1b7);opacity:.9}
+@media(max-width:900px){.cs-idea-file-list{overflow-x:auto}.cs-idea-sheet-row{min-width:650px}.cs-idea-folder-section-title small{display:none}}
