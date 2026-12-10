@@ -153,3 +153,22 @@
   .cs-idea-database-actions { grid-column:1/-1; justify-content:flex-start; }
   .cs-idea-database-actions button { min-height:42px; }
 }
+
+.cs-idea-manage-categories { align-self:end; min-height:38px; padding:8px 12px; border:1px solid #a88be477; border-radius:9px; color:#e4d9ff; background:#a88be414; font-weight:600; }
+.cs-idea-category-manager { display:grid; gap:14px; padding:16px; border:1px solid #a88be455; border-radius:14px; background:#a88be40b; }
+.cs-idea-category-manager-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; }
+.cs-idea-category-manager-heading h3 { margin:0 0 4px; font-size:15px; }
+.cs-idea-category-manager-heading p { margin:0; color:var(--cs-muted); font-size:12px; }
+.cs-idea-category-groups { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.cs-idea-category-group { display:grid; align-content:start; gap:9px; padding:12px; border:1px solid var(--cs-line); border-radius:10px; }
+.cs-idea-category-options { display:grid; gap:7px; }
+.cs-idea-category-options > div { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:7px; }
+.cs-idea-category-options button { border:1px solid var(--cs-line); border-radius:7px; padding:5px 8px; color:#e2c4ca; background:transparent; }
+.cs-idea-add-group { min-height:40px; border:1px dashed #a88be477; border-radius:10px; color:#e4d9ff; background:transparent; }
+.cs-idea-tag-suggestions { display:grid; gap:8px; }
+.cs-idea-tag-suggestions section { display:grid; gap:5px; }
+.cs-idea-tag-suggestions strong { color:var(--cs-muted); font-size:11px; }
+.cs-idea-tag-suggestions section > div { display:flex; flex-wrap:wrap; gap:6px; }
+.cs-idea-tag-suggestions button { border:1px solid var(--cs-line); border-radius:999px; padding:5px 9px; color:var(--cs-muted); background:transparent; font-size:11px; }
+.cs-idea-tag-suggestions button[aria-pressed="true"] { color:#eaddff; border-color:#a88be4; background:#a88be433; }
+@media(max-width:820px) { .cs-idea-category-groups { grid-template-columns:1fr; } .cs-idea-manage-categories { min-height:42px; } }
