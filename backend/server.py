@@ -6046,7 +6046,7 @@ class VeniceSavedIdeaEditBody(BaseModel):
 
 class VenicePoseVariationBody(BaseModel):
     idea: str = Field(min_length=1, max_length=12000)
-    count: Literal[5, 10, 15] = 5
+    count: Literal[5, 10, 15, 20] = 5
     workflow_name: str = Field(default="", max_length=200)
 
 
