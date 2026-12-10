@@ -88,6 +88,8 @@ export default function StudioWorkspace() {
   const [savedIdeaCategoryFilter,setSavedIdeaCategoryFilter]=useState('All categories'), [savedIdeasPage,setSavedIdeasPage]=useState(0);
   const [editingSavedIdeaId,setEditingSavedIdeaId]=useState(''), [editingSavedIdeaCategory,setEditingSavedIdeaCategory]=useState(''), [editingSavedIdeaTags,setEditingSavedIdeaTags]=useState('');
   const [editingSavedIdeaName,setEditingSavedIdeaName]=useState(''), [editingSavedIdeaDescription,setEditingSavedIdeaDescription]=useState('');
+  const [editingSavedPromptId,setEditingSavedPromptId]=useState(''), [savedIdeaChangeRequest,setSavedIdeaChangeRequest]=useState('');
+  const [savedIdeaPromptBusy,setSavedIdeaPromptBusy]=useState(false), [savedIdeaPromptError,setSavedIdeaPromptError]=useState(''), [savedIdeaPromptSuggestion,setSavedIdeaPromptSuggestion]=useState('');
   const [ideaTaxonomy,setIdeaTaxonomy]=useState(DEFAULT_IDEA_TAXONOMY), [ideaTaxonomyDraft,setIdeaTaxonomyDraft]=useState(DEFAULT_IDEA_TAXONOMY);
   const [ideaTaxonomyBusy,setIdeaTaxonomyBusy]=useState(false), [showIdeaTaxonomy,setShowIdeaTaxonomy]=useState(false);
   const [sceneName,setSceneName]=useState(initialDraft?.sceneName || 'Use current scene');
@@ -365,6 +367,38 @@ export default function StudioWorkspace() {
     } catch(error) {
       setError(error?.response?.data?.detail || error.message || 'Could not update this saved idea.');
     } finally {setSavedIdeaBusy(false);}
+  }
+  function editSavedIdeaPrompt(idea) {
+    setEditingSavedIdeaId('');
+    setEditingSavedPromptId(idea.id);
+    setSavedIdeaChangeRequest('');
+    setSavedIdeaPromptSuggestion('');
+    setSavedIdeaPromptError('');
+  }
+  async function requestSavedIdeaPromptEdit(idea) {
+    const changeRequest=savedIdeaChangeRequest.trim();
+    if(!changeRequest){setSavedIdeaPromptError('Describe the change you want Venice to make.');return;}
+    setSavedIdeaPromptBusy(true);setSavedIdeaPromptError('');setSavedIdeaPromptSuggestion('');
+    try {
+      const result=await endpoints.aiEditSavedImageIdeaVenice(idea.description || '',changeRequest,idea.workflow_name || '');
+      const positive=String(result?.positive || '').trim();
+      if(!positive)throw new Error('Venice returned an empty prompt.');
+      setSavedIdeaPromptSuggestion(positive);
+    } catch(error) {
+      setSavedIdeaPromptError(error?.response?.data?.detail || error.message || 'Could not revise this saved idea with Venice.');
+    } finally {setSavedIdeaPromptBusy(false);}
+  }
+  async function saveSavedIdeaPrompt(idea) {
+    const description=savedIdeaPromptSuggestion.trim();
+    if(!description){setSavedIdeaPromptError('Review the revised prompt before saving it.');return;}
+    setSavedIdeaPromptBusy(true);setSavedIdeaPromptError('');
+    try {
+      const updated=await endpoints.updateImageIdea(idea.id,{...idea,description});
+      setSavedIdeas(current=>current.map(item=>item.id===updated.id?updated:item));
+      setEditingSavedPromptId('');setSavedIdeaPromptSuggestion('');setSavedIdeaChangeRequest('');
+    } catch(error) {
+      setSavedIdeaPromptError(error?.response?.data?.detail || error.message || 'Could not save the revised idea.');
+    } finally {setSavedIdeaPromptBusy(false);}
   }
   async function deleteSavedIdea(idea) {
     if(!window.confirm('Delete "' + idea.name + '" from Saved ideas?'))return;
