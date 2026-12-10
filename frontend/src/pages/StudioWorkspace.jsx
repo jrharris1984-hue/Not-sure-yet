@@ -292,7 +292,7 @@ export default function StudioWorkspace() {
   }
   async function saveIdeaTaxonomy() {
     const groups=(ideaTaxonomyDraft.groups || []).map(group=>({...group,name:String(group.name||'').trim(),options:(group.options || []).map(option=>String(option||'').trim()).filter(Boolean)})).filter(group=>group.name && group.options.length);
-    if(!groups.some(group=>group.id==='cast')){setError('Keep a Cast category group with at least one option.');return;}
+    if(!groups.some(group=>group.id==='cast' && group.options.some(option=>option.toLowerCase()==='uncategorized'))){setError('Keep the “Uncategorized” option in the Cast group.');return;}
     setIdeaTaxonomyBusy(true);setError('');
     try {const saved=await endpoints.saveImageIdeaTaxonomy({groups});setIdeaTaxonomy(saved);setShowIdeaTaxonomy(false);}
     catch(error){setError(error?.response?.data?.detail || error.message || 'Could not save categories.');}
@@ -540,7 +540,7 @@ export default function StudioWorkspace() {
           <div className="cs-idea-category-manager-heading"><div><h3>Manage idea categories</h3><p>Change these lists once, then choose their options when saving or editing ideas.</p></div><button type="button" disabled={ideaTaxonomyBusy} onClick={()=>setShowIdeaTaxonomy(false)}>Close</button></div>
           <div className="cs-idea-category-groups">{ideaTaxonomyDraft.groups.map((group,index)=><section key={group.id} className="cs-idea-category-group">
             <label className="cs-label">{group.id==='cast'?'Category group':'Subcategory group'}<input value={group.name} disabled={group.id==='cast'} onChange={event=>updateIdeaTaxonomyGroup(index,{name:event.target.value})}/></label>
-            <div className="cs-idea-category-options">{group.options.map((option,optionIndex)=><div key={optionIndex}><input aria-label={group.name+' option '+(optionIndex+1)} value={option} onChange={event=>updateIdeaTaxonomyGroup(index,{options:group.options.map((value,i)=>i===optionIndex?event.target.value:value)})}/><button type="button" aria-label={'Remove '+option} disabled={group.id==='cast' && group.options.length<=1} onClick={()=>updateIdeaTaxonomyGroup(index,{options:group.options.filter((_,i)=>i!==optionIndex)})}>Remove</button></div>)}</div>
+            <div className="cs-idea-category-options">{group.options.map((option,optionIndex)=><div key={optionIndex}><input aria-label={group.name+' option '+(optionIndex+1)} value={option} onChange={event=>updateIdeaTaxonomyGroup(index,{options:group.options.map((value,i)=>i===optionIndex?event.target.value:value)})}/><button type="button" aria-label={'Remove '+option} disabled={group.id==='cast' && (group.options.length<=1 || option.toLowerCase()==='uncategorized')} onClick={()=>updateIdeaTaxonomyGroup(index,{options:group.options.filter((_,i)=>i!==optionIndex)})}>Remove</button></div>)}</div>
             <div className="cs-inline-actions"><button type="button" className="cs-text-button" onClick={()=>updateIdeaTaxonomyGroup(index,{options:[...group.options,'']})}>Add option</button>{group.id!=='cast' && <button type="button" className="cs-text-button" onClick={()=>setIdeaTaxonomyDraft(current=>({...current,groups:current.groups.filter((_,i)=>i!==index)}))}>Remove group</button>}</div>
           </section>)}
           <button type="button" className="cs-idea-add-group" onClick={()=>setIdeaTaxonomyDraft(current=>({...current,groups:[...current.groups,{id:'custom-'+Date.now(),name:'New group',options:['New option']}]}))}>Add category group</button></div>
