@@ -41,6 +41,12 @@ const navigation = [
 ];
 const sectionFor = studioFeatureSection;
 const IDEA_CAST_CATEGORIES = ['Uncategorized','Solo','Two people','Twins','Three or more'];
+const DEFAULT_IDEA_TAXONOMY = {groups:[
+  {id:'cast',name:'Cast',options:IDEA_CAST_CATEGORIES},
+  {id:'relationship',name:'Relationship',options:['Friends','Romantic couple','Lesbian couple','Gay couple','Adult family members']},
+  {id:'age',name:'Adult age group',options:['Adult peers','Mature adults','Adult age-gap pair','Adult twins']},
+  {id:'style',name:'Style & heritage',options:['Bollywood','African American','Japanese']},
+]};
 const splitIdeaTags = value => [...new Set(String(value || '').split(',').map(tag=>tag.trim()).filter(Boolean))].slice(0,24);
 
 export default function StudioWorkspace() {
@@ -81,8 +87,11 @@ export default function StudioWorkspace() {
   const [savedIdeaCategoryFilter,setSavedIdeaCategoryFilter]=useState('All categories');
   const [editingSavedIdeaId,setEditingSavedIdeaId]=useState(''), [editingSavedIdeaCategory,setEditingSavedIdeaCategory]=useState(''), [editingSavedIdeaTags,setEditingSavedIdeaTags]=useState('');
   const [editingSavedIdeaName,setEditingSavedIdeaName]=useState(''), [editingSavedIdeaDescription,setEditingSavedIdeaDescription]=useState('');
+  const [ideaTaxonomy,setIdeaTaxonomy]=useState(DEFAULT_IDEA_TAXONOMY), [ideaTaxonomyDraft,setIdeaTaxonomyDraft]=useState(DEFAULT_IDEA_TAXONOMY);
+  const [ideaTaxonomyBusy,setIdeaTaxonomyBusy]=useState(false), [showIdeaTaxonomy,setShowIdeaTaxonomy]=useState(false);
   const [sceneName,setSceneName]=useState(initialDraft?.sceneName || 'Use current scene');
   const [sceneOverrides,setSceneOverrides]=useState(initialDraft?.sceneOverrides || {});
+  const ideaCastCategories=[...new Set([...(ideaTaxonomy.groups.find(group=>group.id==='cast')?.options || IDEA_CAST_CATEGORIES),...savedIdeas.map(idea=>idea.cast_category).filter(Boolean)])];
   const effectiveDescription=[description,...Object.entries(sceneOverrides).map(([key,value])=>{const [section,field]=key.split('.');const label=sectionFor(section)?.fields.find(item=>item.key===field)?.label || field;return `${label}: ${Array.isArray(value)?value.join(', '):value}.`;})].join(' ');
   const fileUrl=useRef(''), mounted=useRef(true), appliedAssistantDraft=useRef(''), appliedCharacterId=useRef(''), appliedRenderRecipe=useRef(''), clearNextDraft=useRef(false);
   const editInstruction=mode==='image' && preserveFace && instruction.trim()
@@ -265,10 +274,33 @@ export default function StudioWorkspace() {
     try {const items=await endpoints.listImageIdeas();if(mounted.current){setSavedIdeas(Array.isArray(items)?items:[]);setSavedIdeaState('ready');}}
     catch {if(mounted.current)setSavedIdeaState('error');}
   }
+  async function loadIdeaTaxonomy() {
+    try {const taxonomy=await endpoints.getImageIdeaTaxonomy();if(mounted.current && Array.isArray(taxonomy?.groups))setIdeaTaxonomy(taxonomy);}
+    catch {}
+  }
+  function openIdeaCategoryManager() {
+    setIdeaTaxonomyDraft(JSON.parse(JSON.stringify(ideaTaxonomy)));
+    setShowIdeaTaxonomy(true);
+  }
+  function updateIdeaTaxonomyGroup(index,patch) {
+    setIdeaTaxonomyDraft(current=>({...current,groups:current.groups.map((group,i)=>i===index?{...group,...patch}:group)}));
+  }
+  function toggleIdeaTag(current,setter,option) {
+    const values=splitIdeaTags(current);
+    setter(values.includes(option)?values.filter(value=>value!==option).join(', '):splitIdeaTags([...values,option].join(', ')).join(', '));
+  }
+  async function saveIdeaTaxonomy() {
+    const groups=(ideaTaxonomyDraft.groups || []).map(group=>({...group,name:String(group.name||'').trim(),options:(group.options || []).map(option=>String(option||'').trim()).filter(Boolean)})).filter(group=>group.name && group.options.length);
+    if(!groups.some(group=>group.id==='cast')){setError('Keep a Cast category group with at least one option.');return;}
+    setIdeaTaxonomyBusy(true);setError('');
+    try {const saved=await endpoints.saveImageIdeaTaxonomy({groups});setIdeaTaxonomy(saved);setShowIdeaTaxonomy(false);}
+    catch(error){setError(error?.response?.data?.detail || error.message || 'Could not save categories.');}
+    finally {setIdeaTaxonomyBusy(false);}
+  }
   function openSavedIdeas() {
     open({type:'saved_ideas',title:'Saved image ideas'});
-    setQuery('');setSavedIdeaCategoryFilter('All categories');setEditingSavedIdeaId('');
-    void loadSavedIdeas();
+    setQuery('');setSavedIdeaCategoryFilter('All categories');setEditingSavedIdeaId('');setShowIdeaTaxonomy(false);
+    void loadSavedIdeas();void loadIdeaTaxonomy();
   }
   function openSaveIdea() {
     const firstLine=description.trim().split(/[\r\n.!?]/).find(part=>part.trim()) || '';
@@ -315,7 +347,7 @@ export default function StudioWorkspace() {
     setEditingSavedIdeaId(idea.id);
     setEditingSavedIdeaName(idea.name || '');
     setEditingSavedIdeaDescription(idea.description || '');
-    setEditingSavedIdeaCategory(IDEA_CAST_CATEGORIES.includes(idea.cast_category)?idea.cast_category:'Uncategorized');
+    setEditingSavedIdeaCategory(ideaCastCategories.includes(idea.cast_category)?idea.cast_category:'Uncategorized');
     setEditingSavedIdeaTags((idea.tags || []).join(', '));
   }
   async function saveSavedIdeaLabels(idea) {
@@ -497,18 +529,29 @@ export default function StudioWorkspace() {
     <div className="cs-mobile-panels" role="group" aria-label="Editing panels">{panelOptions.map(([id,label,Icon])=><button type="button" key={id} aria-pressed={panel===id} onClick={()=>{selectPanel(id);open({type:'inspector',title:label});}}><Icon size={18}/>{label}</button>)}</div>
     </>}
     <Dialog open={!!dialog} onOpenChange={value=>{if(!value)closeDialog();}}><DialogContent tabIndex={-1} onOpenAutoFocus={event=>{event.preventDefault();event.currentTarget.focus({preventScroll:true});}} className={`cs-dialog ${dialog?.type==='inspector'?'cs-sheet':''} ${dialog?.type==='randomizers'?'cs-randomizers-dialog':''} ${dialog?.type==='saved_ideas'?'cs-ideas-database-dialog':''}`}><DialogTitle>{dialog?.title || 'Choose a detail'}</DialogTitle><DialogDescription>{dialog?.type==='inspector'?'Edit your setup. Choices update the draft.':dialog?.type==='randomizers'?'Preview a coherent variation before applying.':dialog?.type==='library'?'Use a saved character without changing the original.':dialog?.type==='new'?'Replace the selected person’s unsaved draft with a fresh character.':dialog?.type==='reset'?'Clear this workspace’s saved selections and start a fresh draft? Queued renders will continue.':dialog?.type==='image'?'Your selected image.':dialog?.type==='save_idea'?'Save this text-to-image setup in the shared Studio library.':dialog?.type==='saved_ideas'?'Browse, edit, categorize, and reuse saved text-to-image ideas.':choiceField?.type==='chips_multi'?'Choose any that apply.':'Choose one option.'}</DialogDescription>
-      {dialog?.type==='inspector'?<>{panelTabs}{inspectorContent}</>:dialog?.type==='save_idea'?<div className="cs-dialog-actions cs-save-idea-form"><label className="cs-label">Scenario name<input maxLength={80} value={savedIdeaName} onChange={event=>setSavedIdeaName(event.target.value)} placeholder="e.g. Rooftop portrait at golden hour"/></label><label className="cs-label">Main category<select value={savedIdeaCategory} onChange={event=>setSavedIdeaCategory(event.target.value)}>{IDEA_CAST_CATEGORIES.map(category=><option key={category} value={category}>{category}</option>)}</select></label><label className="cs-label">Subcategories and tags<input maxLength={300} value={savedIdeaTags} onChange={event=>setSavedIdeaTags(event.target.value)} placeholder="Lesbian couple, mature adults, Bollywood, Japanese"/></label><p className="cs-note">Separate tags with commas. Examples: young adults (18+), adult age-gap pair, twins, lesbian couple, Bollywood, African American, Japanese.</p><div><button type="button" disabled={savedIdeaBusy || !savedIdeaName.trim() || !description.trim()} onClick={saveImageIdea}>{savedIdeaBusy?'Saving…':'Save scenario'}</button><button type="button" disabled={savedIdeaBusy} onClick={closeDialog}>Cancel</button></div></div>:dialog?.type==='saved_ideas'?<div className="cs-saved-ideas-list">
+      {dialog?.type==='inspector'?<>{panelTabs}{inspectorContent}</>:dialog?.type==='save_idea'?<div className="cs-dialog-actions cs-save-idea-form"><label className="cs-label">Scenario name<input maxLength={80} value={savedIdeaName} onChange={event=>setSavedIdeaName(event.target.value)} placeholder="e.g. Rooftop portrait at golden hour"/></label><label className="cs-label">Main category<select value={savedIdeaCategory} onChange={event=>setSavedIdeaCategory(event.target.value)}>{ideaCastCategories.map(category=><option key={category} value={category}>{category}</option>)}</select></label><label className="cs-label">Subcategories and tags<input maxLength={300} value={savedIdeaTags} onChange={event=>setSavedIdeaTags(event.target.value)} placeholder="Lesbian couple, mature adults, Bollywood, Japanese"/></label><div className="cs-idea-tag-suggestions">{ideaTaxonomy.groups.filter(group=>group.id!=='cast').map(group=><section key={group.id}><strong>{group.name}</strong><div>{group.options.map(option=><button type="button" key={option} aria-pressed={splitIdeaTags(savedIdeaTags).includes(option)} onClick={()=>toggleIdeaTag(savedIdeaTags,setSavedIdeaTags,option)}>{option}</button>)}</div></section>)}</div><p className="cs-note">Separate tags with commas. Examples: young adults (18+), adult age-gap pair, twins, lesbian couple, Bollywood, African American, Japanese.</p><div><button type="button" disabled={savedIdeaBusy || !savedIdeaName.trim() || !description.trim()} onClick={saveImageIdea}>{savedIdeaBusy?'Saving…':'Save scenario'}</button><button type="button" disabled={savedIdeaBusy} onClick={closeDialog}>Cancel</button></div></div>:dialog?.type==='saved_ideas'?<div className="cs-saved-ideas-list">
         <div className="cs-idea-database-toolbar">
-          <label className="cs-label">Cast category<select value={savedIdeaCategoryFilter} onChange={event=>setSavedIdeaCategoryFilter(event.target.value)}><option>All categories</option>{IDEA_CAST_CATEGORIES.map(category=><option key={category} value={category}>{category}</option>)}</select></label>
+          <label className="cs-label">Cast category<select value={savedIdeaCategoryFilter} onChange={event=>setSavedIdeaCategoryFilter(event.target.value)}><option>All categories</option>{ideaCastCategories.map(category=><option key={category} value={category}>{category}</option>)}</select></label>
           <label className="cs-label">Search ideas and tags<input type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Name, prompt, relationship, style…"/></label>
+          <button type="button" className="cs-idea-manage-categories" onClick={openIdeaCategoryManager}>Manage categories</button>
         </div>
+        {showIdeaTaxonomy && <section className="cs-idea-category-manager" aria-label="Manage saved idea categories">
+          <div className="cs-idea-category-manager-heading"><div><h3>Manage idea categories</h3><p>Change these lists once, then choose their options when saving or editing ideas.</p></div><button type="button" disabled={ideaTaxonomyBusy} onClick={()=>setShowIdeaTaxonomy(false)}>Close</button></div>
+          <div className="cs-idea-category-groups">{ideaTaxonomyDraft.groups.map((group,index)=><section key={group.id} className="cs-idea-category-group">
+            <label className="cs-label">{group.id==='cast'?'Category group':'Subcategory group'}<input value={group.name} disabled={group.id==='cast'} onChange={event=>updateIdeaTaxonomyGroup(index,{name:event.target.value})}/></label>
+            <div className="cs-idea-category-options">{group.options.map((option,optionIndex)=><div key={optionIndex}><input aria-label={group.name+' option '+(optionIndex+1)} value={option} onChange={event=>updateIdeaTaxonomyGroup(index,{options:group.options.map((value,i)=>i===optionIndex?event.target.value:value)})}/><button type="button" aria-label={'Remove '+option} disabled={group.id==='cast' && group.options.length<=1} onClick={()=>updateIdeaTaxonomyGroup(index,{options:group.options.filter((_,i)=>i!==optionIndex)})}>Remove</button></div>)}</div>
+            <button type="button" className="cs-text-button" onClick={()=>updateIdeaTaxonomyGroup(index,{options:[...group.options,'']})}>Add option</button>
+          </section>)}
+          <button type="button" className="cs-idea-add-group" onClick={()=>setIdeaTaxonomyDraft(current=>({...current,groups:[...current.groups,{id:'custom-'+Date.now(),name:'New group',options:['New option']}]}))}>Add category group</button></div>
+          <div className="cs-inline-actions"><button type="button" disabled={ideaTaxonomyBusy} onClick={saveIdeaTaxonomy}>{ideaTaxonomyBusy?'Saving…':'Save category lists'}</button><button type="button" className="cs-text-button" disabled={ideaTaxonomyBusy} onClick={()=>setShowIdeaTaxonomy(false)}>Cancel</button></div>
+        </section>}
         {savedIdeaState==='loading'?<p role="status">Loading saved ideas…</p>:savedIdeaState==='error'?<p role="alert">Could not load saved ideas. <button type="button" onClick={loadSavedIdeas}>Try again</button></p>:<>
           <div className="cs-idea-database-head"><span>Saved idea</span><span>Cast</span><span>Tags</span><span>Actions</span></div>
           {savedIdeas.filter(idea=>{const searchable=[idea.name,idea.description,idea.cast_category,...(idea.tags||[])].map(value=>String(value||'').toLowerCase()).join(' ');return (savedIdeaCategoryFilter==='All categories' || (idea.cast_category || 'Uncategorized')===savedIdeaCategoryFilter) && searchable.includes(query.toLowerCase());}).map(idea=><article className="cs-idea-database-row" key={idea.id}>
             {editingSavedIdeaId===idea.id?<div className="cs-idea-database-editor">
               <label className="cs-label">Idea name<input maxLength={80} value={editingSavedIdeaName} onChange={event=>setEditingSavedIdeaName(event.target.value)}/></label>
               <label className="cs-label">Main category<select value={editingSavedIdeaCategory} onChange={event=>setEditingSavedIdeaCategory(event.target.value)}>{IDEA_CAST_CATEGORIES.map(category=><option key={category} value={category}>{category}</option>)}</select></label>
-              <label className="cs-label">Tags / subcategories<input maxLength={300} value={editingSavedIdeaTags} onChange={event=>setEditingSavedIdeaTags(event.target.value)} placeholder="Lesbian couple, mature adults, Bollywood, Japanese"/></label>
+              <label className="cs-label">Tags / subcategories<input maxLength={300} value={editingSavedIdeaTags} onChange={event=>setEditingSavedIdeaTags(event.target.value)} placeholder="Lesbian couple, mature adults, Bollywood, Japanese"/></label><div className="cs-idea-tag-suggestions">{ideaTaxonomy.groups.filter(group=>group.id!=='cast').map(group=><section key={group.id}><strong>{group.name}</strong><div>{group.options.map(option=><button type="button" key={option} aria-pressed={splitIdeaTags(editingSavedIdeaTags).includes(option)} onClick={()=>toggleIdeaTag(editingSavedIdeaTags,setEditingSavedIdeaTags,option)}>{option}</button>)}</div></section>)}</div>
               <label className="cs-label">Full prompt<textarea rows={8} maxLength={12000} value={editingSavedIdeaDescription} onChange={event=>setEditingSavedIdeaDescription(event.target.value)}/></label>
               <div className="cs-inline-actions"><button type="button" disabled={savedIdeaBusy} onClick={()=>saveSavedIdeaLabels(idea)}>{savedIdeaBusy?'Saving…':'Save changes'}</button><button type="button" className="cs-text-button" disabled={savedIdeaBusy} onClick={()=>setEditingSavedIdeaId('')}>Cancel</button></div>
             </div>:<div className="cs-idea-database-summary">
