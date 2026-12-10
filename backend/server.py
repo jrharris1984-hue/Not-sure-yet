@@ -1471,10 +1471,24 @@ async def comfyui_ws_proxy(websocket: WebSocket, client_id: str):
 # ============================================================
 # Saved image ideas
 # ============================================================
+DEFAULT_IMAGE_IDEA_TAXONOMY = {
+    "groups": [
+        {"id": "cast", "name": "Cast", "options": ["Uncategorized", "Solo", "Two people", "Twins", "Three or more"]},
+        {"id": "relationship", "name": "Relationship", "options": ["Friends", "Romantic couple", "Lesbian couple", "Gay couple", "Adult family members"]},
+        {"id": "age", "name": "Adult age group", "options": ["Adult peers", "Mature adults", "Adult age-gap pair", "Adult twins"]},
+        {"id": "style", "name": "Style & heritage", "options": ["Bollywood", "African American", "Japanese"]},
+    ]
+}
+
+
+class ImageIdeaTaxonomyBody(BaseModel):
+    groups: List[Dict[str, Any]] = Field(default_factory=list, max_length=20)
+
+
 class SavedImageIdeaBody(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     description: str = Field(min_length=1, max_length=12000)
-    cast_category: Literal["Uncategorized", "Solo", "Two people", "Twins", "Three or more"] = "Uncategorized"
+    cast_category: str = Field(default="Uncategorized", min_length=1, max_length=80)
     tags: List[str] = Field(default_factory=list, max_length=24)
     scene_overrides: Dict[str, Any] = Field(default_factory=dict)
     workflow_id: str = Field(default="", max_length=120)
@@ -1485,6 +1499,38 @@ class SavedImageIdeaBody(BaseModel):
     negative_prompt: str = Field(default="", max_length=12000)
     seed: Optional[int] = Field(default=None, ge=0, le=2147483646)
     selected_lora: Dict[str, Any] = Field(default_factory=dict)
+
+
+@api.get("/image-idea-taxonomy")
+async def get_image_idea_taxonomy():
+    saved = await db.image_idea_taxonomy.find_one({"key": "default"}, {"_id": 0, "key": 0})
+    return saved or DEFAULT_IMAGE_IDEA_TAXONOMY
+
+
+@api.put("/image-idea-taxonomy")
+async def update_image_idea_taxonomy(body: ImageIdeaTaxonomyBody):
+    groups = []
+    seen_ids = set()
+    for group in body.groups[:20]:
+        group_id = str(group.get("id") or "").strip()[:40]
+        name = str(group.get("name") or "").strip()[:80]
+        if not group_id or not name or group_id in seen_ids:
+            continue
+        seen_ids.add(group_id)
+        options, seen_options = [], set()
+        for raw_option in (group.get("options") or [])[:100]:
+            option = str(raw_option or "").strip()[:100]
+            normalized = option.casefold()
+            if option and normalized not in seen_options:
+                seen_options.add(normalized)
+                options.append(option)
+        groups.append({"id": group_id, "name": name, "options": options})
+    if not groups or not any(group["id"] == "cast" for group in groups):
+        raise HTTPException(400, "A Cast category group is required.")
+    doc = {"key": "default", "groups": groups, "updated_at": now_iso()}
+    await db.image_idea_taxonomy.update_one({"key": "default"}, {"$set": doc}, upsert=True)
+    doc.pop("key", None)
+    return doc
 
 
 @api.get("/image-ideas")
