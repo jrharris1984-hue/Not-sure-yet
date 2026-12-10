@@ -620,7 +620,7 @@ export default function StudioWorkspace() {
               {filteredSavedIdeas.length>SAVED_IDEAS_PAGE_SIZE && <div className="cs-idea-database-pagination"><span>Page {savedIdeasPage+1} · {filteredSavedIdeas.length} ideas</span><div><button type="button" disabled={savedIdeasPage===0} onClick={()=>{setSavedIdeasPage(page=>Math.max(0,page-1));setSelectedSavedIdeaId('');}}>Previous</button><button type="button" disabled={(savedIdeasPage+1)*SAVED_IDEAS_PAGE_SIZE>=filteredSavedIdeas.length} onClick={()=>{setSavedIdeasPage(page=>page+1);setSelectedSavedIdeaId('');}}>Next</button></div></div>}
               {filteredSavedIdeas.length===0 && <p className="cs-note">This folder is empty. Save an idea here or right-click the folder pane to create a folder.</p>}
             </section>
-
+            <aside className="cs-idea-detail-pane" aria-label="Selected saved idea">
               {selectedSavedIdea ? <>
                 <div className="cs-idea-detail-heading"><div><small>IDEA DETAILS</small><h3>{selectedSavedIdea.name}</h3></div><span>{selectedSavedIdea.cast_category || 'Uncategorized'}</span></div>
                 <p className="cs-idea-detail-tags">{selectedSavedIdea.tags?.length?selectedSavedIdea.tags.join(' · '):'No extra labels'}</p>
