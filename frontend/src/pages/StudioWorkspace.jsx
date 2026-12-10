@@ -85,7 +85,7 @@ export default function StudioWorkspace() {
   const [savedIdeas,setSavedIdeas]=useState([]), [savedIdeaState,setSavedIdeaState]=useState('idle');
   const [savedIdeaName,setSavedIdeaName]=useState(''), [savedIdeaBusy,setSavedIdeaBusy]=useState(false);
   const [savedIdeaCategory,setSavedIdeaCategory]=useState('Uncategorized'), [savedIdeaTags,setSavedIdeaTags]=useState('');
-  const [savedIdeaFolderFilter,setSavedIdeaFolderFilter]=useState(''), [savedIdeasPage,setSavedIdeasPage]=useState(0), [selectedSavedIdeaId,setSelectedSavedIdeaId]=useState('');
+  const [savedIdeaFolderFilter,setSavedIdeaFolderFilter]=useState(''), [savedIdeasPage,setSavedIdeasPage]=useState(0), [selectedSavedIdeaId,setSelectedSavedIdeaId]=useState(''); const [ideaFolderMenu,setIdeaFolderMenu]=useState(null);
   const [editingSavedIdeaId,setEditingSavedIdeaId]=useState(''), [editingSavedIdeaCategory,setEditingSavedIdeaCategory]=useState(''), [editingSavedIdeaTags,setEditingSavedIdeaTags]=useState('');
   const [editingSavedIdeaName,setEditingSavedIdeaName]=useState(''), [editingSavedIdeaDescription,setEditingSavedIdeaDescription]=useState('');
   const [editingSavedPromptId,setEditingSavedPromptId]=useState(''), [savedIdeaChangeRequest,setSavedIdeaChangeRequest]=useState('');
@@ -308,6 +308,20 @@ export default function StudioWorkspace() {
     open({type:'saved_ideas',title:'Saved image ideas'});
     setQuery('');setSavedIdeaFolderFilter('');setSavedIdeasPage(0);setSelectedSavedIdeaId('');setEditingSavedIdeaId('');setEditingSavedPromptId('');setShowIdeaTaxonomy(false);
     void loadSavedIdeas();void loadIdeaTaxonomy();
+  }
+  async function createIdeaFolder() {
+    const name=window.prompt('Name this folder');
+    const folder=name?.trim();
+    if(!folder)return;
+    if(ideaCastCategories.some(value=>value.toLowerCase()===folder.toLowerCase())){setError('A folder with that name already exists.');return;}
+    const groups=(ideaTaxonomy.groups || []).map(group=>group.id==='cast'?{...group,options:[...(group.options || []),folder]}:group);
+    setIdeaTaxonomyBusy(true);setError('');
+    try {
+      const saved=await endpoints.saveImageIdeaTaxonomy({groups});
+      setIdeaTaxonomy(saved);setIdeaTaxonomyDraft(saved);
+      setSavedIdeaFolderFilter('cast::'+folder);setSavedIdeasPage(0);setSelectedSavedIdeaId('');
+    } catch(error) {setError(error?.response?.data?.detail || error.message || 'Could not create this folder.');}
+    finally {setIdeaTaxonomyBusy(false);}
   }
   function openSaveIdea() {
     const firstLine=description.trim().split(/[\r\n.!?]/).find(part=>part.trim()) || '';
@@ -572,7 +586,7 @@ export default function StudioWorkspace() {
         <div className="cs-idea-database-toolbar">
           <label className="cs-label">Search ideas<input type="search" value={query} onChange={event=>{setQuery(event.target.value);setSavedIdeasPage(0);}} placeholder="Search names, prompts, and labels…"/></label>
           <span className="cs-idea-total-count">{filteredSavedIdeas.length} idea{filteredSavedIdeas.length===1?'':'s'}</span>
-          <button type="button" className="cs-idea-manage-categories" onClick={openIdeaCategoryManager}>{showIdeaTaxonomy?'Back to ideas':'Manage folders'}</button>
+          <button type="button" className="cs-idea-new-folder" disabled={ideaTaxonomyBusy} onClick={createIdeaFolder}>＋ New folder</button><button type="button" className="cs-idea-manage-categories" onClick={openIdeaCategoryManager}>Folder settings</button>
         </div>
         {showIdeaTaxonomy ? <section className="cs-idea-category-manager" aria-label="Manage saved idea folders">
           <div className="cs-idea-category-manager-heading"><div><h3>Manage folders and labels</h3><p>Edit the options that appear in the folder list. Cast folders organize each idea by its main people count; other folders match its labels.</p></div><button type="button" disabled={ideaTaxonomyBusy} onClick={()=>setShowIdeaTaxonomy(false)}>Back to ideas</button></div>
@@ -585,24 +599,28 @@ export default function StudioWorkspace() {
           <button type="button" className="cs-idea-add-group" onClick={()=>setIdeaTaxonomyDraft(current=>({...current,groups:[...current.groups,{id:'custom-'+Date.now(),name:'New folder group',options:['New folder']}]}))}>Add folder group</button></div>
           <div className="cs-inline-actions"><button type="button" disabled={ideaTaxonomyBusy} onClick={saveIdeaTaxonomy}>{ideaTaxonomyBusy?'Saving…':'Save folders'}</button><button type="button" className="cs-text-button" disabled={ideaTaxonomyBusy} onClick={()=>setShowIdeaTaxonomy(false)}>Cancel</button></div>
         </section> : savedIdeaState==='loading'?<p role="status">Loading saved ideas…</p>:savedIdeaState==='error'?<p role="alert">Could not load saved ideas. <button type="button" onClick={loadSavedIdeas}>Try again</button></p>:<div className="cs-idea-explorer">
-          <aside className="cs-idea-folder-sidebar" aria-label="Idea folders">
+          <aside className="cs-idea-folder-sidebar" aria-label="Idea folders" onContextMenu={event=>{event.preventDefault();setIdeaFolderMenu({x:event.clientX,y:event.clientY});}}>
             <button type="button" className={'cs-idea-folder-item cs-idea-all-folder '+(!savedIdeaFolderFilter?'is-active':'')} onClick={()=>{setSavedIdeaFolderFilter('');setSavedIdeasPage(0);setSelectedSavedIdeaId('');}}><span>All ideas</span><small>{savedIdeas.length}</small></button>
-            {ideaTaxonomy.groups.map(group=><details key={group.id} open className="cs-idea-folder-group">
-              <summary><span className="cs-idea-folder-glyph">▰</span>{group.name}</summary>
-              {group.options.map(option=>{const key=group.id+'::'+option;const count=savedIdeas.filter(idea=>group.id==='cast'?(idea.cast_category || 'Uncategorized')===option:(idea.tags || []).includes(option)).length;return <button type="button" key={key} className={'cs-idea-folder-item '+(savedIdeaFolderFilter===key?'is-active':'')} onClick={()=>{setSavedIdeaFolderFilter(key);setSavedIdeasPage(0);setSelectedSavedIdeaId('');}}><span>{option}</span><small>{count}</small></button>;})}
-            </details>)}
+            <div className="cs-idea-folder-group"><p className="cs-idea-folder-section-title">Folders <small>Right-click here to add one</small></p>
+              {ideaCastCategories.map(option=>{const key='cast::'+option;const count=savedIdeas.filter(idea=>(idea.cast_category || 'Uncategorized')===option).length;return <button type="button" key={key} className={'cs-idea-folder-item '+(savedIdeaFolderFilter===key?'is-active':'')} onClick={()=>{setSavedIdeaFolderFilter(key);setSavedIdeasPage(0);setSelectedSavedIdeaId('');}}><span>▰ {option}</span><small>{count}</small></button>;})}
+            </div>
+            {ideaFolderMenu && <div className="cs-idea-context-menu" style={{left:ideaFolderMenu.x,top:ideaFolderMenu.y}} onClick={event=>event.stopPropagation()}><button type="button" onClick={()=>{setIdeaFolderMenu(null);void createIdeaFolder();}}>＋ New folder</button></div>}
           </aside>
           <div className="cs-idea-explorer-main">
-            <section className="cs-idea-file-list" aria-label="Saved ideas">
-              <div className="cs-idea-file-list-heading"><span>Idea</span><span>People · labels</span></div>
-              {visibleSavedIdeas.map(idea=><button type="button" key={idea.id} aria-pressed={selectedSavedIdea?.id===idea.id} className={'cs-idea-file-row '+(selectedSavedIdea?.id===idea.id?'is-selected':'')} onClick={()=>setSelectedSavedIdeaId(idea.id)}>
-                <span className="cs-idea-file-name"><span className="cs-idea-file-glyph">▤</span><strong>{idea.name}</strong></span>
-                <span className="cs-idea-file-labels">{idea.cast_category || 'Uncategorized'}{idea.tags?.length?' · '+idea.tags.join(', '):''}</span>
-              </button>)}
+            <section className="cs-idea-file-list" aria-label="Saved scenarios">
+              <div className="cs-idea-file-list-heading cs-idea-sheet-row" role="row"><span role="columnheader">Scenario name</span><span role="columnheader">Folder</span><span role="columnheader">Labels</span><span role="columnheader">Prompt preview</span></div>
+              <div className="cs-idea-sheet-body" role="rowgroup">
+                {visibleSavedIdeas.map(idea=><div role="row" tabIndex={0} key={idea.id} aria-selected={selectedSavedIdea?.id===idea.id} className={'cs-idea-file-row cs-idea-sheet-row '+(selectedSavedIdea?.id===idea.id?'is-selected':'')} onClick={()=>setSelectedSavedIdeaId(idea.id)} onKeyDown={event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();setSelectedSavedIdeaId(idea.id);}}}>
+                  <span role="cell" className="cs-idea-file-name"><strong>{idea.name}</strong></span>
+                  <span role="cell" className="cs-idea-sheet-folder">{idea.cast_category || 'Uncategorized'}</span>
+                  <span role="cell" className="cs-idea-sheet-labels">{idea.tags?.length?idea.tags.join(', '):'—'}</span>
+                  <span role="cell" className="cs-idea-sheet-prompt">{idea.description}</span>
+                </div>)}
+              </div>
               {filteredSavedIdeas.length>SAVED_IDEAS_PAGE_SIZE && <div className="cs-idea-database-pagination"><span>Page {savedIdeasPage+1} · {filteredSavedIdeas.length} ideas</span><div><button type="button" disabled={savedIdeasPage===0} onClick={()=>{setSavedIdeasPage(page=>Math.max(0,page-1));setSelectedSavedIdeaId('');}}>Previous</button><button type="button" disabled={(savedIdeasPage+1)*SAVED_IDEAS_PAGE_SIZE>=filteredSavedIdeas.length} onClick={()=>{setSavedIdeasPage(page=>page+1);setSelectedSavedIdeaId('');}}>Next</button></div></div>}
-              {filteredSavedIdeas.length===0 && <p className="cs-note">This folder is empty. Save an idea with this category or label to see it here.</p>}
+              {filteredSavedIdeas.length===0 && <p className="cs-note">This folder is empty. Save an idea here or right-click the folder pane to create a folder.</p>}
             </section>
-            <aside className="cs-idea-detail-pane" aria-label="Selected saved idea">
+
               {selectedSavedIdea ? <>
                 <div className="cs-idea-detail-heading"><div><small>IDEA DETAILS</small><h3>{selectedSavedIdea.name}</h3></div><span>{selectedSavedIdea.cast_category || 'Uncategorized'}</span></div>
                 <p className="cs-idea-detail-tags">{selectedSavedIdea.tags?.length?selectedSavedIdea.tags.join(' · '):'No extra labels'}</p>
