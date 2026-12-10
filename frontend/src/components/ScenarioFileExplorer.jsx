@@ -1,0 +1,111 @@
+import {useEffect,useMemo,useState} from 'react';
+import {endpoints} from '@/lib/api';
+
+function parentOf(folder){return folder?.parent_id || '';}
+function getFolderPath(folders,id){
+  const parts=[];let current=folders.find(folder=>folder.id===id);let guard=0;
+  while(current&&guard++<30){parts.unshift(current.name);current=folders.find(folder=>folder.id===current.parent_id);}
+  return parts.join(' / ') || 'My scenarios';
+}
+
+export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChange=()=>{},onLoadIdea=()=>{},onClose=()=>{}}){
+  const [folders,setFolders]=useState([]),[ideas,setIdeas]=useState(initialIdeas),[currentFolderId,setCurrentFolderId]=useState('');
+  const [selectedId,setSelectedId]=useState(''),[editor,setEditor]=useState(null),[query,setQuery]=useState('');
+  const [context,setContext]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
+  useEffect(()=>{setIdeas(initialIdeas);},[initialIdeas]);
+  useEffect(()=>{let active=true;endpoints.listImageIdeaFolders().then(result=>{if(active)setFolders(result||[]);}).catch(e=>{if(active)setError(e?.response?.data?.detail||e.message||'Could not load folders.');});return()=>{active=false;};},[]);
+  const children=useMemo(()=>folders.filter(folder=>parentOf(folder)===currentFolderId),[folders,currentFolderId]);
+  const files=useMemo(()=>ideas.filter(idea=>(idea.folder_id||'')===currentFolderId).filter(idea=>!query||[idea.name,idea.description,...(idea.tags||[])].join(' ').toLowerCase().includes(query.toLowerCase())),[ideas,currentFolderId,query]);
+  const visibleFolders=useMemo(()=>children.filter(folder=>!query||folder.name.toLowerCase().includes(query.toLowerCase())),[children,query]);
+  const currentFolder=folders.find(folder=>folder.id===currentFolderId);
+  const childCount=id=>ideas.filter(idea=>idea.folder_id===id).length+folders.filter(folder=>folder.parent_id===id).length;
+  function saveIdeas(next){setIdeas(next);onIdeasChange(next);}
+  function renderFolder(folder,depth=0){
+    const nested=folders.filter(item=>item.parent_id===folder.id);
+    return <div className="cs-file-tree-node" key={folder.id}>
+      <button type="button" className={'cs-file-tree-item '+(currentFolderId===folder.id?'is-active':'')} style={{'--tree-depth':depth}} onClick={()=>{setCurrentFolderId(folder.id);setSelectedId('');setEditor(null);}} onContextMenu={event=>{event.preventDefault();event.stopPropagation();setContext({x:event.clientX,y:event.clientY,item:{type:'folder',...folder}});}}>
+        <span>📁 {folder.name}</span><small>{childCount(folder.id)}</small>
+      </button>
+      {nested.map(item=>renderFolder(item,depth+1))}
+    </div>;
+  }
+  function openContext(event,item=null){event.preventDefault();event.stopPropagation();setContext({x:event.clientX,y:event.clientY,item});}
+  async function refreshFolders(){const result=await endpoints.listImageIdeaFolders();setFolders(result||[]);}
+  async function newFolder(parentId=currentFolderId){
+    const name=window.prompt('New folder name');if(!name?.trim())return;
+    setBusy(true);setError('');
+    try{const folder=await endpoints.createImageIdeaFolder({name:name.trim(),parent_id:parentId||null});await refreshFolders();setCurrentFolderId(folder.id);setSelectedId(folder.id);}
+    catch(e){setError(e?.response?.data?.detail||e.message||'Could not create folder.');}
+    finally{setBusy(false);setContext(null);}
+  }
+  async function renameFolder(folder){
+    const name=window.prompt('Rename folder',folder.name);if(!name?.trim()||name.trim()===folder.name)return;
+    setBusy(true);setError('');
+    try{await endpoints.renameImageIdeaFolder(folder.id,{name:name.trim()});await refreshFolders();}
+    catch(e){setError(e?.response?.data?.detail||e.message||'Could not rename folder.');}
+    finally{setBusy(false);setContext(null);}
+  }
+  async function deleteFolder(folder){
+    if(!window.confirm('Delete the empty folder “'+folder.name+'”?'))return;
+    setBusy(true);setError('');
+    try{await endpoints.deleteImageIdeaFolder(folder.id);await refreshFolders();if(currentFolderId===folder.id)setCurrentFolderId(parentOf(folder));}
+    catch(e){setError(e?.response?.data?.detail||e.message||'Move its contents before deleting this folder.');}
+    finally{setBusy(false);setContext(null);}
+  }
+  function newScenario(){setEditor({id:'',name:'Untitled scenario',description:'',folder_id:currentFolderId,cast_category:'Uncategorized',tags:[],count:1,shape:'Portrait',scene_name:'Use current scene',negative_prompt:'',selected_lora:{},scene_overrides:{},workflow_id:'',workflow_name:'',seed:null});setSelectedId('');}
+  async function saveScenario(){
+    if(!editor?.name.trim()){setError('Give the scenario a name.');return null;}
+    setBusy(true);setError('');
+    try{
+      const saved=editor.id?await endpoints.updateImageIdea(editor.id,editor):await endpoints.createImageIdea(editor);
+      const next=[saved,...ideas.filter(item=>item.id!==saved.id)];saveIdeas(next);setEditor(saved);setSelectedId(saved.id);return saved;
+    }catch(e){setError(e?.response?.data?.detail||e.message||'Could not save scenario.');return null;}
+    finally{setBusy(false);}
+  }
+  async function renameScenario(idea){
+    const name=window.prompt('Rename scenario file',idea.name);if(!name?.trim()||name.trim()===idea.name)return;
+    setBusy(true);setError('');
+    try{const updated=await endpoints.updateImageIdea(idea.id,{...idea,name:name.trim()});saveIdeas(ideas.map(item=>item.id===updated.id?updated:item));}
+    catch(e){setError(e?.response?.data?.detail||e.message||'Could not rename scenario.');}
+    finally{setBusy(false);setContext(null);}
+  }
+  async function deleteScenario(idea){
+    if(!window.confirm('Delete scenario file “'+idea.name+'”?'))return;
+    setBusy(true);setError('');
+    try{await endpoints.deleteImageIdea(idea.id);saveIdeas(ideas.filter(item=>item.id!==idea.id));if(editor?.id===idea.id)setEditor(null);setSelectedId('');}
+    catch(e){setError(e?.response?.data?.detail||e.message||'Could not delete scenario.');}
+    finally{setBusy(false);setContext(null);}
+  }
+  const selected=ideas.find(idea=>idea.id===selectedId);
+  return <div className="cs-scenario-explorer" onClick={()=>{if(context)setContext(null);}}>
+    <aside className="cs-scenario-tree" onContextMenu={event=>openContext(event,null)}>
+      <div className="cs-file-explorer-title"><strong>Folders</strong><button type="button" disabled={busy} onClick={()=>newFolder('')} title="Create top-level folder">＋</button></div>
+      <button type="button" className={'cs-file-tree-item '+(!currentFolderId?'is-active':'')} onClick={()=>{setCurrentFolderId('');setEditor(null);setSelectedId('');}}><span>🗂️ My scenarios</span><small>{ideas.length}</small></button>
+      {folders.filter(folder=>!folder.parent_id).map(folder=>renderFolder(folder))}
+      <p className="cs-note">Right-click a folder to add a subfolder, rename it, or remove an empty folder.</p>
+    </aside>
+    <section className="cs-scenario-files" onContextMenu={event=>openContext(event,null)}>
+      <header className="cs-file-explorer-toolbar"><div className="cs-file-breadcrumb"><button type="button" onClick={()=>{setCurrentFolderId('');setEditor(null);}}>My scenarios</button>{currentFolderId&&<><span>›</span><span>{getFolderPath(folders,currentFolderId)}</span></>}</div><input type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Search scenario files…"/><button type="button" disabled={busy} onClick={()=>newFolder(currentFolderId)}>＋ Folder</button><button type="button" onClick={newScenario}>＋ Scenario</button></header>
+      {error&&<p className="cs-error" role="alert">{error}</p>}
+      {editor?<div className="cs-scenario-notepad">
+        <div className="cs-notepad-title"><span>📝 Scenario document</span><button type="button" onClick={()=>setEditor(null)}>Close document</button></div>
+        <label>File name<input value={editor.name} maxLength={80} onChange={event=>setEditor({...editor,name:event.target.value})}/></label>
+        <label>Save in<select value={editor.folder_id||''} onChange={event=>setEditor({...editor,folder_id:event.target.value})}><option value="">My scenarios (root)</option>{folders.map(folder=><option key={folder.id} value={folder.id}>{getFolderPath(folders,folder.id)}</option>)}</select></label>
+        <label className="cs-notepad-prompt-label">Scenario prompt<textarea autoFocus value={editor.description||''} maxLength={12000} placeholder="Write the scene you want to recreate…" onChange={event=>setEditor({...editor,description:event.target.value})}/></label>
+        <div className="cs-notepad-actions"><button type="button" disabled={busy} onClick={saveScenario}>{busy?'Saving…':'Save scenario'}</button>{editor.id&&<button type="button" disabled={busy} onClick={()=>onLoadIdea(editor)}>Open in Create</button>}<button type="button" onClick={()=>setEditor(null)}>Cancel</button></div>
+      </div>:<div className="cs-file-listing">
+        <div className="cs-file-listing-heading"><span>Name</span><span>Type</span><span>Modified</span></div>
+        {visibleFolders.map(folder=><button type="button" key={folder.id} className="cs-file-listing-row" onClick={()=>setSelectedId(folder.id)} onDoubleClick={()=>{setCurrentFolderId(folder.id);setSelectedId('');}} onContextMenu={event=>openContext(event,{type:'folder',...folder})}><span>📁 {folder.name}</span><span>Folder</span><span>{childCount(folder.id)} items</span></button>)}
+        {files.map(idea=><button type="button" key={idea.id} className={'cs-file-listing-row '+(selectedId===idea.id?'is-selected':'')} onClick={()=>setSelectedId(idea.id)} onDoubleClick={()=>{setSelectedId(idea.id);setEditor({...idea});}} onContextMenu={event=>openContext(event,{type:'file',...idea})}><span>📄 {idea.name}</span><span>Scenario</span><span>{idea.updated_at?new Date(idea.updated_at).toLocaleDateString():'—'}</span></button>)}
+        {!visibleFolders.length&&!files.length&&<p className="cs-note">This folder is empty. Right-click here to add a folder or scenario.</p>}
+        {selected&&<div className="cs-file-selection-bar"><span>Selected: {selected.name}</span><button type="button" onClick={()=>setEditor({...selected})}>Open / edit</button><button type="button" onClick={()=>onLoadIdea(selected)}>Open in Create</button></div>}
+      </div>}
+    </section>
+    {context&&<div className="cs-file-context-menu" style={{left:context.x,top:context.y}} onClick={event=>event.stopPropagation()}>
+      <button type="button" onClick={()=>newFolder(context.item?.type==='folder'?context.item.id:currentFolderId)}>New folder</button>
+      <button type="button" onClick={newScenario}>New scenario</button>
+      {context.item?.type==='folder'&&<><button type="button" onClick={()=>renameFolder(context.item)}>Rename folder</button><button type="button" onClick={()=>deleteFolder(context.item)}>Delete empty folder</button></>}
+      {context.item?.type==='file'&&<><button type="button" onClick={()=>{setEditor({...context.item});setContext(null);}}>Open</button><button type="button" onClick={()=>renameScenario(context.item)}>Rename</button><button type="button" onClick={()=>deleteScenario(context.item)}>Delete</button></>}
+    </div>}
+  </div>;
+}
