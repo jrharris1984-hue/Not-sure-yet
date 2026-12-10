@@ -12,6 +12,7 @@ export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChang
   const [folders,setFolders]=useState([]),[ideas,setIdeas]=useState(initialIdeas),[currentFolderId,setCurrentFolderId]=useState('');
   const [selectedId,setSelectedId]=useState(''),[editor,setEditor]=useState(null),[query,setQuery]=useState('');
   const [context,setContext]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
+  const [collapsedFolders,setCollapsedFolders]=useState({});
   useEffect(()=>{setIdeas(initialIdeas);},[initialIdeas]);
   useEffect(()=>{let active=true;endpoints.listImageIdeaFolders().then(result=>{if(active)setFolders(result||[]);}).catch(e=>{if(active)setError(e?.response?.data?.detail||e.message||'Could not load folders.');});return()=>{active=false;};},[]);
   const children=useMemo(()=>folders.filter(folder=>parentOf(folder)===currentFolderId),[folders,currentFolderId]);
@@ -21,12 +22,15 @@ export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChang
   const childCount=id=>ideas.filter(idea=>idea.folder_id===id).length+folders.filter(folder=>folder.parent_id===id).length;
   function saveIdeas(next){setIdeas(next);onIdeasChange(next);}
   function renderFolder(folder,depth=0){
-    const nested=folders.filter(item=>item.parent_id===folder.id);
+    const nested=folders.filter(item=>item.parent_id===folder.id),collapsed=!!collapsedFolders[folder.id];
     return <div className="cs-file-tree-node" key={folder.id}>
-      <button type="button" className={'cs-file-tree-item '+(currentFolderId===folder.id?'is-active':'')} style={{'--tree-depth':depth}} onClick={()=>{setCurrentFolderId(folder.id);setSelectedId('');setEditor(null);}} onContextMenu={event=>{event.preventDefault();event.stopPropagation();setContext({x:event.clientX,y:event.clientY,item:{type:'folder',...folder}});}}>
-        <span>📁 {folder.name}</span><small>{childCount(folder.id)}</small>
-      </button>
-      {nested.map(item=>renderFolder(item,depth+1))}
+      <div className="cs-file-tree-line" style={{'--tree-depth':depth}}>
+        {nested.length>0?<button type="button" className="cs-file-tree-toggle" aria-label={collapsed?'Expand folder':'Collapse folder'} onClick={()=>setCollapsedFolders(current=>({...current,[folder.id]:!current[folder.id]}))}>{collapsed?'›':'⌄'}</button>:<span className="cs-file-tree-spacer"/>}
+        <button type="button" className={'cs-file-tree-item '+(currentFolderId===folder.id?'is-active':'')} onClick={()=>{setCurrentFolderId(folder.id);setSelectedId('');setEditor(null);}} onContextMenu={event=>{event.preventDefault();event.stopPropagation();setContext({x:event.clientX,y:event.clientY,item:{type:'folder',...folder}});}}>
+          <span>📁 {folder.name}</span><small>{childCount(folder.id)}</small>
+        </button>
+      </div>
+      {!collapsed&&nested.map(item=>renderFolder(item,depth+1))}
     </div>;
   }
   function openContext(event,item=null){event.preventDefault();event.stopPropagation();setContext({x:event.clientX,y:event.clientY,item});}
