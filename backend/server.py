@@ -6044,6 +6044,11 @@ class VeniceSavedIdeaEditBody(BaseModel):
     change_request: str = Field(min_length=1, max_length=3000)
     workflow_name: str = Field(default="", max_length=200)
 
+class VenicePoseVariationBody(BaseModel):
+    idea: str = Field(min_length=1, max_length=12000)
+    count: Literal[5, 10, 15] = 5
+    workflow_name: str = Field(default="", max_length=200)
+
 
 class StudioAssistantTurn(BaseModel):
     role: Literal["user", "assistant"]
@@ -6271,6 +6276,63 @@ async def ai_edit_saved_image_idea_venice(body: VeniceSavedIdeaEditBody):
     if not candidate or len(candidate) > 12000:
         raise HTTPException(502, "Venice did not return a usable revised prompt. Try again.")
     return {"positive": candidate}
+
+
+@api.post("/ai/pose-variations-venice")
+async def ai_pose_variations_venice(body: VenicePoseVariationBody):
+    """Create a controlled set of pose-only prompt variations from one saved scenario."""
+    idea=body.idea.strip()
+    if not idea:
+        raise HTTPException(400, "Provide a scenario prompt first.")
+    settings=await get_settings()
+    api_key=os.environ.get("VENICE_API_KEY", "").strip() or settings.openrouter_api_key.strip()
+    if not api_key:
+        raise HTTPException(400, "Venice API key is not configured. Add VENICE_API_KEY to backend/.env or save the Venice key in Settings → AI Assist.")
+    model=os.environ.get("VENICE_MODEL", "venice-uncensored").strip() or "venice-uncensored"
+    system=(
+        "You are creating pose variations for a text-to-image batch. Preserve the supplied scene prompt and all "
+        "details except the subject's pose and the camera framing needed to show that pose. Keep the same people, "
+        "identity, count, names, adult ages, heritage, relationships, outfit, action, setting, lighting, mood, "
+        "style, workflow, and model intent. Do not add, remove, or rename people. Every variation must describe a "
+        "clearly different, physically plausible pose. Keep the subject and scene recognizable across the set. "
+        "Return JSON only with one key named variants containing exactly the requested number of objects. Each "
+        "object must have string keys pose and positive. positive must be the complete revised prompt, preserving "
+        "all scene details and changing only pose and pose-related framing. Do not include markdown or commentary."
+    )
+    payload={
+        "model":model,
+        "messages":[
+            {"role":"system","content":system},
+            {"role":"user","content":f"WORKFLOW: {body.workflow_name or 'Text to image'}\nREQUESTED VARIATION COUNT: {body.count}\nBASE SCENARIO (preserve all non-pose details):\n{idea}"},
+        ],
+        "temperature":0.55,
+        "response_format":{"type":"json_object"},
+    }
+    try:
+        async with httpx.AsyncClient(timeout=150.0) as client:
+            response=await client.post("https://api.venice.ai/api/v1/chat/completions",headers={"Authorization":f"Bearer {api_key}","Content-Type":"application/json"},json=payload)
+            response.raise_for_status()
+        result=extract_json(response.json()["choices"][0]["message"]["content"])
+    except httpx.HTTPStatusError as exc:
+        raise HTTPException(502,f"Venice pose planning failed: HTTP {exc.response.status_code}.") from exc
+    except (httpx.HTTPError,KeyError,IndexError,TypeError,ValueError) as exc:
+        raise HTTPException(502,f"Venice did not return usable pose variations: {exc}") from exc
+    raw=result.get("variants") if isinstance(result,dict) else None
+    if not isinstance(raw,list) or len(raw)!=body.count:
+        raise HTTPException(502,f"Venice returned an incomplete pose batch. Expected {body.count} variations; try again.")
+    variants=[]
+    seen=set()
+    for item in raw:
+        if not isinstance(item,dict):
+            raise HTTPException(502,"Venice returned an invalid pose variation. Try again.")
+        pose=str(item.get("pose") or "").strip()
+        positive=str(item.get("positive") or "").strip()
+        normalized=pose.casefold()
+        if not pose or not positive or len(positive)>12000 or normalized in seen:
+            raise HTTPException(502,"Venice returned an incomplete or repeated pose variation. Try again.")
+        seen.add(normalized)
+        variants.append({"pose":pose,"positive":positive})
+    return {"variants":variants,"workflow_name":body.workflow_name}
 
 
 @api.post("/ai/studio-assistant")
