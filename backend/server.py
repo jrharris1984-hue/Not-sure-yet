@@ -1525,8 +1525,11 @@ async def update_image_idea_taxonomy(body: ImageIdeaTaxonomyBody):
                 seen_options.add(normalized)
                 options.append(option)
         groups.append({"id": group_id, "name": name, "options": options})
-    if not groups or not any(group["id"] == "cast" for group in groups):
+    cast_group = next((group for group in groups if group["id"] == "cast"), None)
+    if not cast_group:
         raise HTTPException(400, "A Cast category group is required.")
+    if not any(option.casefold() == "uncategorized" for option in cast_group["options"]):
+        raise HTTPException(400, 'Keep the "Uncategorized" option in the Cast group.')
     doc = {"key": "default", "groups": groups, "updated_at": now_iso()}
     await db.image_idea_taxonomy.update_one({"key": "default"}, {"$set": doc}, upsert=True)
     doc.pop("key", None)
