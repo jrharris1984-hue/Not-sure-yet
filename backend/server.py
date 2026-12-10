@@ -1630,10 +1630,7 @@ async def create_image_idea(body: SavedImageIdeaBody):
     await ensure_image_idea_folders()
     now = now_iso()
     doc = {"id": new_id(), **body.model_dump(), "created_at": now, "updated_at": now}
-    if not doc.get("folder_id"):
-        legacy = await db.image_idea_folders.find_one({"name": body.cast_category}, {"_id": 0})
-        doc["folder_id"] = (legacy or {}).get("id", "")
-    elif not await db.image_idea_folders.find_one({"id": doc["folder_id"]}):
+    if doc.get("folder_id") and not await db.image_idea_folders.find_one({"id": doc["folder_id"]}):
         raise HTTPException(404, "Scenario folder not found.")
     await db.image_ideas.insert_one(doc)
     doc.pop("_id", None)
