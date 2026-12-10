@@ -89,6 +89,7 @@ export default function StudioWorkspace() {
   const [error,setError]=useState(''), [selectedOutput,setSelectedOutput]=useState(initialDraft?.selectedOutput || '');
   const [ideaAssistant,setIdeaAssistant]=useState({busy:false,suggestion:null,error:''});
   const [veniceChangeRequest,setVeniceChangeRequest]=useState('');
+  const [poseVariationCount,setPoseVariationCount]=useState(5),[poseVariationBusy,setPoseVariationBusy]=useState(false),[poseVariationError,setPoseVariationError]=useState(''),[poseVariationPlan,setPoseVariationPlan]=useState(null),[poseVariationNotice,setPoseVariationNotice]=useState('');
   const [savedIdeas,setSavedIdeas]=useState([]), [savedIdeaState,setSavedIdeaState]=useState('idle');
   const [savedIdeaName,setSavedIdeaName]=useState(''), [savedIdeaBusy,setSavedIdeaBusy]=useState(false);
   const [savedIdeaCategory,setSavedIdeaCategory]=useState('Uncategorized'), [savedIdeaTags,setSavedIdeaTags]=useState(''); const [ideaFolders,setIdeaFolders]=useState([]), [savedIdeaFolderId,setSavedIdeaFolderId]=useState('');
@@ -248,6 +249,27 @@ export default function StudioWorkspace() {
     } catch(error) {
       if(mounted.current)setIdeaAssistant({busy:false,suggestion:null,error:error?.response?.data?.detail || error.message || 'Venice could not revise this scenario.'});
     }
+  }
+  async function preparePoseVariations(){
+    const source=description.trim();
+    if(!source){setPoseVariationError('Write or load a scenario first.');return;}
+    setPoseVariationBusy(true);setPoseVariationError('');setPoseVariationNotice('');setPoseVariationPlan(null);
+    try{
+      const result=await endpoints.aiPoseVariationsVenice(source,poseVariationCount,generation.workflow?.name||'Text to image');
+      const variants=Array.isArray(result?.variants)?result.variants:[];
+      if(variants.length!==poseVariationCount)throw new Error('Venice returned an incomplete pose set. Try again.');
+      setPoseVariationPlan({source,workflowId:generation.workflow?.id||'',variants:variants.map((item,index)=>({...item,id:index}))});
+    }catch(error){setPoseVariationError(error?.response?.data?.detail||error.message||'Venice could not plan pose variations.');}
+    finally{setPoseVariationBusy(false);}
+  }
+  function queuePoseVariations(){
+    if(!poseVariationPlan)return;
+    if(poseVariationPlan.source!==description.trim()){setPoseVariationError('The scenario changed after planning. Rebuild the pose set first.');return;}
+    if(poseVariationPlan.workflowId!==(generation.workflow?.id||'')){setPoseVariationError('The selected workflow changed. Rebuild the pose set for this workflow.');return;}
+    const prompts=poseVariationPlan.variants.map(item=>String(item.positive||'').trim()).filter(Boolean);
+    if(prompts.length!==poseVariationCount){setPoseVariationError('Each pose needs a prompt before it can be queued.');return;}
+    const added=generation.queuePromptBatch(prompts);
+    if(added){setPoseVariationNotice(`Queued ${prompts.length} pose variations with the selected workflow.`);setPoseVariationPlan(null);setPoseVariationError('');}
   }
   async function editOriginalImage() {
     const sourceRenderId=location.state?.sourceRenderId;
@@ -537,6 +559,18 @@ export default function StudioWorkspace() {
             {ideaAssistant.suggestion.source!==(ideaAssistant.suggestion.mode==='image'?instruction:description).trim() && <p className="cs-note" role="status">Your text changed after this suggestion. Ask the selected assistant again to refresh it.</p>}
             <div className="cs-inline-actions"><button type="button" disabled={ideaAssistant.suggestion.source!==(ideaAssistant.suggestion.mode==='image'?instruction:description).trim() || !ideaAssistant.suggestion.positive.trim()} onClick={applyImprovedIdea}>{ideaAssistant.suggestion.mode==='image'?'Use improved edit':ideaAssistant.suggestion.revision?'Use revised scenario':'Use improved idea'}</button><button type="button" className="cs-text-button" onClick={()=>setIdeaAssistant({busy:false,suggestion:null,error:''})}>Discard</button></div>
           </div>}
+          {mode==='describe' && <section className="cs-pose-variation-panel">
+            <div><strong>Pose variations with Venice</strong><p>Keep the scenario and selected workflow. Venice changes the pose direction for each image; review the set before queueing.</p></div>
+            <label className="cs-label">Number of images<select value={poseVariationCount} onChange={event=>{setPoseVariationCount(Number(event.target.value));setPoseVariationPlan(null);setPoseVariationError('');}}><option value={5}>5 images</option><option value={10}>10 images</option><option value={15}>15 images</option></select></label>
+            <button type="button" disabled={locked||poseVariationBusy||!description.trim()} onClick={preparePoseVariations}>{poseVariationBusy?'Planning poses with Venice…':'Create pose set with Venice'}</button>
+            {poseVariationError&&<p className="cs-error" role="alert">{poseVariationError}</p>}
+            {poseVariationNotice&&<p className="cs-note" role="status">{poseVariationNotice}</p>}
+            {poseVariationPlan&&<div className="cs-pose-variation-review">
+              <strong>Review {poseVariationPlan.variants.length} prompts</strong>
+              {poseVariationPlan.variants.map((item,index)=><details key={item.id}><summary>{String(index+1).padStart(2,'0')} · {item.pose}</summary><textarea rows={4} value={item.positive} onChange={event=>setPoseVariationPlan(current=>({...current,variants:current.variants.map((variant,i)=>i===index?{...variant,positive:event.target.value}:variant)}))}/></details>)}
+              <div className="cs-inline-actions"><button type="button" disabled={locked||poseVariationBusy||poseVariationPlan.source!==description.trim()||poseVariationPlan.workflowId!==(generation.workflow?.id||'')} onClick={queuePoseVariations}>Queue {poseVariationPlan.variants.length} images</button><button type="button" className="cs-text-button" onClick={()=>setPoseVariationPlan(null)}>Discard set</button></div>
+            </div>}
+          </section>}
         </section>}
         <CreativeInspirationPanel mode={mode==='image'?'edit':'image'} value={mode==='image'?instruction:description} disabled={locked} onChange={value=>mode==='image'?setInstruction(value):setDescription(value)}/>
         <p className="cs-note">{mode==='image'?'Describe exactly what should change. For body or wardrobe edits, name the feature and preserve pose and framing. Face consistency varies by workflow.':'Your words go to the selected workflow. Scene choices can add a coordinated setting.'}</p>
