@@ -298,3 +298,6 @@
 .cs-file-tree-more{width:28px;height:28px;flex:none;border:0;border-radius:6px;background:transparent;color:var(--cs-muted);font-size:17px;cursor:pointer}
 .cs-file-tree-more:hover{background:#ffffff12;color:#fff}
 @media(max-width:760px){.cs-file-context-menu{left:12px!important;right:12px;top:auto!important;bottom:calc(12px + env(safe-area-inset-bottom));padding:8px}.cs-file-context-menu button{min-height:44px;font-size:14px}.cs-file-tree-more{width:36px;height:36px}.cs-file-selection-bar button{min-height:40px}}
+
+.cs-venice-change-label{width:100%;flex-basis:100%}
+.cs-venice-change-label textarea{min-height:58px;resize:vertical}
