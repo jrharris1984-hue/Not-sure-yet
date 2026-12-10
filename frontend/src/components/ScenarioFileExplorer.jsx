@@ -85,7 +85,7 @@ export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChang
       <p className="cs-note">Right-click a folder to add a subfolder, rename it, or remove an empty folder.</p>
     </aside>
     <section className="cs-scenario-files" onContextMenu={event=>openContext(event,null)}>
-      <header className="cs-file-explorer-toolbar"><div className="cs-file-breadcrumb"><button type="button" onClick={()=>{setCurrentFolderId('');setEditor(null);}}>My scenarios</button>{currentFolderId&&<><span>›</span><span>{getFolderPath(folders,currentFolderId)}</span></>}</div><input type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Search scenario files…"/><button type="button" disabled={busy} onClick={()=>newFolder(currentFolderId)}>＋ Folder</button><button type="button" onClick={newScenario}>＋ Scenario</button></header>
+      <header className="cs-file-explorer-toolbar"><div className="cs-file-breadcrumb"><button type="button" onClick={()=>{setCurrentFolderId('');setEditor(null);}}>My scenarios</button>{currentFolderId&&<><span>›</span><span>{getFolderPath(folders,currentFolderId)}</span></>}</div><input type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Search scenario files…"/><button type="button" disabled={busy} onClick={()=>newFolder(currentFolderId)}>＋ Folder</button><button type="button" onClick={newScenario}>＋ Scenario</button><button type="button" onClick={onClose}>Close</button></header>
       {error&&<p className="cs-error" role="alert">{error}</p>}
       {editor?<div className="cs-scenario-notepad">
         <div className="cs-notepad-title"><span>📝 Scenario document</span><button type="button" onClick={()=>setEditor(null)}>Close document</button></div>
