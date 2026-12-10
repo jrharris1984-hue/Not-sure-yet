@@ -159,6 +159,8 @@ export const endpoints = {
     api.post("/ai/improve-image-idea-ollama", {idea, workflow_name:workflowName}, {timeout:130000}).then(r => r.data),
   aiImproveImageIdeaVenice: (idea, workflowName = "") =>
     api.post("/ai/improve-image-idea-venice", {idea, workflow_name:workflowName}, {timeout:100000}).then(r => r.data),
+  aiEditSavedImageIdeaVenice: (idea, changeRequest, workflowName = "") =>
+    api.post("/ai/edit-saved-image-idea-venice", {idea, change_request:changeRequest, workflow_name:workflowName}, {timeout:100000}).then(r => r.data),
   aiStudioAssistant: (body) => api.post("/ai/studio-assistant", body, {timeout:130000}).then(r => r.data),
   aiPromptLibrary: (body) => api.post("/ai/prompt-library", body, {timeout:600000}).then(r => r.data),
   aiFreeform: (text) => api.post("/ai/freeform", { text }).then((r) => r.data),
