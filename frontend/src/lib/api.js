@@ -80,6 +80,8 @@ export const endpoints = {
   comfyHealth: () => api.get("/comfyui/health").then((r) => r.data),
   comfyResources: () => api.get("/comfyui/resources").then((r) => r.data),
   listCharacters: (params = {}) => api.get("/characters", { params }).then((r) => r.data),
+  getImageIdeaTaxonomy: () => api.get("/image-idea-taxonomy").then((r) => r.data),
+  saveImageIdeaTaxonomy: (body) => api.put("/image-idea-taxonomy", body).then((r) => r.data),
   listImageIdeas: () => api.get("/image-ideas").then((r) => r.data),
   createImageIdea: (body) => api.post("/image-ideas", body).then((r) => r.data),
   updateImageIdea: (id, body) => api.put(`/image-ideas/${id}`, body).then((r) => r.data),
