@@ -88,6 +88,7 @@ export default function StudioWorkspace() {
   const [characters,setCharacters]=useState([]), [libraryState,setLibraryState]=useState('');
   const [error,setError]=useState(''), [selectedOutput,setSelectedOutput]=useState(initialDraft?.selectedOutput || '');
   const [ideaAssistant,setIdeaAssistant]=useState({busy:false,suggestion:null,error:''});
+  const [veniceChangeRequest,setVeniceChangeRequest]=useState('');
   const [savedIdeas,setSavedIdeas]=useState([]), [savedIdeaState,setSavedIdeaState]=useState('idle');
   const [savedIdeaName,setSavedIdeaName]=useState(''), [savedIdeaBusy,setSavedIdeaBusy]=useState(false);
   const [savedIdeaCategory,setSavedIdeaCategory]=useState('Uncategorized'), [savedIdeaTags,setSavedIdeaTags]=useState(''); const [ideaFolders,setIdeaFolders]=useState([]), [savedIdeaFolderId,setSavedIdeaFolderId]=useState('');
@@ -232,6 +233,20 @@ export default function StudioWorkspace() {
       if(mounted.current)setIdeaAssistant({busy:false,suggestion:null,error:error?.response?.data?.detail || error.message || `${provider==='venice'?'Venice':'Ollama'} could not improve this prompt.`});
     } finally {
       if(mounted.current)setIdeaAssistant(current=>({...current,busy:false}));
+    }
+  }
+  async function reviseImageIdeaWithVenice() {
+    const source=description.trim(),changeRequest=veniceChangeRequest.trim();
+    if(!source){setIdeaAssistant({busy:false,suggestion:null,error:'Write or load a scenario first, then describe the change.'});return;}
+    if(!changeRequest){setIdeaAssistant({busy:false,suggestion:null,error:'Describe the small change you want Venice to make.'});return;}
+    setIdeaAssistant({busy:true,suggestion:null,error:'',provider:'venice'});
+    try {
+      const result=await endpoints.aiEditSavedImageIdeaVenice(source,changeRequest,generation.workflow?.name || 'Text to image');
+      const positive=String(result?.positive || '').trim();
+      if(!positive)throw new Error('Venice returned an empty revision.');
+      if(mounted.current)setIdeaAssistant({busy:false,suggestion:{positive,source,mode:'describe',provider:'venice',revision:true},error:''});
+    } catch(error) {
+      if(mounted.current)setIdeaAssistant({busy:false,suggestion:null,error:error?.response?.data?.detail || error.message || 'Venice could not revise this scenario.'});
     }
   }
   async function editOriginalImage() {
@@ -501,14 +516,18 @@ export default function StudioWorkspace() {
           {exactImageRecipe && <button type="button" onClick={editOriginalImage} disabled={openingEdit || locked}>{openingEdit?'Preparing original…':'Edit this original image'}</button>}
         </div>}
         {['describe','image'].includes(mode) && <section className="cs-ai-idea" aria-label={mode==='image'?'Improve image edit with Ollama':'Improve image idea with Ollama'}>
-          <div><strong>{mode==='image'?'Need help shaping the edit?':'Need help shaping the idea?'}</strong><p className="cs-note">{mode==='image'?'Ollama can make your edit instruction clearer while preserving the source details you did not ask to change. Review it before applying.':'Venice can turn your rough idea into a structured scene prompt. Review the wording before applying; it won’t start a render.'}</p></div>
+          <div><strong>{mode==='image'?'Need help shaping the edit?':'Need help shaping the idea?'}</strong><p className="cs-note">{mode==='image'?'Ollama can make your edit instruction clearer while preserving the source details you did not ask to change. Review it before applying.':'Venice can structure a rough idea or make a requested change to an existing scenario. Review the result before using it; it won’t start a render.'}</p></div>
           <div className="cs-inline-actions">
             {generation.settings?.ai_provider==='ollama' && <button type="button" disabled={ideaAssistant.busy || locked} onClick={()=>improveImageIdea('ollama')}>
               {ideaAssistant.busy && ideaAssistant.provider==='ollama'?'Improving…':mode==='image'?'Improve edit with Ollama':'Improve idea with Ollama'}
             </button>}
-            {mode==='describe' && <button type="button" disabled={ideaAssistant.busy || locked} onClick={()=>improveImageIdea('venice')}>
-              {ideaAssistant.busy && ideaAssistant.provider==='venice'?'Structuring…':'Structure idea with Venice'}
-            </button>}
+            {mode==='describe' && <>
+              <label className="cs-label cs-venice-change-label">Small changes for Venice<textarea rows={2} maxLength={3000} value={veniceChangeRequest} onChange={event=>setVeniceChangeRequest(event.target.value)} placeholder="Change her outfit to a red sari; keep the same people, pose, and lighting."/></label>
+              <button type="button" disabled={ideaAssistant.busy || locked || !description.trim()} onClick={reviseImageIdeaWithVenice}>{ideaAssistant.busy && ideaAssistant.provider==='venice'&&ideaAssistant.suggestion?.revision?'Revising…':'Revise scenario with Venice'}</button>
+              <button type="button" disabled={ideaAssistant.busy || locked} onClick={()=>improveImageIdea('venice')}>
+                {ideaAssistant.busy && ideaAssistant.provider==='venice'&&!ideaAssistant.suggestion?.revision?'Structuring…':'Structure idea with Venice'}
+              </button>
+            </>}
             {mode==='image' && generation.settings?.ai_provider!=='ollama' && <Link to="/settings" className="cs-text-button">Choose Ollama in Settings</Link>}
           </div>
           {ideaAssistant.error && <p className="cs-error" role="alert">{ideaAssistant.error}</p>}
