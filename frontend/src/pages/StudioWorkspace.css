@@ -303,6 +303,14 @@
 .cs-venice-change-label textarea{min-height:58px;resize:vertical}
 
 .cs-pose-variation-panel{display:grid;gap:10px;margin-top:14px;padding:14px;border:1px solid var(--cs-line);border-radius:12px;background:#ffffff05}
+.cs-pose-variation-panel.is-active{border-color:#a88be4;background:#a88be40d;box-shadow:0 0 0 1px #a88be422}
+.cs-pose-variation-toggle{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px;border:1px solid var(--cs-line);border-radius:9px;background:#0002;cursor:pointer}
+.cs-pose-variation-toggle input{width:18px;height:18px;accent-color:#a88be4;cursor:pointer}
+.cs-pose-variation-toggle span{display:grid;gap:3px}
+.cs-pose-variation-toggle strong{font-size:12px}
+.cs-pose-variation-toggle small{color:var(--cs-muted);font-size:10px;line-height:1.4}
+.cs-pose-variation-toggle b{padding:4px 7px;border-radius:999px;color:#a6a1b7;background:#ffffff10;font-size:9px;letter-spacing:.07em}
+.cs-pose-variation-panel.is-active .cs-pose-variation-toggle b{color:#d9caff;background:#a88be433}
 .cs-pose-variation-panel>div:first-child strong{display:block;font-size:13px}
 .cs-pose-variation-panel>div:first-child p{margin:5px 0 0;color:var(--cs-muted);font-size:11px;line-height:1.45}
 .cs-pose-variation-panel>button{justify-self:start}
