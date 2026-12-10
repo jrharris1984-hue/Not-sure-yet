@@ -56,7 +56,7 @@ export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChang
     catch(e){setError(e?.response?.data?.detail||e.message||'Move its contents before deleting this folder.');}
     finally{setBusy(false);setContext(null);}
   }
-  function newScenario(){setEditor({id:'',name:'Untitled scenario',description:'',folder_id:currentFolderId,cast_category:'Uncategorized',tags:[],count:1,shape:'Portrait',scene_name:'Use current scene',negative_prompt:'',selected_lora:{},scene_overrides:{},workflow_id:'',workflow_name:'',seed:null});setSelectedId('');}
+  function newScenario(folderId=currentFolderId){setEditor({id:'',name:'Untitled scenario',description:'',folder_id:folderId,cast_category:'Uncategorized',tags:[],count:1,shape:'Portrait',scene_name:'Use current scene',negative_prompt:'',selected_lora:{},scene_overrides:{},workflow_id:'',workflow_name:'',seed:null});setSelectedId('');}
   async function saveScenario(){
     if(!editor?.name.trim()){setError('Give the scenario a name.');return null;}
     setBusy(true);setError('');
@@ -107,7 +107,7 @@ export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChang
     </section>
     {context&&<div className="cs-file-context-menu" style={{left:context.x,top:context.y}} onClick={event=>event.stopPropagation()}>
       <button type="button" onClick={()=>newFolder(context.item?.type==='folder'?context.item.id:currentFolderId)}>New folder</button>
-      <button type="button" onClick={newScenario}>New scenario</button>
+      <button type="button" onClick={()=>newScenario(context.item?.type==='folder'?context.item.id:currentFolderId)}>New scenario</button>
       {context.item?.type==='folder'&&<><button type="button" onClick={()=>renameFolder(context.item)}>Rename folder</button><button type="button" onClick={()=>deleteFolder(context.item)}>Delete empty folder</button></>}
       {context.item?.type==='file'&&<><button type="button" onClick={()=>{setEditor({...context.item});setContext(null);}}>Open</button><button type="button" onClick={()=>renameScenario(context.item)}>Rename</button><button type="button" onClick={()=>deleteScenario(context.item)}>Delete</button></>}
     </div>}
