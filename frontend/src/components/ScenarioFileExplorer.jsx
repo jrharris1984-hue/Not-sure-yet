@@ -13,6 +13,7 @@ export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChang
   const [selectedId,setSelectedId]=useState(''),[editor,setEditor]=useState(null),[query,setQuery]=useState('');
   const [context,setContext]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const [collapsedFolders,setCollapsedFolders]=useState({});
+  const [veniceChange,setVeniceChange]=useState(''),[veniceSuggestion,setVeniceSuggestion]=useState(''),[veniceBusy,setVeniceBusy]=useState(false),[veniceError,setVeniceError]=useState('');
   useEffect(()=>{setIdeas(initialIdeas);},[initialIdeas]);
   useEffect(()=>{let active=true;endpoints.listImageIdeaFolders().then(result=>{if(active)setFolders(result||[]);}).catch(e=>{if(active)setError(e?.response?.data?.detail||e.message||'Could not load folders.');});return()=>{active=false;};},[]);
   const children=useMemo(()=>folders.filter(folder=>parentOf(folder)===currentFolderId),[folders,currentFolderId]);
@@ -58,6 +59,21 @@ export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChang
     finally{setBusy(false);setContext(null);}
   }
   function newScenario(folderId=currentFolderId){setEditor({id:'',name:'Untitled scenario',description:'',folder_id:folderId,cast_category:'Uncategorized',tags:[],count:1,shape:'Portrait',scene_name:'Use current scene',negative_prompt:'',selected_lora:{},scene_overrides:{},workflow_id:'',workflow_name:'',seed:null});setSelectedId('');}
+  async function askVeniceToRevise(){
+    if(!veniceChange.trim()){setVeniceError('Describe the small change you want Venice to make.');return;}
+    setVeniceBusy(true);setVeniceError('');setVeniceSuggestion('');
+    try{
+      const result=await endpoints.aiEditSavedImageIdeaVenice(editor.description||'',veniceChange.trim(),editor.workflow_name||'');
+      const revised=String(result?.positive||'').trim();
+      if(!revised)throw new Error('Venice returned an empty revision.');
+      setVeniceSuggestion(revised);
+    }catch(e){setVeniceError(e?.response?.data?.detail||e.message||'Venice could not revise this scenario.');}
+    finally{setVeniceBusy(false);}
+  }
+  async function saveAndOpenScenario(){
+    const saved=await saveScenario();
+    if(saved)onLoadIdea(saved);
+  }
   async function saveScenario(){
     if(!editor?.name.trim()){setError('Give the scenario a name.');return null;}
     setBusy(true);setError('');
@@ -98,7 +114,15 @@ export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChang
         <label>File name<input value={editor.name} maxLength={80} onChange={event=>setEditor({...editor,name:event.target.value})}/></label>
         <label>Save in<select value={editor.folder_id||''} onChange={event=>setEditor({...editor,folder_id:event.target.value})}><option value="">My scenarios (root)</option>{folders.map(folder=><option key={folder.id} value={folder.id}>{getFolderPath(folders,folder.id)}</option>)}</select></label>
         <label className="cs-notepad-prompt-label">Scenario prompt<textarea autoFocus value={editor.description||''} maxLength={12000} placeholder="Write the scene you want to recreate…" onChange={event=>setEditor({...editor,description:event.target.value})}/></label>
-        <div className="cs-notepad-actions"><button type="button" disabled={busy} onClick={saveScenario}>{busy?'Saving…':'Save scenario'}</button>{editor.id&&<button type="button" disabled={busy} onClick={()=>onLoadIdea(editor)}>Open in Create</button>}<button type="button" onClick={()=>setEditor(null)}>Cancel</button></div>
+        <section className="cs-notepad-venice">
+          <strong>Make a small change with Venice</strong>
+          <p>Describe only what you want changed. Review Venice’s revision before using it.</p>
+          <textarea rows={2} maxLength={3000} value={veniceChange} placeholder="Change her outfit to a red sari; keep the same people, pose, and lighting." onChange={event=>setVeniceChange(event.target.value)}/>
+          <div className="cs-notepad-actions"><button type="button" disabled={veniceBusy||busy} onClick={askVeniceToRevise}>{veniceBusy?'Asking Venice…':'Suggest a revision'}</button></div>
+          {veniceError&&<p className="cs-error" role="alert">{veniceError}</p>}
+          {veniceSuggestion&&<><label>Review Venice’s revised scenario<textarea rows={7} maxLength={12000} value={veniceSuggestion} onChange={event=>setVeniceSuggestion(event.target.value)}/></label><div className="cs-notepad-actions"><button type="button" onClick={()=>{setEditor(current=>({...current,description:veniceSuggestion}));setVeniceSuggestion('');setVeniceChange('');setVeniceError('');}}>Use this revision</button><button type="button" onClick={()=>setVeniceSuggestion('')}>Discard revision</button></div></>}
+        </section>
+        <div className="cs-notepad-actions"><button type="button" disabled={busy} onClick={saveScenario}>{busy?'Saving…':'Save scenario'}</button><button type="button" disabled={busy} onClick={saveAndOpenScenario}>{busy?'Saving…':'Save & open in Create'}</button><button type="button" onClick={()=>setEditor(null)}>Cancel</button></div>
       </div>:<div className="cs-file-listing">
         <div className="cs-file-listing-heading"><span>Name</span><span>Type</span><span>Modified</span></div>
         {visibleFolders.map(folder=><button type="button" key={folder.id} className="cs-file-listing-row" onClick={()=>setSelectedId(folder.id)} onDoubleClick={()=>{setCurrentFolderId(folder.id);setSelectedId('');}} onContextMenu={event=>openContext(event,{type:'folder',...folder})}><span>📁 {folder.name}</span><span>Folder</span><span>{childCount(folder.id)} items</span></button>)}
