@@ -1496,7 +1496,7 @@ class ImageIdeaFolderRenameBody(BaseModel):
 
 class SavedImageIdeaBody(BaseModel):
     name: str = Field(min_length=1, max_length=80)
-    description: str = Field(min_length=1, max_length=12000)
+    description: str = Field(min_length=0, max_length=12000)
     cast_category: str = Field(default="Uncategorized", min_length=1, max_length=80)
     folder_id: str = Field(default="", max_length=80)
     tags: List[str] = Field(default_factory=list, max_length=24)
