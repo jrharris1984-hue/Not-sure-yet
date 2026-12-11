@@ -2,6 +2,8 @@ import {useEffect,useMemo,useState} from 'react';
 import {endpoints} from '@/lib/api';
 import {expandPrompt} from '@/lib/promptMap';
 import {studioFeatureSection} from '@/lib/studioFeatures';
+import {analyzeScenarioPrompt} from '@/lib/scenarioPromptAnalysis';
+import {newCatalogKey} from '@/lib/promptCatalog';
 
 const SCENARIO_DETAIL_FIELDS = [
   {section:'physique',field:'body_type',group:'Character'},
@@ -54,6 +56,7 @@ export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChang
   const [selectedId,setSelectedId]=useState(''),[editor,setEditor]=useState(null),[query,setQuery]=useState('');
   const [context,setContext]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const [collapsedFolders,setCollapsedFolders]=useState({});
+  const [scenarioAnalysis,setScenarioAnalysis]=useState(null),[activePersonIndex,setActivePersonIndex]=useState(0),[selectedSuggestions,setSelectedSuggestions]=useState({});
   const [veniceChange,setVeniceChange]=useState(''),[veniceSuggestion,setVeniceSuggestion]=useState(''),[veniceBusy,setVeniceBusy]=useState(false),[veniceError,setVeniceError]=useState('');
   useEffect(()=>{setIdeas(initialIdeas);},[initialIdeas]);
   useEffect(()=>{let active=true;endpoints.settings().then(settings=>{if(active&&Array.isArray(settings?.prompt_catalog?.sections))setPromptCatalog(settings.prompt_catalog);}).catch(()=>{});return()=>{active=false;};},[]);
@@ -100,7 +103,7 @@ export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChang
     catch(e){setError(e?.response?.data?.detail||e.message||'Move its contents before deleting this folder.');}
     finally{setBusy(false);setContext(null);}
   }
-  function newScenario(folderId=currentFolderId){setEditor({id:'',name:'Untitled scenario',description:'',folder_id:folderId,cast_category:'Uncategorized',tags:[],count:1,shape:'Portrait',scene_name:'Use current scene',negative_prompt:'',selected_lora:{},scene_overrides:{},workflow_id:'',workflow_name:'',seed:null});setSelectedId('');}
+  function newScenario(folderId=currentFolderId){setScenarioAnalysis(null);setActivePersonIndex(0);setSelectedSuggestions({});setEditor({id:'',name:'Untitled scenario',description:'',folder_id:folderId,cast_category:'Uncategorized',tags:[],count:1,shape:'Portrait',scene_name:'Use current scene',negative_prompt:'',selected_lora:{},scene_overrides:{},workflow_id:'',workflow_name:'',seed:null});setSelectedId('');}
   async function askVeniceToRevise(){
     if(!veniceChange.trim()){setVeniceError('Describe the small change you want Venice to make.');return;}
     setVeniceBusy(true);setVeniceError('');setVeniceSuggestion('');
@@ -111,6 +114,25 @@ export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChang
       setVeniceSuggestion(revised);
     }catch(e){setVeniceError(e?.response?.data?.detail||e.message||'Venice could not revise this scenario.');}
     finally{setVeniceBusy(false);}
+  }
+  function analyzeCurrentScenario(){
+    const analysis=analyzeScenarioPrompt({text:editor?.description||'',folderName:getFolderPath(folders,editor?.folder_id||''),category:editor?.cast_category||'',fields:SCENARIO_DETAIL_FIELDS.map(item=>({section:item.section,field:item.field,label:scenarioFieldLabel(item.section,item.field,promptCatalog),options:scenarioFieldOptions(item.section,item.field,promptCatalog)}))});
+    const scene_overrides={...(editor.scene_overrides||{})};
+    const people=Array.from({length:analysis.count},(_,index)=>scene_overrides.people?.[index]||{id:String.fromCharCode(97+index),label:'Person '+String.fromCharCode(65+index),details:{}});
+    for(const match of analysis.matches)people[match.personIndex].details[match.key]={value:match.option.value,label:match.option.label,prompt:match.option.prompt};
+    scene_overrides.person_count=analysis.count;scene_overrides.people=people;scene_overrides.analysis={actions:analysis.actions,countConfidence:analysis.countConfidence};
+    setEditor({...editor,count:analysis.count,scene_overrides});setScenarioAnalysis(analysis);setActivePersonIndex(0);setSelectedSuggestions({});
+  }
+  async function addSelectedScenarioPrompts(){
+    const picked=(scenarioAnalysis?.suggestions||[]).filter((_,index)=>selectedSuggestions[index]);if(!picked.length)return;
+    setBusy(true);setError('');
+    try{const settings=await endpoints.settings(),catalog=JSON.parse(JSON.stringify(settings?.prompt_catalog||promptCatalog||{sections:[]}));
+      const scene_overrides={...(editor.scene_overrides||{})},people=[...(scene_overrides.people||[])];
+      const profile={...(people[activePersonIndex]||{id:String.fromCharCode(97+activePersonIndex),label:'Person '+String.fromCharCode(65+activePersonIndex),details:{}})},details={...(people[activePersonIndex]?.details||{})};
+      for(const item of picked){const section=catalog.sections.find(entry=>entry.key===item.section),field=section?.fields?.find(entry=>entry.key===item.field);if(!field){throw new Error('Prompt Library field '+item.section+'.'+item.field+' was not found.');}field.options=Array.isArray(field.options)?field.options:[];let option=field.options.find(entry=>String(typeof entry==='string'?entry:entry.label||entry.value).toLowerCase()===item.label.toLowerCase());if(!option){option={value:newCatalogKey(),label:item.label,keywords:item.keywords,group:'From scenarios'};field.options.push(option);}const value=typeof option==='string'?option:option.value;details[item.section+'.'+item.field]={value,label:item.label,prompt:item.keywords};}
+      profile.details=details;people[activePersonIndex]=profile;scene_overrides.people=people;scene_overrides.person_count=people.length;
+      await endpoints.updateSettings({prompt_catalog:catalog});setPromptCatalog(catalog);setEditor({...editor,scene_overrides});setSelectedSuggestions({});setError('Selected scenario details were added to the Prompt Library and applied to '+profile.label+'. Save the scenario to keep both changes.');
+    }catch(e){setError(e?.response?.data?.detail||e.message||'Could not update the Prompt Library.');}finally{setBusy(false);}
   }
   async function saveAndOpenScenario(){
     const saved=await saveScenario();
@@ -143,13 +165,8 @@ export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChang
   const selectedFolder=folders.find(folder=>folder.id===selectedId);
   const composedScenarioPrompt=editor?[
     String(editor.description||'').trim(),
-    ...SCENARIO_DETAIL_FIELDS.map(item=>{
-      const key=item.section+'.'+item.field;
-      const saved=editor.scene_overrides?.[key];
-      const value=typeof saved==='object'&&saved!==null?(saved.prompt||saved.value||''):Array.isArray(saved)?saved.join(', '):saved;
-      if(!String(value||'').trim())return '';
-      return scenarioFieldLabel(item.section,item.field,promptCatalog)+': '+value+'.';
-    })
+    ...(editor.scene_overrides?.people||[]).flatMap(person=>SCENARIO_DETAIL_FIELDS.map(item=>{const key=item.section+'.'+item.field,saved=person.details?.[key];const value=typeof saved==='object'&&saved!==null?(saved.prompt||saved.value||''):saved;return String(value||'').trim()?person.label+' · '+scenarioFieldLabel(item.section,item.field,promptCatalog)+': '+value+'.':'';})),
+    ...SCENARIO_DETAIL_FIELDS.map(item=>{const key=item.section+'.'+item.field,saved=editor.scene_overrides?.[key];const value=typeof saved==='object'&&saved!==null?(saved.prompt||saved.value||''):saved;return String(value||'').trim()?scenarioFieldLabel(item.section,item.field,promptCatalog)+': '+value+'.':'';})
   ].filter(Boolean).join(' '):'';
   return <div className="cs-scenario-explorer" onClick={()=>{if(context)setContext(null);}}>
     <aside className="cs-scenario-tree" onContextMenu={event=>openContext(event,null)}>
@@ -166,9 +183,20 @@ export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChang
         <label>File name<input value={editor.name} maxLength={80} onChange={event=>setEditor({...editor,name:event.target.value})}/></label>
         <label>Save in<select value={editor.folder_id||''} onChange={event=>setEditor({...editor,folder_id:event.target.value})}><option value="">My scenarios (root)</option>{folders.map(folder=><option key={folder.id} value={folder.id}>{getFolderPath(folders,folder.id)}</option>)}</select></label>
         <label className="cs-notepad-prompt-label">Scenario prompt<textarea autoFocus value={editor.description||''} maxLength={12000} placeholder="Write the scene you want to recreate…" onChange={event=>setEditor({...editor,description:event.target.value})}/></label>
+        <section className="mt-4 rounded-xl border border-cyan-500/25 bg-cyan-500/[0.04] p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-semibold text-cyan-100">Scenario analyzer</h3><p className="mt-1 text-xs text-zinc-400">Local rules scan for cast size and direct matches to Prompt Library options. No AI call.</p></div><button type="button" onClick={analyzeCurrentScenario}>Analyze scenario</button></div>
+          {scenarioAnalysis&&<div className="mt-3 space-y-3">
+            <label className="block text-xs text-zinc-300">People in scenario<select value={editor.scene_overrides?.person_count||scenarioAnalysis.count} onChange={event=>{const count=Number(event.target.value),people=Array.from({length:count},(_,index)=>editor.scene_overrides?.people?.[index]||{id:String.fromCharCode(97+index),label:"Person "+String.fromCharCode(65+index),details:{}});setEditor({...editor,count,scene_overrides:{...(editor.scene_overrides||{}),person_count:count,people}});setScenarioAnalysis({...scenarioAnalysis,count});setActivePersonIndex(Math.min(activePersonIndex,count-1));}} className="ml-2 rounded-lg border hairline bg-elevated px-3 py-2">{Array.from({length:6},(_,index)=><option key={index+1} value={index+1}>{index+1} {index===0?"person":"people"}</option>)}</select><span className="ml-2 text-zinc-500">Detected {scenarioAnalysis.count} ({scenarioAnalysis.countConfidence})</span></label>
+            <div className="flex flex-wrap gap-2">{(editor.scene_overrides?.people||[]).map((person,index)=><button type="button" key={person.id||index} onClick={()=>setActivePersonIndex(index)} className={activePersonIndex===index?"rounded-md bg-cyan-500/20 px-3 py-2 text-sm text-cyan-100":"rounded-md bg-black/20 px-3 py-2 text-sm text-zinc-300"}>{person.label||"Person "+String.fromCharCode(65+index)}</button>)}</div>
+            <p className="text-xs text-zinc-400">{scenarioAnalysis.matches.length} clear matches applied · {scenarioAnalysis.ambiguous.length} need person assignment · {scenarioAnalysis.suggestions.length} possible library additions</p>
+            {!!scenarioAnalysis.ambiguous.length&&<div className="rounded-lg bg-amber-500/10 p-2 text-xs text-amber-100">{scenarioAnalysis.ambiguous.slice(0,8).map((item,index)=><p key={index}>{item.label}: “{item.option.label}” — assign this detail to a person using the tabs below.</p>)}</div>}
+            {!!scenarioAnalysis.suggestions.length&&<div className="space-y-2 rounded-lg bg-black/20 p-2"><strong className="text-xs text-violet-200">Review possible Prompt Library additions</strong>{scenarioAnalysis.suggestions.map((item,index)=><label key={index} className="flex items-start gap-2 text-xs text-zinc-300"><input type="checkbox" checked={!!selectedSuggestions[index]} onChange={event=>setSelectedSuggestions({...selectedSuggestions,[index]:event.target.checked})}/><span>{item.fieldLabel}: {item.label} <small className="text-zinc-500">→ {item.section}.{item.field}</small></span></label>)}<button type="button" disabled={busy||!Object.values(selectedSuggestions).some(Boolean)} onClick={addSelectedScenarioPrompts}>{busy?"Saving…":"Add selected to Prompt Library"}</button></div>}
+            {!!scenarioAnalysis.actions.length&&<p className="text-xs text-zinc-400">Scene/action cues: {scenarioAnalysis.actions.join(" ")}</p>}
+          </div>}
+        </section>
         <details open className="mt-4 rounded-xl border hairline p-3">
           <summary className="cursor-pointer text-sm font-semibold text-cyan-200">Customize character and outfit</summary>
-          <p className="mt-2 text-xs text-zinc-400">These selections stay with this scenario file and are applied when you open it in Create. Leave a choice blank to let the prompt or current setup decide.</p>
+          <p className="mt-2 text-xs text-zinc-400">Choose a person tab first. These choices are saved separately for each person and applied when the scenario opens in Create.</p>
           {['Character','Clothing','Shoes','Stockings'].map(group=><section key={group} className="mt-4">
             <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-400">{group}</h3>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -177,15 +205,15 @@ export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChang
                 if(!spec)return null;
                 const key=item.section+'.'+item.field;
                 const options=scenarioFieldOptions(item.section,item.field,promptCatalog);
-                const saved=editor.scene_overrides?.[key];
+                const saved=editor.scene_overrides?.people?.[activePersonIndex]?.details?.[key]||editor.scene_overrides?.[key];
                 const value=typeof saved==='object'&&saved!==null?saved.value:(saved||'');
                 const groups=[...new Set(options.map(option=>option.group||'Choices'))];
                 return <label key={key} className="block text-xs text-zinc-300">{scenarioFieldLabel(item.section,item.field,promptCatalog)}
                   <select value={value} onChange={event=>{
-                    const scene_overrides={...(editor.scene_overrides||{})};
-                    const option=options.find(item=>item.value===event.target.value);
-                    if(option)scene_overrides[key]={value:option.value,label:option.label,prompt:option.prompt};
-                    else delete scene_overrides[key];
+                    const scene_overrides={...(editor.scene_overrides||{})},people=[...(scene_overrides.people||[])],index=activePersonIndex;
+                    const profile={...(people[index]||{id:String.fromCharCode(97+index),label:'Person '+String.fromCharCode(65+index),details:{}})},details={...(people[index]?.details||{})},option=options.find(item=>item.value===event.target.value);
+                    if(option)details[key]={value:option.value,label:option.label,prompt:option.prompt};else delete details[key];
+                    profile.details=details;people[index]=profile;scene_overrides.people=people;scene_overrides.person_count=people.length;
                     setEditor({...editor,scene_overrides});
                   }} className="mt-1 min-h-11 w-full rounded-lg border hairline bg-elevated px-3 py-2 text-sm text-zinc-100">
                     <option value="">Use prompt description</option>
@@ -215,16 +243,16 @@ export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChang
       </div>:<div className="cs-file-listing">
         <div className="cs-file-listing-heading"><span>Name</span><span>Type</span><span>Modified</span></div>
         {visibleFolders.map(folder=><button type="button" key={folder.id} className="cs-file-listing-row" onClick={()=>setSelectedId(folder.id)} onDoubleClick={()=>{setCurrentFolderId(folder.id);setSelectedId('');}} onContextMenu={event=>openContext(event,{type:'folder',...folder})}><span>📁 {folder.name}</span><span>Folder</span><span>{childCount(folder.id)} items</span></button>)}
-        {files.map(idea=><button type="button" key={idea.id} className={'cs-file-listing-row '+(selectedId===idea.id?'is-selected':'')} onClick={()=>setSelectedId(idea.id)} onDoubleClick={()=>{setSelectedId(idea.id);setEditor({...idea});}} onContextMenu={event=>openContext(event,{type:'file',...idea})}><span>📄 {idea.name}</span><span>Scenario</span><span>{idea.updated_at?new Date(idea.updated_at).toLocaleDateString():'—'}</span></button>)}
+        {files.map(idea=><button type="button" key={idea.id} className={'cs-file-listing-row '+(selectedId===idea.id?'is-selected':'')} onClick={()=>setSelectedId(idea.id)} onDoubleClick={()=>{setScenarioAnalysis(null);setActivePersonIndex(0);setSelectedId(idea.id);setEditor({...idea});}} onContextMenu={event=>openContext(event,{type:'file',...idea})}><span>📄 {idea.name}</span><span>Scenario</span><span>{idea.updated_at?new Date(idea.updated_at).toLocaleDateString():'—'}</span></button>)}
         {!visibleFolders.length&&!files.length&&<p className="cs-note">This folder is empty. Right-click here to add a folder or scenario.</p>}
-        {(selected||selectedFolder)&&<div className="cs-file-selection-bar"><span>Selected: {selected?.name || selectedFolder?.name}</span>{selectedFolder&&<button type="button" onClick={()=>{setCurrentFolderId(selectedFolder.id);setSelectedId('');}}>Open folder</button>}{selected&&<><button type="button" onClick={()=>setEditor({...selected})}>Open / edit</button><button type="button" onClick={()=>onLoadIdea(selected)}>Open in Create</button></>}<button type="button" onClick={event=>openContext(event,selected?{type:'file',...selected}:{type:'folder',...selectedFolder})}>⋮ Options</button></div>}
+        {(selected||selectedFolder)&&<div className="cs-file-selection-bar"><span>Selected: {selected?.name || selectedFolder?.name}</span>{selectedFolder&&<button type="button" onClick={()=>{setCurrentFolderId(selectedFolder.id);setSelectedId('');}}>Open folder</button>}{selected&&<><button type="button" onClick={()=>{setScenarioAnalysis(null);setActivePersonIndex(0);setEditor({...selected});}}>Open / edit</button><button type="button" onClick={()=>onLoadIdea(selected)}>Open in Create</button></>}<button type="button" onClick={event=>openContext(event,selected?{type:'file',...selected}:{type:'folder',...selectedFolder})}>⋮ Options</button></div>}
       </div>}
     </section>
     {context&&<div className="cs-file-context-menu" style={{left:context.x,top:context.y}} onClick={event=>event.stopPropagation()}>
       <button type="button" onClick={()=>newFolder(context.item?.type==='folder'?context.item.id:currentFolderId)}>New folder</button>
       <button type="button" onClick={()=>newScenario(context.item?.type==='folder'?context.item.id:currentFolderId)}>New scenario</button>
       {context.item?.type==='folder'&&<><button type="button" onClick={()=>renameFolder(context.item)}>Rename folder</button><button type="button" onClick={()=>deleteFolder(context.item)}>Delete empty folder</button></>}
-      {context.item?.type==='file'&&<><button type="button" onClick={()=>{setEditor({...context.item});setContext(null);}}>Open</button><button type="button" onClick={()=>renameScenario(context.item)}>Rename</button><button type="button" onClick={()=>deleteScenario(context.item)}>Delete</button></>}
+      {context.item?.type==='file'&&<><button type="button" onClick={()=>{setScenarioAnalysis(null);setActivePersonIndex(0);setEditor({...context.item});setContext(null);}}>Open</button><button type="button" onClick={()=>renameScenario(context.item)}>Rename</button><button type="button" onClick={()=>deleteScenario(context.item)}>Delete</button></>}
     </div>}
   </div>;
 }
