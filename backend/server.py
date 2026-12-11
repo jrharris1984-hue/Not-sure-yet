@@ -5661,6 +5661,8 @@ async def ai_scenario_analyze(body: ScenarioAnalyzeBody):
         "scenario": description, "prompt_library_fields": safe_fields,
     }, ensure_ascii=True)
     result = extract_json(await openrouter_chat(system, user, response_format_json=True))
+    if not isinstance(result, dict):
+        raise HTTPException(502, "AI returned an invalid scenario analysis. Try again or use the rules based scan.")
     count = result.get("people_count")
     try:
         count = max(1, min(6, int(count)))
