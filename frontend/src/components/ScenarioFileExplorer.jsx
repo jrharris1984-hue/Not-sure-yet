@@ -1,6 +1,27 @@
 import {useEffect,useMemo,useState} from 'react';
 import {endpoints} from '@/lib/api';
+import {studioFeatureSection} from '@/lib/studioFeatures';
 
+const SCENARIO_DETAIL_FIELDS = [
+  {section:'physique',field:'body_type',group:'Character'},
+  {section:'hair',field:'style',group:'Character'},
+  {section:'wardrobe',field:'outfit_preset',group:'Clothing'},
+  {section:'wardrobe',field:'outfit_set',group:'Clothing'},
+  {section:'wardrobe',field:'garment_color',group:'Clothing'},
+  {section:'wardrobe',field:'top',group:'Clothing'},
+  {section:'wardrobe',field:'bottom',group:'Clothing'},
+  {section:'wardrobe',field:'underwear',group:'Clothing'},
+  {section:'wardrobe',field:'footwear',group:'Shoes'},
+  {section:'wardrobe',field:'heel_type',group:'Shoes'},
+  {section:'wardrobe',field:'hosiery_type',group:'Stockings'},
+  {section:'wardrobe',field:'hosiery_color',group:'Stockings'},
+  {section:'wardrobe',field:'hosiery_pattern',group:'Stockings'},
+];
+function scenarioFieldSpec(section,key){return studioFeatureSection(section)?.fields.find(field=>field.key===key);}
+function scenarioFieldOptions(spec){
+  if(spec?.groups?.length)return spec.groups;
+  return [{name:'',options:spec?.options||[]}];
+}
 function parentOf(folder){return folder?.parent_id || '';}
 function getFolderPath(folders,id){
   const parts=[];let current=folders.find(folder=>folder.id===id);let guard=0;
@@ -114,6 +135,37 @@ export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChang
         <label>File name<input value={editor.name} maxLength={80} onChange={event=>setEditor({...editor,name:event.target.value})}/></label>
         <label>Save in<select value={editor.folder_id||''} onChange={event=>setEditor({...editor,folder_id:event.target.value})}><option value="">My scenarios (root)</option>{folders.map(folder=><option key={folder.id} value={folder.id}>{getFolderPath(folders,folder.id)}</option>)}</select></label>
         <label className="cs-notepad-prompt-label">Scenario prompt<textarea autoFocus value={editor.description||''} maxLength={12000} placeholder="Write the scene you want to recreate…" onChange={event=>setEditor({...editor,description:event.target.value})}/></label>
+        <details open className="mt-4 rounded-xl border hairline p-3">
+          <summary className="cursor-pointer text-sm font-semibold text-cyan-200">Customize character and outfit</summary>
+          <p className="mt-2 text-xs text-zinc-400">These selections stay with this scenario file and are applied when you open it in Create. Leave a choice blank to let the prompt or current setup decide.</p>
+          {['Character','Clothing','Shoes','Stockings'].map(group=><section key={group} className="mt-4">
+            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-400">{group}</h3>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {SCENARIO_DETAIL_FIELDS.filter(item=>item.group===group).map(item=>{
+                const spec=scenarioFieldSpec(item.section,item.field);
+                if(!spec)return null;
+                const key=`${item.section}.${item.field}`;
+                const value=editor.scene_overrides?.[key] || '';
+                return <label key={key} className="block text-xs text-zinc-300">{spec.label}
+                  <select value={value} onChange={event=>{
+                    const scene_overrides={...(editor.scene_overrides||{})};
+                    if(event.target.value)scene_overrides[key]=event.target.value;else delete scene_overrides[key];
+                    setEditor({...editor,scene_overrides});
+                  }} className="mt-1 min-h-11 w-full rounded-lg border hairline bg-elevated px-3 py-2 text-sm text-zinc-100">
+                    <option value="">Use prompt description</option>
+                    {scenarioFieldOptions(spec).map((groupOption,index)=><optgroup key={groupOption.name||index} label={groupOption.name||spec.label}>
+                      {groupOption.options.map(option=>{
+                        const optionValue=typeof option==='string'?option:option.value;
+                        const optionLabel=typeof option==='string'?(spec.optionLabels?.[option]||option):(option.label||option.value);
+                        return <option key={optionValue} value={optionValue}>{optionLabel}</option>;
+                      })}
+                    </optgroup>)}
+                  </select>
+                </label>;
+              })}
+            </div>
+          </section>)}
+        </details>
         <section className="cs-notepad-venice">
           <strong>Make a small change with Venice</strong>
           <p>Describe only what you want changed. Review Venice’s revision before using it.</p>
