@@ -147,6 +147,16 @@ export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChang
   }
   const selected=ideas.find(idea=>idea.id===selectedId);
   const selectedFolder=folders.find(folder=>folder.id===selectedId);
+  const composedScenarioPrompt=editor?[
+    String(editor.description||'').trim(),
+    ...SCENARIO_DETAIL_FIELDS.map(item=>{
+      const key=item.section+'.'+item.field;
+      const saved=editor.scene_overrides?.[key];
+      const value=typeof saved==='object'&&saved!==null?(saved.prompt||saved.value||''):Array.isArray(saved)?saved.join(', '):saved;
+      if(!String(value||'').trim())return '';
+      return scenarioFieldLabel(item.section,item.field,promptCatalog)+': '+value+'.';
+    })
+  ].filter(Boolean).join(' '):'';
   return <div className="cs-scenario-explorer" onClick={()=>{if(context)setContext(null);}}>
     <aside className="cs-scenario-tree" onContextMenu={event=>openContext(event,null)}>
       <div className="cs-file-explorer-title"><strong>Folders</strong><button type="button" disabled={busy} onClick={()=>newFolder('')} title="Create top-level folder">＋</button></div>
@@ -193,6 +203,11 @@ export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChang
               })}
             </div>
           </section>)}
+        </details>
+        <details open className="mt-4 rounded-xl border border-violet-500/25 bg-violet-500/[0.04] p-3">
+          <summary className="cursor-pointer text-sm font-semibold text-violet-200">Combined scenario prompt preview</summary>
+          <p className="mt-2 text-xs text-zinc-400">This is the scenario text combined with your Prompt Library selections. Save the scenario to keep the selections; opening it in Create sends this combined wording as the prompt.</p>
+          <textarea aria-label="Combined scenario prompt preview" readOnly rows={8} value={composedScenarioPrompt} placeholder="Write the scenario above or choose details from the Prompt Library." className="mt-2 w-full resize-y rounded-lg border hairline bg-black/20 p-3 text-sm leading-relaxed text-zinc-100"/>
         </details>
         <section className="cs-notepad-venice">
           <strong>Make a small change with Venice</strong>
