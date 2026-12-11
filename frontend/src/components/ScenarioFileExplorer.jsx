@@ -1,6 +1,5 @@
 import {useEffect,useMemo,useState} from 'react';
 import {endpoints} from '@/lib/api';
-import {SECTIONS} from '@/lib/dna';
 import {expandPrompt} from '@/lib/promptMap';
 import {studioFeatureSection} from '@/lib/studioFeatures';
 
@@ -19,11 +18,6 @@ const SCENARIO_DETAIL_FIELDS = [
   {section:'wardrobe',field:'hosiery_color',group:'Stockings'},
   {section:'wardrobe',field:'hosiery_pattern',group:'Stockings'},
 ];
-function scenarioFieldSpec(section,key){return studioFeatureSection(section)?.fields.find(field=>field.key===key);}
-function scenarioFieldOptions(spec){
-  if(spec?.groups?.length)return spec.groups;
-  return [{name:'',options:spec?.options||[]}];
-}
 function scenarioFieldSpec(section,key){return studioFeatureSection(section)?.fields.find(field=>field.key===key);}
 function scenarioFieldLabel(section,key,catalog){
   const spec=scenarioFieldSpec(section,key);
