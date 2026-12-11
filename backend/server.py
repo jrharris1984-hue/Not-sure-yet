@@ -5622,6 +5622,7 @@ async def ai_scenario_analyze(body: ScenarioAnalyzeBody):
         raise HTTPException(400, "Too many Prompt Library fields were supplied.")
     safe_fields = []
     allowed = {}
+    scopes = {}
     for raw in body.fields:
         section = str(raw.get("section") or "")[:64]
         field = str(raw.get("field") or "")[:64]
@@ -5637,17 +5638,18 @@ async def ai_scenario_analyze(body: ScenarioAnalyzeBody):
             prompt = str(option.get("prompt") or option_label)[:500]
             if value and option_label:
                 options.append({"value": value, "label": option_label, "prompt": prompt})
-        safe_fields.append({"section": section, "field": field, "label": label, "options": options})
+        safe_fields.append({"section": section, "field": field, "label": label, "scope": "shared" if raw.get("scope") == "shared" else "person", "options": options})
         allowed[section + "." + field] = {option["value"]: option for option in options}
+        scopes[section + "." + field] = "shared" if raw.get("scope") == "shared" else "person"
     if len(json.dumps(safe_fields, ensure_ascii=True)) > 50000:
         raise HTTPException(400, "Prompt Library choices are too large to analyze.")
     system = (
         "Analyze the supplied scenario text and map only details explicitly stated in it. "
-        "Return JSON with exactly these keys: people_count, people, actions, ambiguous, missing_prompts. "
+        "Return JSON with exactly these keys: people_count, people, shared_details, actions, ambiguous, missing_prompts. "
         "people_count is an integer from 1 to 6, using the folder/category only as supporting context. "
         "people is an ordered array of objects {label, details}; details maps exact supplied field keys "
         "section.field to exact option values from that field's supplied options. Never use an option "
-        "from another field. Keep each person separate and preserve left/right/order labels where stated. "
+        "from another field. Keep each person separate and preserve left/right/order labels where stated. Fields marked shared belong in shared_details, not a person. "
         "Do not guess a person's clothing, body, hair, shoes or hosiery. When assignment to one person "
         "is unclear, put the detail in ambiguous as {label, detail} and do not assign it. actions contains "
         "up to eight short actions or shared scene facts explicitly stated. missing_prompts contains only "
@@ -5679,14 +5681,24 @@ async def ai_scenario_analyze(body: ScenarioAnalyzeBody):
         for key, value in details.items():
             choices = allowed.get(str(key))
             option = choices.get(str(value)) if choices else None
-            if option:
+            if option and scopes.get(str(key)) != "shared":
                 match = {"key": str(key), "section": str(key).split(".", 1)[0], "field": str(key).split(".", 1)[-1],
                          "label": next((f["label"] for f in safe_fields if f["section"] + "." + f["field"] == key), str(key)),
                          "option": option, "personIndex": index}
                 people[index]["details"][str(key)] = option["value"]
                 matches.append(match)
             else:
-                ambiguous.append({"label": str(key)[:120], "detail": str(value)[:300], "reason": "AI returned a value that was not in the supplied Prompt Library choices."})
+                ambiguous.append({"label": str(key)[:120], "detail": str(value)[:300], "reason": "AI returned a value that was not a valid person-specific Prompt Library choice."})
+    for key, value in (result.get("shared_details") or {}).items() if isinstance(result.get("shared_details"), dict) else []:
+        choices = allowed.get(str(key))
+        option = choices.get(str(value)) if choices else None
+        is_shared = any(f["section"] + "." + f["field"] == str(key) and f.get("scope") == "shared" for f in safe_fields)
+        if option and is_shared:
+            matches.append({"key": str(key), "section": str(key).split(".", 1)[0], "field": str(key).split(".", 1)[-1],
+                            "label": next((f["label"] for f in safe_fields if f["section"] + "." + f["field"] == key), str(key)),
+                            "option": option, "personIndex": None, "scope": "shared"})
+        elif value is not None:
+            ambiguous.append({"label": str(key)[:120], "detail": str(value)[:300], "reason": "AI returned a shared value that was not valid for this shared Prompt Library field."})
     for item in result.get("ambiguous", [])[:30] if isinstance(result.get("ambiguous"), list) else []:
         if isinstance(item, dict):
             ambiguous.append({"label": str(item.get("label") or "Unassigned detail")[:120],
@@ -5706,7 +5718,8 @@ async def ai_scenario_analyze(body: ScenarioAnalyzeBody):
         suggestions.append({"section": key.split(".", 1)[0], "field": key.split(".", 1)[1],
                             "fieldLabel": next((f["label"] for f in safe_fields if f["section"] + "." + f["field"] == key), key),
                             "label": label, "keywords": keywords,
-                            "personIndex": person_index if isinstance(person_index, int) and 0 <= person_index < count else None})
+                            "personIndex": person_index if isinstance(person_index, int) and 0 <= person_index < count else None,
+                            "scope": next((f.get("scope", "person") for f in safe_fields if f["section"] + "." + f["field"] == key), "person")})
     actions = [str(item).strip()[:300] for item in (result.get("actions") or [])[:8] if isinstance(item, str) and item.strip()]
     return {"count": count, "countConfidence": "AI suggestion", "people": people, "matches": matches,
             "ambiguous": ambiguous, "suggestions": suggestions, "actions": actions, "model": "configured AI provider"}

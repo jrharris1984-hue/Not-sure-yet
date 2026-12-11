@@ -27,9 +27,9 @@ export function analyzeScenarioPrompt({text='',folderName='',category='',fields=
       const terms=[option.label,option.value].filter(Boolean).map(normalize).filter(term=>term.length>=3);
       const sentence=sentences.find(part=>{const normalized=normalize(part);return terms.some(term=>(' '+normalized+' ').includes(' '+term+' '));});
       if(!sentence)continue;
-      const personIndex=count===1?0:markerIndex(sentence);
-      const match={key:item.section+'.'+item.field,section:item.section,field:item.field,label:item.label||item.field,option,personIndex,sentence};
-      if(personIndex===null||personIndex>=count)ambiguous.push({...match,reason:'The scenario does not clearly identify which person this detail belongs to.'});
+      const shared=item.scope==='shared',personIndex=shared?null:count===1?0:markerIndex(sentence);
+      const match={key:item.section+'.'+item.field,section:item.section,field:item.field,label:item.label||item.field,option,personIndex,scope:item.scope||'person',sentence};
+      if(!shared&&(personIndex===null||personIndex>=count))ambiguous.push({...match,reason:'The scenario does not clearly identify which person this detail belongs to.'});
       else matches.push(match);
     }
   }

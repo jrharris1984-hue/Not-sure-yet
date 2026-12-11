@@ -19,10 +19,33 @@ const SCENARIO_DETAIL_FIELDS = [
   {section:'wardrobe',field:'hosiery_type',group:'Stockings'},
   {section:'wardrobe',field:'hosiery_color',group:'Stockings'},
   {section:'wardrobe',field:'hosiery_pattern',group:'Stockings'},
+  {section:'pose',field:'action',group:'Pose'},
+  {section:'pose',field:'hands',group:'Pose'},
+  {section:'pose',field:'body_language',group:'Pose'},
+  {section:'pose',field:'angle',group:'Pose'},
+  {section:'pose',field:'distance',group:'View & framing',scope:'shared'},
+  {section:'pose',field:'focus',group:'View & framing',scope:'shared'},
+  {section:'shared_poses',field:'two_people',group:'View & framing',scope:'shared'},
+  {section:'shared_poses',field:'group',group:'View & framing',scope:'shared'},
+  {section:'camera',field:'angle',group:'Camera',scope:'shared'},
+  {section:'camera',field:'lens',group:'Camera',scope:'shared'},
+  {section:'camera',field:'aperture',group:'Camera',scope:'shared'},
+  {section:'camera',field:'aspect_ratio',group:'Camera',scope:'shared'},
+  {section:'scene',field:'environment',group:'Scene',scope:'shared'},
+  {section:'scene',field:'indoor_outdoor',group:'Scene',scope:'shared'},
+  {section:'scene',field:'era',group:'Scene',scope:'shared'},
+  {section:'lighting',field:'source',group:'Lighting',scope:'shared'},
+  {section:'lighting',field:'color_temp',group:'Lighting',scope:'shared'},
+  {section:'lighting',field:'direction',group:'Lighting',scope:'shared'},
+  {section:'lighting',field:'style',group:'Lighting',scope:'shared'},
+  {section:'lighting',field:'mood',group:'Lighting',scope:'shared'},
+  {section:'style',field:'render',group:'Visual style',scope:'shared'},
+  {section:'style',field:'film_grain',group:'Visual style',scope:'shared'},
+  {section:'style',field:'artistic_tone',group:'Visual style',scope:'shared'},
 ];
-function scenarioFieldSpec(section,key){return studioFeatureSection(section)?.fields.find(field=>field.key===key);}
+function scenarioFieldSpec(section,key,catalog){return studioFeatureSection(section)?.fields.find(field=>field.key===key)||catalog?.sections?.find(item=>item.key===section)?.fields?.find(field=>field.key===key);}
 function scenarioFieldLabel(section,key,catalog){
-  const spec=scenarioFieldSpec(section,key);
+  const spec=scenarioFieldSpec(section,key,catalog);
   return catalog.sections?.find(item=>item.key===section)?.fields?.find(item=>item.key===key)?.label || spec?.label || key;
 }
 function scenarioFieldOptions(section,key,catalog){
@@ -116,10 +139,10 @@ export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChang
     finally{setVeniceBusy(false);}
   }
   function analyzeCurrentScenario(){
-    const analysis=analyzeScenarioPrompt({text:editor?.description||'',folderName:getFolderPath(folders,editor?.folder_id||''),category:editor?.cast_category||'',fields:SCENARIO_DETAIL_FIELDS.map(item=>({section:item.section,field:item.field,label:scenarioFieldLabel(item.section,item.field,promptCatalog),options:scenarioFieldOptions(item.section,item.field,promptCatalog)}))});
+    const analysis=analyzeScenarioPrompt({text:editor?.description||'',folderName:getFolderPath(folders,editor?.folder_id||''),category:editor?.cast_category||'',fields:SCENARIO_DETAIL_FIELDS.map(item=>({section:item.section,field:item.field,label:scenarioFieldLabel(item.section,item.field,promptCatalog),scope:item.scope||'person',options:scenarioFieldOptions(item.section,item.field,promptCatalog)}))});
     const scene_overrides={...(editor.scene_overrides||{})};
     const people=Array.from({length:analysis.count},(_,index)=>scene_overrides.people?.[index]||{id:String.fromCharCode(97+index),label:'Person '+String.fromCharCode(65+index),details:{}});
-    for(const match of analysis.matches)people[match.personIndex].details[match.key]={value:match.option.value,label:match.option.label,prompt:match.option.prompt};
+    const shared={...(scene_overrides.shared||{})};for(const match of analysis.matches){const detail={value:match.option.value,label:match.option.label,prompt:match.option.prompt};if(match.scope==='shared')shared[match.key]=detail;else if(people[match.personIndex])people[match.personIndex].details[match.key]=detail;}scene_overrides.shared=shared;
     scene_overrides.person_count=analysis.count;scene_overrides.people=people;scene_overrides.analysis={actions:analysis.actions,countConfidence:analysis.countConfidence};
     setEditor({...editor,count:analysis.count,scene_overrides});setScenarioAnalysis(analysis);setActivePersonIndex(0);setSelectedSuggestions({});
   }
@@ -127,12 +150,12 @@ export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChang
     if(!editor?.description?.trim()){setError('Add scenario text before running AI analysis.');return;}
     setBusy(true);setError('');
     try{
-      const fields=SCENARIO_DETAIL_FIELDS.map(item=>({section:item.section,field:item.field,label:scenarioFieldLabel(item.section,item.field,promptCatalog),options:scenarioFieldOptions(item.section,item.field,promptCatalog)}));
+      const fields=SCENARIO_DETAIL_FIELDS.map(item=>({section:item.section,field:item.field,label:scenarioFieldLabel(item.section,item.field,promptCatalog),scope:item.scope||'person',options:scenarioFieldOptions(item.section,item.field,promptCatalog)}));
       const analysis=await endpoints.aiAnalyzeScenarioPrompt({text:editor.description,folder_name:getFolderPath(folders,editor.folder_id||''),cast_category:editor.cast_category||'',fields});
       const countHint=analyzeScenarioPrompt({text:editor.description,folderName:getFolderPath(folders,editor.folder_id||''),category:editor.cast_category||'',fields});if(countHint.countConfidence==='explicit')analysis.count=countHint.count;
       const scene_overrides={...(editor.scene_overrides||{})};
       const people=Array.from({length:analysis.count},(_,index)=>{const prior=scene_overrides.people?.[index],detected=analysis.people?.[index];return {...(prior||{}),id:prior?.id||String.fromCharCode(97+index),label:detected?.label||prior?.label||'Person '+String.fromCharCode(65+index),details:{...(prior?.details||{})}};});
-      for(const match of analysis.matches||[])if(people[match.personIndex]&&match.key)people[match.personIndex].details[match.key]={value:match.option.value,label:match.option.label,prompt:match.option.prompt};
+      const shared={...(scene_overrides.shared||{})};for(const match of analysis.matches||[])if(match.key&&match.option){const detail={value:match.option.value,label:match.option.label,prompt:match.option.prompt};if(match.scope==='shared')shared[match.key]=detail;else if(people[match.personIndex])people[match.personIndex].details[match.key]=detail;}scene_overrides.shared=shared;
       scene_overrides.person_count=analysis.count;scene_overrides.people=people;scene_overrides.analysis={actions:analysis.actions,countConfidence:analysis.countConfidence,provider:analysis.model};
       setEditor({...editor,count:analysis.count,scene_overrides});setScenarioAnalysis({...analysis,source:'AI'});setActivePersonIndex(0);setSelectedSuggestions({});
     }catch(e){setError(e?.response?.data?.detail||e.message||'AI scenario analysis failed. The rules based analyzer is still available.');}
@@ -143,7 +166,7 @@ export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChang
     setBusy(true);setError('');
     try{const settings=await endpoints.settings(),catalog=JSON.parse(JSON.stringify(settings?.prompt_catalog||promptCatalog||{sections:[]}));
       const scene_overrides={...(editor.scene_overrides||{})},people=[...(scene_overrides.people||[])];
-      for(const item of picked){const targetIndex=Number.isInteger(item.personIndex)?item.personIndex:activePersonIndex;const profile={...(people[targetIndex]||{id:String.fromCharCode(97+targetIndex),label:'Person '+String.fromCharCode(65+targetIndex),details:{}})},details={...(people[targetIndex]?.details||{})};const section=catalog.sections.find(entry=>entry.key===item.section),field=section?.fields?.find(entry=>entry.key===item.field);if(!field){throw new Error('Prompt Library field '+item.section+'.'+item.field+' was not found.');}field.options=Array.isArray(field.options)?field.options:[];let option=field.options.find(entry=>String(typeof entry==='string'?entry:entry.label||entry.value).toLowerCase()===item.label.toLowerCase());if(!option){option={value:newCatalogKey(),label:item.label,keywords:item.keywords,group:'From scenarios'};field.options.push(option);}const value=typeof option==='string'?option:option.value;details[item.section+'.'+item.field]={value,label:item.label,prompt:item.keywords};profile.details=details;people[targetIndex]=profile;}
+      for(const item of picked){const targetIndex=Number.isInteger(item.personIndex)?item.personIndex:activePersonIndex;const profile={...(people[targetIndex]||{id:String.fromCharCode(97+targetIndex),label:'Person '+String.fromCharCode(65+targetIndex),details:{}})},details={...(people[targetIndex]?.details||{})},shared={...(scene_overrides.shared||{})};const section=catalog.sections.find(entry=>entry.key===item.section),field=section?.fields?.find(entry=>entry.key===item.field);if(!field){throw new Error('Prompt Library field '+item.section+'.'+item.field+' was not found.');}field.options=Array.isArray(field.options)?field.options:[];let option=field.options.find(entry=>String(typeof entry==='string'?entry:entry.label||entry.value).toLowerCase()===item.label.toLowerCase());if(!option){option={value:newCatalogKey(),label:item.label,keywords:item.keywords,group:'From scenarios'};field.options.push(option);}const value=typeof option==='string'?option:option.value;const detail={value,label:item.label,prompt:item.keywords};if(item.scope==='shared')shared[item.section+'.'+item.field]=detail;else{details[item.section+'.'+item.field]=detail;profile.details=details;people[targetIndex]=profile;}scene_overrides.shared=shared;}
       scene_overrides.people=people;scene_overrides.person_count=people.length;
       await endpoints.updateSettings({prompt_catalog:catalog});setPromptCatalog(catalog);setEditor({...editor,scene_overrides});setSelectedSuggestions({});setError('Selected scenario details were added to the Prompt Library and applied to '+profile.label+'. Save the scenario to keep both changes.');
     }catch(e){setError(e?.response?.data?.detail||e.message||'Could not update the Prompt Library.');}finally{setBusy(false);}
@@ -179,6 +202,7 @@ export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChang
   const selectedFolder=folders.find(folder=>folder.id===selectedId);
   const composedScenarioPrompt=editor?[
     String(editor.description||'').trim(),
+    ...SCENARIO_DETAIL_FIELDS.filter(item=>item.scope==='shared').map(item=>{const key=item.section+'.'+item.field,saved=editor.scene_overrides?.shared?.[key];const value=typeof saved==='object'&&saved!==null?(saved.prompt||saved.value||''):saved;return String(value||'').trim()?scenarioFieldLabel(item.section,item.field,promptCatalog)+': '+value+'.':'';}),
     ...(editor.scene_overrides?.people||[]).flatMap(person=>SCENARIO_DETAIL_FIELDS.map(item=>{const key=item.section+'.'+item.field,saved=person.details?.[key];const value=typeof saved==='object'&&saved!==null?(saved.prompt||saved.value||''):saved;return String(value||'').trim()?person.label+' · '+scenarioFieldLabel(item.section,item.field,promptCatalog)+': '+value+'.':'';})),
     ...SCENARIO_DETAIL_FIELDS.map(item=>{const key=item.section+'.'+item.field,saved=editor.scene_overrides?.[key];const value=typeof saved==='object'&&saved!==null?(saved.prompt||saved.value||''):saved;return String(value||'').trim()?scenarioFieldLabel(item.section,item.field,promptCatalog)+': '+value+'.':'';})
   ].filter(Boolean).join(' '):'';
@@ -211,11 +235,11 @@ export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChang
         <details open className="mt-4 rounded-xl border hairline p-3">
           <summary className="cursor-pointer text-sm font-semibold text-cyan-200">Customize character and outfit</summary>
           <p className="mt-2 text-xs text-zinc-400">Choose a person tab first. These choices are saved separately for each person and applied when the scenario opens in Create.</p>
-          {['Character','Clothing','Shoes','Stockings'].map(group=><section key={group} className="mt-4">
+          {['Character','Clothing','Shoes','Stockings','Pose'].map(group=><section key={group} className="mt-4">
             <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-400">{group}</h3>
             <div className="grid gap-3 sm:grid-cols-2">
-              {SCENARIO_DETAIL_FIELDS.filter(item=>item.group===group).map(item=>{
-                const spec=scenarioFieldSpec(item.section,item.field);
+              {SCENARIO_DETAIL_FIELDS.filter(item=>item.group===group&&item.scope!=='shared').map(item=>{
+                const spec=scenarioFieldSpec(item.section,item.field,promptCatalog);
                 if(!spec)return null;
                 const key=item.section+'.'+item.field;
                 const options=scenarioFieldOptions(item.section,item.field,promptCatalog);
@@ -238,7 +262,12 @@ export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChang
                 </label>;
               })}
             </div>
+
           </section>)}
+          <section className="mt-5 border-t border-white/10 pt-4">
+            <h3 className="text-sm font-semibold text-cyan-100">Shared scene, pose, and camera</h3><p className="mt-1 text-xs text-zinc-400">These choices apply to the whole image. Individual pose and body language are set above for each person.</p>
+            {["View & framing","Camera","Scene","Lighting","Visual style"].map(group=><section key={group} className="mt-4"><h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-400">{group}</h4><div className="grid gap-3 sm:grid-cols-2">{SCENARIO_DETAIL_FIELDS.filter(item=>item.group===group&&item.scope==="shared").map(item=>{const spec=scenarioFieldSpec(item.section,item.field);if(!spec)return null;const key=item.section+"."+item.field,options=scenarioFieldOptions(item.section,item.field,promptCatalog),saved=editor.scene_overrides?.shared?.[key],value=typeof saved==="object"&&saved!==null?saved.value:(saved||""),groups=[...new Set(options.map(option=>option.group||"Choices"))];return <label key={key} className="block text-xs text-zinc-300">{scenarioFieldLabel(item.section,item.field,promptCatalog)}<select value={value} onChange={event=>{const scene_overrides={...(editor.scene_overrides||{})},shared={...(scene_overrides.shared||{})},option=options.find(option=>option.value===event.target.value);if(option)shared[key]={value:option.value,label:option.label,prompt:option.prompt};else delete shared[key];scene_overrides.shared=shared;setEditor({...editor,scene_overrides});}} className="mt-1 min-h-11 w-full rounded-lg border hairline bg-elevated px-3 py-2 text-sm text-zinc-100"><option value="">Use scenario description</option>{groups.map((name,index)=><optgroup key={name||index} label={name}>{options.filter(option=>(option.group||"Choices")===name).map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</optgroup>)}</select></label>;})}</div></section>) }
+          </section>
         </details>
         <details open className="mt-4 rounded-xl border border-violet-500/25 bg-violet-500/[0.04] p-3">
           <summary className="cursor-pointer text-sm font-semibold text-violet-200">Combined scenario prompt preview</summary>
