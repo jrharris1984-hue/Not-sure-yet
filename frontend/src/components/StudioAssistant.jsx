@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { normalizeAiSceneSubjects } from '@/lib/aiSceneDraft';
+import { normalizeAiSceneSubjects, normalizeAiSceneSubjectUpdates } from '@/lib/aiSceneDraft';
 import { MessageCircle, Send, Sparkles, X, RotateCcw, Loader2 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { endpoints } from '@/lib/api';
@@ -115,7 +115,7 @@ export default function StudioAssistant() {
         setMessages(currentMessages => [...currentMessages, {
           role: 'assistant',
           content: `I turned your brief into editable selections for ${subjects.length} ${subjects.length === 1 ? 'person' : 'people'}. Review them below, then apply the draft to Create Studio. Nothing renders until you choose Generate.`,
-          sceneDraft: { subjects, description: text },
+          sceneDraft: { subjects, subjectUpdates: normalizeAiSceneSubjectUpdates(result.subjects), description: text },
         }]);
         return;
       }
@@ -138,7 +138,7 @@ export default function StudioAssistant() {
 
   const applySceneDraft = sceneDraft => {
     if (!sceneDraft?.subjects?.length) return;
-    navigate('/create?start=build', { state: { studioAssistantDraft: sceneDraft } });
+    navigate('/create?start=build', { state: { studioAssistantDraft: { ...sceneDraft, mergeIntoCurrent: location.pathname === '/create' } } });
     setOpen(false);
   };
 
