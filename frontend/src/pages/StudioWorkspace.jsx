@@ -165,11 +165,35 @@ export default function StudioWorkspace() {
     const draft=location.state?.studioAssistantDraft;
     if(!draft || !Array.isArray(draft.subjects) || !draft.subjects.length || appliedAssistantDraft.current===location.key)return;
     appliedAssistantDraft.current=location.key;
-    const nextPeople=draft.subjects.map((subject,index)=>({...previewPerson(subject),name:subject.dna?.identity?.name || `Person ${index+1}`}));
-    setPeople(nextPeople);setActive(0);setRelationship('Choose later');setDescription(String(draft.description || ''));
+    const mergeIntoCurrent=draft.mergeIntoCurrent===true && people.length>0;
+    const subjectUpdates=Array.isArray(draft.subjectUpdates)?draft.subjectUpdates:[];
+    let nextPeople=draft.subjects.map((subject,index)=>{
+      const current=mergeIntoCurrent?people[index]:null;
+      if(!current)return {...previewPerson(subject),name:subject.dna?.identity?.name || `Person ${index+1}`};
+      const updates=subjectUpdates[index]?.dna || {},dna={...current.dna},selections={...(current.dna?._catalogSelections || {})};
+      for(const [section,fields] of Object.entries(updates)){
+        if(!dna[section] || !fields || typeof fields!=='object' || Array.isArray(fields) || current.locks?.[section])continue;
+        const nextFields={...dna[section]},nextSelections={...(selections[section] || {})};
+        for(const [field,value] of Object.entries(fields)){
+          if(!(field in nextFields) || current.field_locks?.[section]?.[field] || value===null || value==='')continue;
+          nextFields[field]=value;nextSelections[field]=value;
+        }
+        dna[section]=nextFields;selections[section]=nextSelections;
+      }
+      dna._catalogSelections=selections;
+      return {...current,dna};
+    });
+    if(mergeIntoCurrent && people.length>draft.subjects.length)nextPeople=[...nextPeople,...people.slice(draft.subjects.length)];
+    const incomingDescription=String(draft.description || '').trim(),currentDescription=String(description || '').trim();
+    const nextDescription=mergeIntoCurrent && currentDescription && incomingDescription
+      ? currentDescription.toLowerCase().includes(incomingDescription.toLowerCase())?currentDescription:`${currentDescription}\n\n${incomingDescription}`
+      : incomingDescription || currentDescription;
+    setPeople(nextPeople);setActive(0);
+    if(!mergeIntoCurrent)setRelationship('Choose later');
+    setDescription(nextDescription);
     setMode('character');setPanel('character');setShowStart(false);generation.clearResults();
     navigate({pathname:location.pathname,search:location.search},{replace:true,state:null});
-  },[generation.clearResults,location.key,location.pathname,location.search,location.state,navigate]);
+  },[description,generation.clearResults,location.key,location.pathname,location.search,location.state,navigate,people]);
   useEffect(()=>{
     if(!requestedCharacterId){appliedCharacterId.current='';return;}
     if(appliedCharacterId.current===requestedCharacterId)return;
