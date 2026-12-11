@@ -1,5 +1,7 @@
 import {useEffect,useMemo,useState} from 'react';
 import {endpoints} from '@/lib/api';
+import {SECTIONS} from '@/lib/dna';
+import {expandPrompt} from '@/lib/promptMap';
 import {studioFeatureSection} from '@/lib/studioFeatures';
 
 const SCENARIO_DETAIL_FIELDS = [
@@ -22,6 +24,29 @@ function scenarioFieldOptions(spec){
   if(spec?.groups?.length)return spec.groups;
   return [{name:'',options:spec?.options||[]}];
 }
+function scenarioFieldSpec(section,key){return studioFeatureSection(section)?.fields.find(field=>field.key===key);}
+function scenarioFieldLabel(section,key,catalog){
+  const spec=scenarioFieldSpec(section,key);
+  return catalog.sections?.find(item=>item.key===section)?.fields?.find(item=>item.key===key)?.label || spec?.label || key;
+}
+function scenarioFieldOptions(section,key,catalog){
+  const spec=scenarioFieldSpec(section,key);
+  const savedSection=catalog.sections?.find(item=>item.key===section);
+  const savedField=savedSection?.fields?.find(item=>item.key===key);
+  let entries;
+  if(savedSection?.exact_fields)entries=savedField?.options || [];
+  else if(savedField?.options)entries=savedField.options;
+  else entries=spec?.groups?.length
+    ? spec.groups.flatMap(group=>group.options.map(value=>({value,label:spec.optionLabels?.[value]||value,keywords:'',group:group.name})))
+    : (spec?.options||[]).map(value=>({value,label:spec.optionLabels?.[value]||value,keywords:'',group:''}));
+  return entries.map(entry=>{
+    const value=typeof entry==='string'?entry:entry.value;
+    const label=typeof entry==='string'?(spec?.optionLabels?.[value]||value):(entry.label||value);
+    const custom=String(value).startsWith('custom_');
+    const prompt=(typeof entry==='object'&&entry.keywords?.trim()) || (custom?label:expandPrompt(section,key,value));
+    return {value,label,group:typeof entry==='string'?'':entry.group||'',prompt};
+  }).filter(option=>option.value);
+}
 function parentOf(folder){return folder?.parent_id || '';}
 function getFolderPath(folders,id){
   const parts=[];let current=folders.find(folder=>folder.id===id);let guard=0;
@@ -31,11 +56,13 @@ function getFolderPath(folders,id){
 
 export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChange=()=>{},onLoadIdea=()=>{},onClose=()=>{}}){
   const [folders,setFolders]=useState([]),[ideas,setIdeas]=useState(initialIdeas),[currentFolderId,setCurrentFolderId]=useState('');
+  const [promptCatalog,setPromptCatalog]=useState({sections:[]});
   const [selectedId,setSelectedId]=useState(''),[editor,setEditor]=useState(null),[query,setQuery]=useState('');
   const [context,setContext]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const [collapsedFolders,setCollapsedFolders]=useState({});
   const [veniceChange,setVeniceChange]=useState(''),[veniceSuggestion,setVeniceSuggestion]=useState(''),[veniceBusy,setVeniceBusy]=useState(false),[veniceError,setVeniceError]=useState('');
   useEffect(()=>{setIdeas(initialIdeas);},[initialIdeas]);
+  useEffect(()=>{let active=true;endpoints.settings().then(settings=>{if(active&&Array.isArray(settings?.prompt_catalog?.sections))setPromptCatalog(settings.prompt_catalog);}).catch(()=>{});return()=>{active=false;};},[]);
   useEffect(()=>{let active=true;endpoints.listImageIdeaFolders().then(result=>{if(active)setFolders(result||[]);}).catch(e=>{if(active)setError(e?.response?.data?.detail||e.message||'Could not load folders.');});return()=>{active=false;};},[]);
   const children=useMemo(()=>folders.filter(folder=>parentOf(folder)===currentFolderId),[folders,currentFolderId]);
   const files=useMemo(()=>ideas.filter(idea=>(idea.folder_id||'')===currentFolderId).filter(idea=>!query||[idea.name,idea.description,...(idea.tags||[])].join(' ').toLowerCase().includes(query.toLowerCase())),[ideas,currentFolderId,query]);
@@ -144,21 +171,22 @@ export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChang
               {SCENARIO_DETAIL_FIELDS.filter(item=>item.group===group).map(item=>{
                 const spec=scenarioFieldSpec(item.section,item.field);
                 if(!spec)return null;
-                const key=`${item.section}.${item.field}`;
-                const value=editor.scene_overrides?.[key] || '';
-                return <label key={key} className="block text-xs text-zinc-300">{spec.label}
+                const key=item.section+'.'+item.field;
+                const options=scenarioFieldOptions(item.section,item.field,promptCatalog);
+                const saved=editor.scene_overrides?.[key];
+                const value=typeof saved==='object'&&saved!==null?saved.value:(saved||'');
+                const groups=[...new Set(options.map(option=>option.group||'Choices'))];
+                return <label key={key} className="block text-xs text-zinc-300">{scenarioFieldLabel(item.section,item.field,promptCatalog)}
                   <select value={value} onChange={event=>{
                     const scene_overrides={...(editor.scene_overrides||{})};
-                    if(event.target.value)scene_overrides[key]=event.target.value;else delete scene_overrides[key];
+                    const option=options.find(item=>item.value===event.target.value);
+                    if(option)scene_overrides[key]={value:option.value,label:option.label,prompt:option.prompt};
+                    else delete scene_overrides[key];
                     setEditor({...editor,scene_overrides});
                   }} className="mt-1 min-h-11 w-full rounded-lg border hairline bg-elevated px-3 py-2 text-sm text-zinc-100">
                     <option value="">Use prompt description</option>
-                    {scenarioFieldOptions(spec).map((groupOption,index)=><optgroup key={groupOption.name||index} label={groupOption.name||spec.label}>
-                      {groupOption.options.map(option=>{
-                        const optionValue=typeof option==='string'?option:option.value;
-                        const optionLabel=typeof option==='string'?(spec.optionLabels?.[option]||option):(option.label||option.value);
-                        return <option key={optionValue} value={optionValue}>{optionLabel}</option>;
-                      })}
+                    {groups.map((name,index)=><optgroup key={name||index} label={name}>
+                      {options.filter(option=>(option.group||'Choices')===name).map(option=><option key={option.value} value={option.value}>{option.label}</option>)}
                     </optgroup>)}
                   </select>
                 </label>;

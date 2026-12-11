@@ -106,7 +106,7 @@ export default function StudioWorkspace() {
   const filteredSavedIdeas=savedIdeas.filter(idea=>{const searchable=[idea.name,idea.description,idea.cast_category,...(idea.tags||[])].map(value=>String(value||'').toLowerCase()).join(' ');const [groupId,folderOption]=savedIdeaFolderFilter.split('::');const inFolder=!savedIdeaFolderFilter || (groupId==='cast'?(idea.cast_category || 'Uncategorized')===folderOption:(idea.tags || []).includes(folderOption));return inFolder && searchable.includes(query.toLowerCase());});
   const visibleSavedIdeas=filteredSavedIdeas.slice(savedIdeasPage*SAVED_IDEAS_PAGE_SIZE,(savedIdeasPage+1)*SAVED_IDEAS_PAGE_SIZE);
   const selectedSavedIdea=visibleSavedIdeas.find(idea=>idea.id===selectedSavedIdeaId) || visibleSavedIdeas[0] || null;
-  const effectiveDescription=[description,...Object.entries(sceneOverrides).map(([key,value])=>{const [section,field]=key.split('.');const label=sectionFor(section)?.fields.find(item=>item.key===field)?.label || field;return `${label}: ${Array.isArray(value)?value.join(', '):value}.`;})].join(' ');
+  const effectiveDescription=[description,...Object.entries(sceneOverrides).map(([key,value])=>{const [section,field]=key.split('.');const label=sectionFor(section)?.fields.find(item=>item.key===field)?.label || field;const selected=typeof value==='object'&&value!==null?(value.prompt||value.value||''):Array.isArray(value)?value.join(', '):value;return selected?`${label}: ${selected}.`:'';})].filter(Boolean).join(' ');
   const fileUrl=useRef(''), mounted=useRef(true), appliedAssistantDraft=useRef(''), appliedCharacterId=useRef(''), appliedRenderRecipe=useRef(''), clearNextDraft=useRef(false);
   const editInstruction=mode==='image' && preserveFace && instruction.trim()
     ? `Keep the adult subject's face, identity, hair, expression, and camera framing unchanged. Make only this requested edit: ${instruction.trim()}`
@@ -490,7 +490,8 @@ export default function StudioWorkspace() {
     generation.resetControls();generation.clearResults();setDialog(null);setReturnToInspector(false);
   }
   const choiceField=dialog?.type==='field'?sectionFor(dialog.section)?.fields.find(field=>field.key===dialog.field):null;
-  const choiceValue=mode==='describe' && !Object.prototype.hasOwnProperty.call(sceneOverrides,`${dialog?.section}.${dialog?.field}`)?undefined:person.dna[dialog?.section]?.[dialog?.field];
+  const savedChoice=sceneOverrides[`${dialog?.section}.${dialog?.field}`];
+  const choiceValue=mode==='describe' && !Object.prototype.hasOwnProperty.call(sceneOverrides,`${dialog?.section}.${dialog?.field}`)?undefined:typeof savedChoice==='object'&&savedChoice!==null?savedChoice.value:person.dna[dialog?.section]?.[dialog?.field];
   const [sliderDraft,setSliderDraft]=useState('');
   useEffect(()=>{if(dialog?.type==='field' && choiceField?.type==='slider')setSliderDraft(String(choiceValue ?? choiceField.defaultValue ?? choiceField.min));},[dialog?.type,dialog?.section,dialog?.field,choiceField?.type,choiceField?.defaultValue,choiceField?.min,choiceValue]);
   const choices=choiceField?studioFeatureOptions(dialog.section,dialog.field).filter(option=>option.label.toLowerCase().includes(query.toLowerCase()) &&
