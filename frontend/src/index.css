@@ -311,6 +311,12 @@ button:not(:disabled):active, a[role="button"]:active {
 @media (max-width: 767px) {
   .studio-shell .chip { min-height: 42px; }
   .studio-shell :where(input[type="text"], input[type="search"], input[type="number"], textarea, select) { font-size: 16px; }
+  /* Keep the assistant available without covering the primary content or
+     competing with the bottom navigation. The full label remains in its
+     panel, while the launcher becomes an unmistakable compact affordance. */
+  .studio-assistant-launcher { right: .75rem !important; bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px)) !important; min-height: 44px !important; width: 44px; justify-content: center; padding: 0 !important; }
+  .studio-assistant-launcher span { display: none; }
+  .studio-shell .mobile-bottom-nav { box-shadow: 0 -8px 24px rgba(0,0,0,.34); }
 }
 @media (prefers-reduced-motion: reduce) {
   .studio-skeleton, .studio-loading-dot { animation: none; }

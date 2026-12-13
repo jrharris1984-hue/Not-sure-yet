@@ -39,14 +39,15 @@ test("desktop exposes the main workspaces and secondary More destinations", () =
   expect(container.querySelector('[data-testid="nav-library"]').getAttribute("aria-current")).toBe("page");
 });
 
-test("mobile keeps four destinations and More visible", () => {
+test("mobile prioritizes active workflow destinations and keeps More visible", () => {
   render();
   expect(container.querySelectorAll("a").length).toBe(4);
-  for (const id of ["create", "shoots", "projects", "library"]) {
+  for (const id of ["create", "library", "shoots", "queue"]) {
     expect(container.querySelector(`[data-testid="nav-${id}-mobile"]`)).not.toBeNull();
   }
   expect(container.querySelector('[data-testid="nav-more-mobile"]')).not.toBeNull();
   expect(container.querySelector('[data-testid="nav-tools-mobile"]')).toBeNull();
+  expect(container.querySelector('[data-testid="nav-projects-mobile"]')).toBeNull();
 });
 
 test("mobile Create goes to the unified creation workspace", () => {
