@@ -47,6 +47,12 @@ const relationshipFromPeople = people => {
   return value && value !== 'none' ? value : 'Choose later';
 };
 const subjectLetter = index => String.fromCharCode(65 + index);
+const guidedSteps = [
+  {id:'people',label:'People',short:'Cast',icon:UsersRound,description:'Choose the people and how they are connected.'},
+  {id:'look',label:'Look',short:'Character',icon:WandSparkles,description:'Edit each character’s identity and appearance.'},
+  {id:'scene',label:'Scene',short:'Setting',icon:Camera,description:'Choose the setting, pose, lighting, and camera.'},
+  {id:'output',label:'Output',short:'Render',icon:SlidersHorizontal,description:'Select the workflow, LoRA, seed, and image count.'},
+];
 const navigation = [
   {to:'/projects',label:'Dashboard',icon:Layers}, {to:'/library',label:'Library',icon:Images},
   {to:'/queue',label:'Queue',icon:ListOrdered},
@@ -564,16 +570,30 @@ export default function StudioWorkspace() {
     category==='intimate'?INTIMATE_DETAIL_GROUPS.find(group=>group.key===intimateGroup)?.fields.includes(field.key):category==='wardrobe'?field.key!=='outfit_mode' && (showInactiveWardrobe || !wardrobeFieldDisabled(field.key,person.dna.wardrobe)) && groups.find(group=>group.key===groupKey)?.fields.some(f=>f.key===field.key):true);
   const matched=matchingWorkspaceFields(allowed.map(key=>({...sectionFor(key),title:sectionNames[key]})),detailQuery).filter(item=>item.section!=='identity' || item.field.key!=='name');
   const directory=studioCategoryDirectory().filter(item=>mode==='character' || item.panel==='scene');
+  const guidedStep=mode==='character'?(panel==='output'?'output':panel==='scene'?'scene':category==='scenario'?'people':'look'):null;
+  const guidedStepIndex=guidedSteps.findIndex(step=>step.id===guidedStep);
+  const guidedStepInfo=guidedSteps[guidedStepIndex] || guidedSteps[0];
+  const goToGuidedStep=step=>{
+    setDetailQuery('');
+    if(step==='people'){setPanel('character');setCategory('scenario');return;}
+    if(step==='look'){setPanel('character');setCategory('identity');return;}
+    if(step==='scene'){setPanel('scene');setCategory('scene');return;}
+    if(step==='output'){setPanel('output');}
+  };
   const navigationContent=<nav className="cs-navigation" aria-label="Studio navigation">{navigation.map(item=><Link key={item.to} to={item.to} aria-current={item.to==='/create'?'page':undefined}><item.icon size={21} strokeWidth={1.7}/><span>{item.label}</span></Link>)}</nav>;
+  const castTabs=<div className="cs-cast-tabs" role="tablist" aria-label="Edit each character">{people.map((p,index)=><button key={index} type="button" role="tab" aria-selected={active===index} className={`cs-cast-tab${active===index?' is-active':''}`} onClick={()=>setActive(index)}><span className="cs-cast-letter">{subjectLetter(index)}</span><span><strong>Character {subjectLetter(index)}</strong><small>{p.name || 'New character'}</small></span></button>)}</div>;
+  const castTypeSelect=<label className="cs-label cs-cast-type-select">Cast type<select aria-label="Cast type" value={relationship} onChange={event=>changeRelationship(event.target.value)}>{castRelationships.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select></label>;
 
   const inspectorContent=<>
     <div className="cs-inspector-heading"><span className="cs-eyebrow">WORKSPACE</span><h2>{panel==='output'?'Output settings':panel==='scene'?'Build the scene':panel==='prompt'?(mode==='image'?'Describe the edit':'Describe your image'):'Your character'}</h2></div>
+    {mode==='character' && <section className="cs-guided-flow" aria-label="Guided create steps"><div className="cs-guided-flow-heading"><div><span className="cs-eyebrow">GUIDED CREATE · {guidedStepIndex+1} / {guidedSteps.length}</span><h3>{guidedStepInfo.label}</h3><p>{guidedStepInfo.description}</p></div><span className="cs-guided-flow-status">{guidedStepInfo.short}</span></div><div className="cs-guided-steps" role="tablist" aria-label="Create steps">{guidedSteps.map((step,index)=>{const Icon=step.icon;return <button key={step.id} type="button" role="tab" aria-selected={guidedStep===step.id} aria-label={`${index+1}. ${step.label}`} onClick={()=>goToGuidedStep(step.id)}><span className="cs-guided-step-number">{index+1}</span><Icon size={14}/><span>{step.label}</span></button>;})}</div><div className="cs-guided-advance">{guidedStepIndex>0 && <button type="button" className="cs-text-button" onClick={()=>goToGuidedStep(guidedSteps[guidedStepIndex-1].id)}>Back</button>}{guidedStepIndex<guidedSteps.length-1 && <button type="button" className="cs-guided-next" onClick={()=>goToGuidedStep(guidedSteps[guidedStepIndex+1].id)}>Continue to {guidedSteps[guidedStepIndex+1].label}<ChevronRight size={14}/></button>}{guidedStep==='output' && <span className="cs-guided-ready">Review your setup, then generate below.</span>}</div></section>}
     {(generation.busy==='Generating' || generation.pending) && <p className="cs-live-edit-note" role="status">Your current render keeps the settings it was submitted with. Changes here are ready for the next render.</p>}
     <fieldset disabled={locked} className="cs-controls">
+      {mode==='character' && panel!=='character' && <section className="cs-cast-strip" aria-label="Current cast"><div className="cs-cast-strip-heading"><div><span className="cs-eyebrow">CURRENT CAST</span><strong>{people.length} {people.length===1?'person':'people'}</strong></div><span className="cs-note">Select a character to edit</span></div>{castTabs}{castTypeSelect}</section>}
       {panel==='character' && <>
         <div className="cs-person-editor">
           <div className="cs-person-editor-heading"><div><span className="cs-eyebrow">EDIT EACH CHARACTER</span><strong>{people.length>1?`Character A · Character ${subjectLetter(people.length-1)}`:'Character A'}</strong></div><span className="cs-cast-count">{people.length} {people.length===1?'person':'people'}</span></div>
-          <div className="cs-cast-tabs" role="tablist" aria-label="Edit each character">{people.map((p,index)=><button key={index} type="button" role="tab" aria-selected={active===index} className={`cs-cast-tab${active===index?' is-active':''}`} onClick={()=>setActive(index)}><span className="cs-cast-letter">{subjectLetter(index)}</span><span><strong>Character {subjectLetter(index)}</strong><small>{p.name || 'New character'}</small></span></button>)}</div>
+          {castTabs}
           <select className="cs-sr-only" aria-label="Selected person" value={active} onChange={event=>setActive(Number(event.target.value))}>{people.map((p,index)=><option key={index} value={index}>Character {subjectLetter(index)} · {p.name}</option>)}</select>
           <div className="cs-person-actions">{people.length<4 && <button type="button" className="cs-square" aria-label="Add another person" title="Add another person (up to 4)" onClick={addPerson}><Plus size={18}/><span>Add person</span></button>}{people.length>1 && <button type="button" className="cs-text-button" onClick={()=>{setPeople(current=>current.filter((_,index)=>index!==active));setActive(Math.max(0,active===people.length-1?active-1:active));}}>Remove Character {subjectLetter(active)}</button>}</div>
         </div>
@@ -639,7 +659,7 @@ export default function StudioWorkspace() {
       {(panel==='character' || panel==='scene') && <>
         {panel==='scene' && mode==='character' && <CreativeInspirationPanel mode="character" value={description} disabled={locked} onChange={setDescription}/>}
         <button type="button" className="cs-category-browser" onClick={()=>open({type:'categories',title:'All character and scene controls'})}><span className="cs-category-browser-title">Browse all controls</span><span>{directory.length} categories · every setting →</span></button>
-        {category==='scenario' && <section className="cs-casting-summary"><div className="cs-casting-summary-heading"><div><h3>People &amp; casting</h3><p className="cs-note">Choose the cast type first, then edit Character A and Character B above.</p></div><span className="cs-cast-count">{people.length} {people.length===1?'person':'people'}</span></div><label className="cs-label">Cast type<select aria-label="Cast type" value={relationship} onChange={event=>changeRelationship(event.target.value)}>{castRelationships.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select></label><p className="cs-note">Choosing Twins, Sisters, or another pair automatically adds Character B when needed. Each character keeps separate controls for name, age, hair, face, body, outfit, and skin.</p>{people.length>1 && <div className="cs-casting-status"><span>Current pairing</span><strong>{castRelationships.find(option=>option.value===relationship)?.label || relationship}</strong></div>}</section>}
+        {category==='scenario' && <section className="cs-casting-summary"><div className="cs-casting-summary-heading"><div><h3>People &amp; casting</h3><p className="cs-note">Choose the cast type first, then edit Character A and Character B above.</p></div><span className="cs-cast-count">{people.length} {people.length===1?'person':'people'}</span></div>{castTypeSelect}<p className="cs-note">Choosing Twins, Sisters, or another pair automatically adds Character B when needed. Each character keeps separate controls for name, age, hair, face, body, outfit, and skin.</p>{people.length>1 && <div className="cs-casting-status"><span>Current pairing</span><strong>{castRelationships.find(option=>option.value===relationship)?.label || relationship}</strong></div>}</section>}
         {mode==='describe' && <p className="cs-note">Only details you change here are added to your prompt. {Object.keys(sceneOverrides).length>0 && <button type="button" className="cs-text-button" onClick={()=>setSceneOverrides({})}>Use prompt only</button>}</p>}
         <label className="cs-search"><span className="cs-sr-only">Find a detail</span><input type="search" aria-label="Find a detail" placeholder="Find a detail…" value={detailQuery} onChange={event=>setDetailQuery(event.target.value)}/></label>
         {!detailQuery && <>
@@ -651,6 +671,7 @@ export default function StudioWorkspace() {
         <div className="cs-field-list">{detailQuery?matched.length?matched.map(item=>renderField(item.section,item.field)):<p className="cs-note" role="status">No matching details. Try another word.</p>:activeFields.map(field=>renderField(category,field))}</div>
       </>}
       {panel==='output' && <>
+        {mode==='character' && <section className="cs-review-card" aria-label="Setup review"><div className="cs-review-heading"><div><span className="cs-eyebrow">SETUP REVIEW</span><h3>Ready to generate</h3></div><span className="cs-review-check">✓</span></div><div className="cs-review-chips"><span>{people.length} {people.length===1?'adult':'adults'}</span><span>{castRelationships.find(option=>option.value===relationship)?.label || 'Solo'}</span><span>{person?.dna?.scene?.environment || 'Prompt-led setting'}</span><span>{shape}</span></div><div className="cs-review-subjects">{people.map((subject,index)=><div key={index}><strong>Character {subjectLetter(index)}</strong><span>{subject.name || 'New character'} · age {subject.dna?.identity?.age || '—'}</span></div>)}</div><div className="cs-review-actions"><button type="button" onClick={()=>goToGuidedStep('people')}>Edit people</button><button type="button" onClick={()=>goToGuidedStep('look')}>Edit look</button><button type="button" onClick={()=>goToGuidedStep('scene')}>Edit scene</button></div></section>}
         <section className="cs-model-picker" aria-label="Generation model controls">
           <div className="cs-model-picker-heading"><div><span className="cs-eyebrow">MODEL &amp; STYLE</span><h3>Choose your workflow</h3></div><span className="cs-model-picker-count">{generation.workflows.length} available</span></div>
           <label className="cs-label">Workflow<select aria-label="Workflow" value={generation.workflow?.id || ''} onChange={event=>generation.chooseWorkflow(event.target.value)}>{generation.workflows.map(workflow=><option key={workflow.id} value={workflow.id}>{workflow.name}</option>)}</select></label>
