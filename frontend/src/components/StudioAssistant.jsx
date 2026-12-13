@@ -184,7 +184,7 @@ export default function StudioAssistant() {
         <p className="mt-2 text-[10px] text-zinc-500">Your question and active prompt context are sent to your configured local Ollama server.</p>
       </form>
     </section>}
-    <button type="button" aria-label={open ? 'Close Studio AI assistant' : 'Open Studio AI assistant'} aria-expanded={open} onClick={() => setOpen(value => !value)} className={`fixed ${placement.button} z-[69] inline-flex min-h-11 items-center gap-2 rounded-full border border-violet-200/40 bg-violet-300 px-4 text-sm font-semibold text-slate-950 shadow-lg`}>
+    <button type="button" aria-label={open ? 'Close Studio AI assistant' : 'Open Studio AI assistant'} aria-expanded={open} onClick={() => setOpen(value => !value)} className={`studio-assistant-launcher fixed ${placement.button} z-[69] inline-flex min-h-11 items-center gap-2 rounded-full border border-violet-200/40 bg-violet-300 px-4 text-sm font-semibold text-slate-950 shadow-lg`}>
       {open ? <X size={16}/> : <MessageCircle size={16}/>} <span>AI assistant</span>
     </button>
   </>;

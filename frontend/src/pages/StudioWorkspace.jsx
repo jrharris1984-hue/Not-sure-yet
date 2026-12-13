@@ -1,6 +1,6 @@
 import WardrobeOverview from "@/components/WardrobeOverview";
 import ScenarioFileExplorer from "@/components/ScenarioFileExplorer";
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 import {Link, useLocation, useNavigate} from 'react-router-dom';
 import {ImagePlus, Images, UsersRound, WandSparkles, SlidersHorizontal, Layers, Settings, ListOrdered, Menu, Plus, Shuffle, ChevronRight, Download, Maximize2, Camera, Clapperboard, Video, Type} from 'lucide-react';
 import {Dialog, DialogContent, DialogTitle, DialogDescription} from '@/components/ui/dialog';
@@ -65,7 +65,7 @@ export default function StudioWorkspace() {
   const requestedSection=startParams.get('section');
   const requestedPanel=sceneSections.includes(requestedSection)?'scene':'character';
   const recipeNavigation=location.state?.renderRecipe;
-  const incomingRecipe=recipeNavigation?.recipe || {};
+  const incomingRecipe=useMemo(()=>recipeNavigation?.recipe || {},[recipeNavigation?.recipe]);
   const exactImageRecipe=location.state?.renderRecipeMode==='exact' &&
     (incomingRecipe.workflow_type || recipeNavigation?.workflow_type)==='image' && incomingRecipe.operation!=='edit';
   const [showStart,setShowStart]=useState(()=>!startMode && !initialDraft && !location.state?.studioAssistantDraft && !exactImageRecipe);
@@ -115,6 +115,7 @@ export default function StudioWorkspace() {
     ? `Keep the adult subject's face, identity, hair, expression, and camera framing unchanged. Make only this requested edit: ${instruction.trim()}`
     : instruction;
   const generation=useWorkspaceGeneration({mode,people,relationship,description:effectiveDescription,instruction:editInstruction,file,referenceSource,count,shape,sceneName,initialDraft});
+  const clearGenerationResults=generation.clearResults;
   const locked=generation.busy==='Saving';
   const person=people[active] || people[0];
   const outputs=generation.renders.flatMap(render=>(render.output_files || []).map(url=>({url,id:render.id})));
@@ -151,7 +152,7 @@ export default function StudioWorkspace() {
     generation.setLora(savedLora?{name:savedLora.name || '',strength:Number(savedLora.strength ?? 0.8),triggerWords:savedLora.triggers || []}:{name:'',strength:0.8,triggerWords:[]});
     generation.clearResults();setSelectedOutput('');setError('');
     setIdeaAssistant({busy:false,suggestion:null,error:''});
-  },[exactImageRecipe,generation.loading,location.key]);
+  },[exactImageRecipe,generation.loading,location.key,generation,incomingRecipe]);
   useEffect(()=>{
     mounted.current=true;
     let cancelled=false;
@@ -191,9 +192,9 @@ export default function StudioWorkspace() {
     setPeople(nextPeople);setActive(0);
     if(!mergeIntoCurrent)setRelationship('Choose later');
     setDescription(nextDescription);
-    setMode('character');setPanel('character');setShowStart(false);generation.clearResults();
+    setMode('character');setPanel('character');setShowStart(false);clearGenerationResults();
     navigate({pathname:location.pathname,search:location.search},{replace:true,state:null});
-  },[description,generation.clearResults,location.key,location.pathname,location.search,location.state,navigate,people]);
+  },[description,clearGenerationResults,location.key,location.pathname,location.search,location.state,navigate,people]);
   useEffect(()=>{
     if(!requestedCharacterId){appliedCharacterId.current='';return;}
     if(appliedCharacterId.current===requestedCharacterId)return;
@@ -205,7 +206,7 @@ export default function StudioWorkspace() {
         ? character.subjects.map((subject,index)=>previewPerson({name:subject.name || `Person ${index+1}`,dna:subject.dna,subjects:[subject],thumbnail:character.thumbnail,locks:character.locks}))
         : [previewPerson(character)];
       setPeople(subjects);setActive(0);setMode('character');setPanel('character');setShowStart(false);
-      generation.clearResults();setSelectedOutput('');
+      clearGenerationResults();setSelectedOutput('');
       const next=new URLSearchParams(location.search);next.delete('character');
       navigate({pathname:'/create',search:next.toString()?`?${next.toString()}`:''},{replace:true,state:null});
     }).catch(()=>{
@@ -213,7 +214,7 @@ export default function StudioWorkspace() {
       appliedCharacterId.current='';setError('Could not load that saved character. Open it from Library and try again.');
     });
     return()=>{cancelled=true;};
-  },[generation.clearResults,location.search,navigate,requestedCharacterId]);
+  },[clearGenerationResults,location.search,navigate,requestedCharacterId]);
   useEffect(()=>{
     if(clearNextDraft.current){clearNextDraft.current=false;clearStudioDraft();setDraftSaved(false);setHasDraft(false);return;}
     const ok=saveStudioDraft({

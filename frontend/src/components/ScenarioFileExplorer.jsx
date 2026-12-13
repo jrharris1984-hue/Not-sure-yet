@@ -4,6 +4,7 @@ import {expandPrompt} from '@/lib/promptMap';
 import {studioFeatureSection} from '@/lib/studioFeatures';
 import {analyzeScenarioPrompt} from '@/lib/scenarioPromptAnalysis';
 import {newCatalogKey} from '@/lib/promptCatalog';
+import {parseScenarioBatchInput, scenarioBatchPayloads} from '@/lib/scenarioBatchImport';
 
 const SCENARIO_DETAIL_FIELDS = [
   {section:'physique',field:'body_type',group:'Character'},
@@ -79,6 +80,11 @@ export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChang
   const [selectedId,setSelectedId]=useState(''),[editor,setEditor]=useState(null),[query,setQuery]=useState('');
   const [context,setContext]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const [collapsedFolders,setCollapsedFolders]=useState({});
+  const [batchOpen,setBatchOpen]=useState(false),[batchText,setBatchText]=useState(''),[batchRows,setBatchRows]=useState([]),[batchError,setBatchError]=useState(''),[batchBusy,setBatchBusy]=useState(false);
+  const [photoSetBusy,setPhotoSetBusy]=useState(false),[photoSetMessage,setPhotoSetMessage]=useState('');
+  const [bulkAnalyzeBusy,setBulkAnalyzeBusy]=useState(false),[bulkAnalyzeMessage,setBulkAnalyzeMessage]=useState('');
+  const [bulkAiBusy,setBulkAiBusy]=useState(false);
+  const [bulkSuggestions,setBulkSuggestions]=useState([]),[bulkSuggestionSelection,setBulkSuggestionSelection]=useState({}),[bulkLibraryBusy,setBulkLibraryBusy]=useState(false);
   const [scenarioAnalysis,setScenarioAnalysis]=useState(null),[activePersonIndex,setActivePersonIndex]=useState(0),[selectedSuggestions,setSelectedSuggestions]=useState({});
   const [veniceChange,setVeniceChange]=useState(''),[veniceSuggestion,setVeniceSuggestion]=useState(''),[veniceBusy,setVeniceBusy]=useState(false),[veniceError,setVeniceError]=useState('');
   useEffect(()=>{setIdeas(initialIdeas);},[initialIdeas]);
@@ -127,6 +133,154 @@ export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChang
     finally{setBusy(false);setContext(null);}
   }
   function newScenario(folderId=currentFolderId){setScenarioAnalysis(null);setActivePersonIndex(0);setSelectedSuggestions({});setEditor({id:'',name:'Untitled scenario',description:'',folder_id:folderId,cast_category:'Uncategorized',tags:[],count:1,shape:'Portrait',scene_name:'Use current scene',negative_prompt:'',selected_lora:{},scene_overrides:{},workflow_id:'',workflow_name:'',seed:null});setSelectedId('');}
+  function stageScenarioBatch(value){try{const rows=parseScenarioBatchInput(value);setBatchRows(rows);setBatchError('');}catch(error){setBatchRows([]);setBatchError(error.message||'Could not read this scenario batch.');}}
+  async function createScenarioBatch(){
+    if(!batchRows.length)return;
+    setBatchBusy(true);setBatchError('');
+    try{const created=[];for(const payload of scenarioBatchPayloads(batchText,currentFolderId))created.push(await endpoints.createImageIdea(payload));const next=[...created,...ideas];saveIdeas(next);setBatchOpen(false);setBatchText('');setBatchRows([]);setSelectedId(created[0]?.id||'');}
+    catch(error){setBatchError(error?.response?.data?.detail||error.message||'Could not create the scenario batch.');}
+    finally{setBatchBusy(false);}
+  }
+  async function createPhotoSet(){
+    const scenarios=ideas.filter(idea=>(idea.folder_id||'')===currentFolderId).sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),undefined,{numeric:true}));
+    if(!currentFolder||!scenarios.length)return;
+    const setName=currentFolder.name;
+    if(!window.confirm(`Queue ${scenarios.length} images for the “${setName}” photo set?`))return;
+    setPhotoSetBusy(true);setPhotoSetMessage('');setError('');
+    const photoSetId=(globalThis.crypto?.randomUUID?.()||`scenario-set-${Date.now()}`);
+    let queued=0;
+    try{
+      for(const [index,scenario] of scenarios.entries()){
+        await endpoints.dispatchRender({
+          prompt_positive:String(scenario.description||'').trim(),
+          prompt_negative:String(scenario.negative_prompt||'').trim(),
+          workflow_id:scenario.workflow_id||undefined,
+          seed:scenario.seed!==null&&scenario.seed!==undefined&&scenario.seed!==''&&Number.isFinite(Number(scenario.seed))?Number(scenario.seed):undefined,
+          batch_size:1,
+          shoot_id:photoSetId,
+          shoot_frame_index:index,
+        });
+        queued+=1;
+        setPhotoSetMessage(`Queued ${queued} of ${scenarios.length} images…`);
+      }
+      setPhotoSetMessage(`Photo set queued · ${queued} images. Track them in the render queue and gallery.`);
+    }catch(error){
+      setPhotoSetMessage(`Queued ${queued} of ${scenarios.length}; the remaining images were not queued.`);
+      setError(error?.response?.data?.detail||error.message||'Could not queue the photo set.');
+    }finally{setPhotoSetBusy(false);}
+  }
+  function scenarioAnalyzerFields(){
+    return SCENARIO_DETAIL_FIELDS.map(item=>({section:item.section,field:item.field,label:scenarioFieldLabel(item.section,item.field,promptCatalog),scope:item.scope||'person',options:scenarioFieldOptions(item.section,item.field,promptCatalog)}));
+  }
+  function compactScenarioAnalyzerFields(text=''){
+    const normalized=String(text||'').toLowerCase();
+    const fields=scenarioAnalyzerFields().map(item=>{
+      const options=item.options||[];
+      const relevant=options.filter(option=>normalized.includes(String(option.label||'').toLowerCase())||normalized.includes(String(option.value||'').toLowerCase()));
+      const remainder=options.filter(option=>!relevant.includes(option));
+      return {...item,options:[...relevant,...remainder].slice(0,6).map(option=>({value:option.value,label:option.label,prompt:option.label}))};
+    });
+    while(JSON.stringify(fields).length>10000){
+      const largest=fields.reduce((best,item,index)=>item.options.length>(fields[best]?.options?.length||0)?index:best,0);
+      if(!fields[largest]?.options?.length)break;
+      fields[largest].options.pop();
+    }
+    return fields;
+  }
+  function applyScenarioAnalysis(idea,analysis,source='rules'){
+    const scene_overrides={...(idea.scene_overrides||{})};
+    const people=Array.from({length:analysis.count},(_,index)=>scene_overrides.people?.[index]||{id:String.fromCharCode(97+index),label:'Person '+String.fromCharCode(65+index),details:{}});
+    const shared={...(scene_overrides.shared||{})};
+    for(const match of analysis.matches){
+      const detail={value:match.option.value,label:match.option.label,prompt:match.option.prompt};
+      if(match.scope==='shared')shared[match.key]=detail;
+      else if(people[match.personIndex])people[match.personIndex].details[match.key]=detail;
+    }
+    scene_overrides.shared=shared;scene_overrides.person_count=analysis.count;scene_overrides.people=people;
+    scene_overrides.analysis={actions:analysis.actions||[],countConfidence:analysis.countConfidence,source};
+    return {...idea,count:analysis.count,scene_overrides};
+  }
+  function rulesAnalysisForIdea(idea){
+    const fields=scenarioAnalyzerFields();
+    const analysis=analyzeScenarioPrompt({text:idea.description||'',folderName:getFolderPath(folders,idea.folder_id||''),category:idea.cast_category||'',fields});
+    return {updated:applyScenarioAnalysis(idea,analysis,'rules'),analysis};
+  }
+  async function analyzeAllScenarios(){
+    const scenarios=ideas.filter(idea=>(idea.folder_id||'')===currentFolderId);
+    if(!currentFolder||!scenarios.length)return;
+    if(!window.confirm(`Analyze and save details for all ${scenarios.length} scenarios in “${currentFolder.name}”?`))return;
+    setBulkAnalyzeBusy(true);setBulkAnalyzeMessage('');setError('');
+    const updated=[];let completed=0;
+    try{
+      for(const idea of scenarios){
+        const analyzed=rulesAnalysisForIdea(idea);
+        const saved=await endpoints.updateImageIdea(idea.id,analyzed.updated);
+        updated.push(saved);completed+=1;
+        setBulkAnalyzeMessage(`Analyzed ${completed} of ${scenarios.length} scenarios…`);
+      }
+      const suggestions=[];const seen=new Set();
+      for(const idea of scenarios){
+        const analyzed=rulesAnalysisForIdea(idea);
+        for(const item of analyzed.analysis.suggestions||[]){
+          const key=`${item.section}|${item.field}|${String(item.label||'').toLowerCase().replace(/\s+/g,' ').trim()}`;
+          if(!seen.has(key)){seen.add(key);suggestions.push(item);}
+        }
+      }
+      setBulkSuggestions(suggestions);setBulkSuggestionSelection(Object.fromEntries(suggestions.map((_,index)=>[index,true])));
+      saveIdeas(ideas.map(idea=>updated.find(item=>item.id===idea.id)||idea));
+      setBulkAnalyzeMessage(`Analyzed and saved ${completed} scenarios${suggestions.length?`. Review ${suggestions.length} possible Prompt Library additions below.`:'.'}`);
+    }catch(error){
+      if(updated.length)saveIdeas(ideas.map(idea=>updated.find(item=>item.id===idea.id)||idea));
+      setBulkAnalyzeMessage(`Saved ${completed} of ${scenarios.length} analyzed scenarios.`);
+      setError(error?.response?.data?.detail||error.message||'Could not analyze every scenario.');
+    }finally{setBulkAnalyzeBusy(false);}
+  }
+  async function analyzeAllScenariosWithAI(){
+    const scenarios=ideas.filter(idea=>(idea.folder_id||'')===currentFolderId);
+    if(!currentFolder||!scenarios.length)return;
+    if(!window.confirm(`Run AI analysis on all ${scenarios.length} scenarios in “${currentFolder.name}”? This may take a while and use your configured AI provider.`))return;
+    setBulkAiBusy(true);setBulkAnalyzeMessage('');setError('');
+    const updated=[];const suggestions=[];const seen=new Set();let completed=0;
+    try{
+      for(const idea of scenarios){
+        const fields=compactScenarioAnalyzerFields(idea.description||'');
+        const analysis=await endpoints.aiAnalyzeScenarioPrompt({text:idea.description||'',folder_name:getFolderPath(folders,idea.folder_id||''),cast_category:idea.cast_category||'',fields});
+        const countHint=analyzeScenarioPrompt({text:idea.description||'',folderName:getFolderPath(folders,idea.folder_id||''),category:idea.cast_category||'',fields});
+        if(countHint.countConfidence==='explicit')analysis.count=countHint.count;
+        const saved=await endpoints.updateImageIdea(idea.id,applyScenarioAnalysis(idea,analysis,'AI'));
+        updated.push(saved);completed+=1;
+        for(const item of analysis.suggestions||[]){
+          const key=`${item.section}|${item.field}|${String(item.label||'').toLowerCase().replace(/\s+/g,' ').trim()}`;
+          if(!seen.has(key)){seen.add(key);suggestions.push(item);}
+        }
+        setBulkAnalyzeMessage(`AI analyzed ${completed} of ${scenarios.length} scenarios…`);
+      }
+      saveIdeas(ideas.map(idea=>updated.find(item=>item.id===idea.id)||idea));
+      setBulkSuggestions(suggestions);setBulkSuggestionSelection(Object.fromEntries(suggestions.map((_,index)=>[index,true])));
+      setBulkAnalyzeMessage(`AI analyzed and saved ${completed} scenarios${suggestions.length?`. Review ${suggestions.length} possible Prompt Library additions below.`:'.'}`);
+    }catch(error){
+      if(updated.length)saveIdeas(ideas.map(idea=>updated.find(item=>item.id===idea.id)||idea));
+      setBulkAnalyzeMessage(`Saved ${completed} of ${scenarios.length} AI-analyzed scenarios.`);
+      setError(error?.response?.data?.detail||error.message||'Could not complete the AI analysis pass.');
+    }finally{setBulkAiBusy(false);}
+  }
+  async function addBulkSuggestionsToLibrary(){
+    const picked=bulkSuggestions.filter((_,index)=>bulkSuggestionSelection[index]);
+    if(!picked.length)return;
+    setBulkLibraryBusy(true);setError('');
+    try{
+      const settings=await endpoints.settings();const catalog=JSON.parse(JSON.stringify(settings?.prompt_catalog||promptCatalog||{sections:[]}));let added=0;
+      for(const item of picked){
+        const section=catalog.sections.find(entry=>entry.key===item.section),field=section?.fields?.find(entry=>entry.key===item.field);
+        if(!field)continue;
+        field.options=Array.isArray(field.options)?field.options:[];
+        const exists=field.options.some(entry=>String(typeof entry==='string'?entry:entry.label||entry.value||'').toLowerCase().replace(/\s+/g,' ').trim()===String(item.label||'').toLowerCase().replace(/\s+/g,' ').trim());
+        if(!exists){field.options.push({value:newCatalogKey(),label:item.label,keywords:item.keywords||item.label,group:item.group||'From scenarios'});added+=1;}
+      }
+      await endpoints.updateSettings({prompt_catalog:catalog});setPromptCatalog(catalog);setBulkSuggestions([]);setBulkSuggestionSelection({});setBulkAnalyzeMessage(`Added ${added} new Prompt Library option${added===1?'':'s'} from the analyzed folder.`);
+    }catch(error){setError(error?.response?.data?.detail||error.message||'Could not update the Prompt Library.');}
+    finally{setBulkLibraryBusy(false);}
+  }
   async function askVeniceToRevise(){
     if(!veniceChange.trim()){setVeniceError('Describe the small change you want Venice to make.');return;}
     setVeniceBusy(true);setVeniceError('');setVeniceSuggestion('');
@@ -150,7 +304,7 @@ export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChang
     if(!editor?.description?.trim()){setError('Add scenario text before running AI analysis.');return;}
     setBusy(true);setError('');
     try{
-      const fields=SCENARIO_DETAIL_FIELDS.map(item=>({section:item.section,field:item.field,label:scenarioFieldLabel(item.section,item.field,promptCatalog),scope:item.scope||'person',options:scenarioFieldOptions(item.section,item.field,promptCatalog)}));
+      const fields=compactScenarioAnalyzerFields(editor.description||'');
       const analysis=await endpoints.aiAnalyzeScenarioPrompt({text:editor.description,folder_name:getFolderPath(folders,editor.folder_id||''),cast_category:editor.cast_category||'',fields});
       const countHint=analyzeScenarioPrompt({text:editor.description,folderName:getFolderPath(folders,editor.folder_id||''),category:editor.cast_category||'',fields});if(countHint.countConfidence==='explicit')analysis.count=countHint.count;
       const scene_overrides={...(editor.scene_overrides||{})};
@@ -214,7 +368,11 @@ export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChang
       <p className="cs-note">Right-click a folder to add a subfolder, rename it, or remove an empty folder.</p>
     </aside>
     <section className="cs-scenario-files" onContextMenu={event=>openContext(event,null)}>
-      <header className="cs-file-explorer-toolbar"><div className="cs-file-breadcrumb"><button type="button" onClick={()=>{setCurrentFolderId('');setEditor(null);}}>My scenarios</button>{currentFolderId&&<><span>›</span><span>{getFolderPath(folders,currentFolderId)}</span></>}</div><input type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Search scenario files…"/><button type="button" disabled={busy} onClick={()=>newFolder(currentFolderId)}>＋ Folder</button><button type="button" onClick={newScenario}>＋ Scenario</button><button type="button" onClick={onClose}>Close</button></header>
+      <header className="cs-file-explorer-toolbar"><div className="cs-file-breadcrumb"><button type="button" onClick={()=>{setCurrentFolderId('');setEditor(null);}}>My scenarios</button>{currentFolderId&&<><span>›</span><span>{getFolderPath(folders,currentFolderId)}</span></>}</div><input type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Search scenario files…"/><button type="button" disabled={busy} onClick={()=>newFolder(currentFolderId)}>＋ Folder</button><button type="button" onClick={()=>{setBatchOpen(true);setBatchError('');}}>＋ Batch</button>{currentFolderId&&ideas.filter(idea=>(idea.folder_id||'')===currentFolderId).length>0&&<><button type="button" className="cs-analyze-all-button" disabled={bulkAnalyzeBusy||bulkAiBusy||photoSetBusy||busy} onClick={analyzeAllScenarios}>{bulkAnalyzeBusy?'Analyzing…':`🔎 Analyze all · ${ideas.filter(idea=>(idea.folder_id||'')===currentFolderId).length}`}</button><button type="button" className="cs-ai-analyze-all-button" disabled={bulkAnalyzeBusy||bulkAiBusy||photoSetBusy||busy} onClick={analyzeAllScenariosWithAI}>{bulkAiBusy?'AI analyzing…':`🤖 AI analyze all · ${ideas.filter(idea=>(idea.folder_id||'')===currentFolderId).length}`}</button><button type="button" className="cs-photo-set-button" disabled={photoSetBusy||bulkAnalyzeBusy||bulkAiBusy||busy} onClick={createPhotoSet}>{photoSetBusy?'Queueing…':`📸 Create photo set · ${ideas.filter(idea=>(idea.folder_id||'')===currentFolderId).length}`}</button></>}<button type="button" onClick={newScenario}>＋ Scenario</button><button type="button" onClick={onClose}>Close</button></header>
+      {photoSetMessage&&<p className="cs-note" role="status">{photoSetMessage}</p>}
+      {bulkAnalyzeMessage&&<p className="cs-note" role="status">{bulkAnalyzeMessage}</p>}
+      {bulkSuggestions.length>0&&<section className="cs-bulk-suggestions" aria-label="Bulk Prompt Library additions"><div className="cs-notepad-title"><span>Review {bulkSuggestions.length} possible Prompt Library additions</span><button type="button" onClick={()=>{setBulkSuggestions([]);setBulkSuggestionSelection({});}}>Dismiss</button></div><p className="cs-note">These are new phrases found across the analyzed folder. Review the checked options before adding them to the library.</p><div className="cs-bulk-suggestion-list">{bulkSuggestions.map((item,index)=><label key={`${item.section}-${item.field}-${item.label}`}><input type="checkbox" checked={!!bulkSuggestionSelection[index]} onChange={event=>setBulkSuggestionSelection(current=>({...current,[index]:event.target.checked}))}/><span>{item.fieldLabel}: {item.label} <small>→ {item.section}.{item.field}</small></span></label>)}</div><div className="cs-notepad-actions"><button type="button" disabled={bulkLibraryBusy||!Object.values(bulkSuggestionSelection).some(Boolean)} onClick={addBulkSuggestionsToLibrary}>{bulkLibraryBusy?'Saving…':'Add selected to Prompt Library'}</button><button type="button" disabled={bulkLibraryBusy} onClick={()=>setBulkSuggestionSelection(Object.fromEntries(bulkSuggestions.map((_,index)=>[index,false])))}>Clear selection</button></div></section>}
+      {batchOpen&&<section className="cs-notepad pane" aria-label="Batch scenario input"><div className="cs-notepad-title"><span>▤ Batch scenario input</span><button type="button" onClick={()=>setBatchOpen(false)}>Close</button></div><p className="cs-note">Paste one scenario per block. The first line becomes the file name; the remaining lines become the prompt. Blank lines separate scenarios.</p><textarea aria-label="Batch scenario input text" rows={10} value={batchText} onChange={event=>{setBatchText(event.target.value);setBatchRows([]);setBatchError('');}} placeholder={'bw-02 · solo · 42 · haveli interior\nPhotorealistic full-body shot...\n\nbw-03 · solo · 42 · haveli interior\nPhotorealistic full-body shot...'} /><div className="cs-notepad-actions"><button type="button" disabled={!batchText.trim()} onClick={()=>stageScenarioBatch(batchText)}>Preview batch</button><span className="cs-note">{batchRows.length?`${batchRows.length} scenarios ready in ${getFolderPath(folders,currentFolderId)}.`:'Up to 500 scenarios'}</span></div>{batchError&&<p className="cs-error" role="alert">{batchError}</p>}{batchRows.length>0&&<><div className="cs-file-listing cs-batch-preview">{batchRows.map((row,index)=><div className="cs-file-listing-row" key={`${index}-${row.name}`}><span>📄 {row.name}</span><span>Scenario</span><span>{row.description.length} chars</span></div>)}</div><div className="cs-notepad-actions"><button type="button" disabled={batchBusy} onClick={createScenarioBatch}>{batchBusy?'Creating…':`Create ${batchRows.length} scenarios`}</button><button type="button" disabled={batchBusy} onClick={()=>{setBatchRows([]);setBatchError('');}}>Discard</button></div></>}</section>}
       {error&&<p className="cs-error" role="alert">{error}</p>}
       {editor?<div className="cs-scenario-notepad">
         <div className="cs-notepad-title"><span>📝 Scenario document</span><button type="button" onClick={()=>setEditor(null)}>Close document</button></div>

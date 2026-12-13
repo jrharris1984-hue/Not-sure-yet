@@ -284,10 +284,34 @@
 .cs-notepad-prompt-label{flex:1}
 .cs-notepad-prompt-label textarea{flex:1;min-height:270px;resize:vertical;font:13px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace}
 .cs-notepad-actions{display:flex;gap:8px;flex-wrap:wrap}
+.cs-bulk-suggestions{margin:10px;border:1px solid #67e8f944;border-radius:12px;background:#67e8f908;padding:10px}
+.cs-bulk-suggestion-list{display:grid;gap:6px;max-height:260px;overflow:auto;margin:10px 0}
+.cs-bulk-suggestion-list label{display:flex;align-items:flex-start;gap:8px;padding:7px 8px;border-radius:7px;color:#dcecf0;font-size:12px}
+.cs-bulk-suggestion-list label:hover{background:#ffffff08}
+.cs-bulk-suggestion-list input{margin-top:2px;accent-color:#67e8f9}
+.cs-bulk-suggestion-list small{color:var(--cs-muted);margin-left:4px}
 .cs-file-context-menu{position:fixed;z-index:1300;min-width:180px;padding:5px;border:1px solid var(--cs-line);border-radius:9px;background:#1c1d27;box-shadow:0 12px 32px #000a}
 .cs-file-context-menu button{display:block;width:100%;padding:9px 11px;border:0;border-radius:6px;background:transparent;color:#e8e7ed;text-align:left;font-size:12px;cursor:pointer}
 .cs-file-context-menu button:hover{background:#ffffff14}
-@media(max-width:760px){.cs-scenario-explorer{grid-template-columns:1fr;min-height:unset}.cs-scenario-tree{max-height:22dvh}.cs-scenario-tree>.cs-note{display:none}.cs-scenario-files{min-height:50dvh}.cs-file-explorer-toolbar input{max-width:100%;flex:1}.cs-file-listing-heading,.cs-file-listing-row{min-width:500px}.cs-file-listing{overflow:auto}}
+@media(max-width:760px){
+  .cs-scenario-explorer{grid-template-columns:1fr;min-height:unset}
+  .cs-scenario-tree{max-height:22dvh}
+  .cs-scenario-tree>.cs-note{display:none}
+  .cs-scenario-files{min-height:50dvh;min-width:0}
+  .cs-file-explorer-toolbar{align-items:stretch;gap:8px;padding:10px}
+  .cs-file-explorer-toolbar .cs-file-breadcrumb{flex:1 1 100%;min-width:0;overflow:hidden}
+  .cs-file-explorer-toolbar .cs-file-breadcrumb span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cs-file-explorer-toolbar input{order:2;flex:1 1 100%;max-width:none;min-width:0;min-height:42px}
+  .cs-file-explorer-toolbar>button{flex:1 1 auto;min-height:42px;min-width:0;white-space:nowrap}
+  .cs-file-explorer-toolbar .cs-analyze-all-button,.cs-file-explorer-toolbar .cs-ai-analyze-all-button,.cs-file-explorer-toolbar .cs-photo-set-button{flex:1 1 100%;order:3}
+  .cs-file-explorer-toolbar .cs-analyze-all-button{border-color:#67e8f966;background:#67e8f912;color:#b6f4fa;font-weight:700}
+  .cs-file-explorer-toolbar .cs-ai-analyze-all-button{order:4;border-color:#c084fc66;background:#c084fc12;color:#ead7ff;font-weight:700}
+  .cs-file-explorer-toolbar .cs-photo-set-button{order:5;border-color:#e9c98a66;background:#e9c98a18;color:#f5dfb0;font-weight:700}
+  .cs-file-listing{overflow:auto}
+  .cs-file-listing-heading,.cs-file-listing-row{min-width:0;grid-template-columns:minmax(0,1fr) auto}
+  .cs-file-listing-heading>:nth-child(2),.cs-file-listing-row>:nth-child(2){display:none}
+  .cs-file-listing-row>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
 
 .cs-file-tree-line{display:flex;align-items:center;gap:2px;padding-left:calc(var(--tree-depth,0)*14px)}
 .cs-file-tree-line .cs-file-tree-item{flex:1;min-width:0;padding-left:7px}
@@ -318,3 +342,30 @@
 .cs-pose-variation-review>details{padding:8px 10px;border:1px solid var(--cs-line);border-radius:8px;background:#0002}
 .cs-pose-variation-review summary{cursor:pointer;font-size:11px;font-weight:650}
 .cs-pose-variation-review textarea{width:100%;min-height:90px;margin-top:8px;font:11px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace}
+
+/* Create workspace mobile palette and control hierarchy. Detailed controls stay
+   available through the existing inspector sheets. */
+@media(max-width:767px){
+ .canvas-studio{--cs-bg:#0b1117;--cs-panel:#121b25;--cs-detail:#1b2a35;--cs-line:#2b414d;--cs-accent:#78e6d0;--cs-accent-wash:rgba(120,230,208,.13)}
+ .canvas-studio .cs-header,.canvas-studio .cs-generate-bar{background:linear-gradient(180deg,#14222c,#101923);border-color:#2b414d}
+ .canvas-studio .cs-header{box-shadow:0 8px 24px rgba(0,0,0,.2)}
+ .canvas-studio .cs-canvas-area{background:radial-gradient(560px 260px at 50% -10%,rgba(120,230,208,.08),transparent 70%),var(--cs-bg);padding-inline:12px}
+ .canvas-studio .cs-canvas-toolbar{padding:10px 0}
+ .canvas-studio .cs-modes{border-color:#2b414d;background:#101923;border-radius:13px;padding:4px}
+ .canvas-studio .cs-modes button,.canvas-studio .cs-modes a{min-height:40px;padding-inline:11px}
+ .canvas-studio .cs-modes [aria-pressed=true]{background:rgba(120,230,208,.13);color:#a4f2e3}
+ .canvas-studio .cs-stage{border-color:#2b414d;background-color:#0d151d;box-shadow:inset 0 1px 0 rgba(255,255,255,.03)}
+ .canvas-studio .cs-mobile-panels{background:#121b25;border-color:#2b414d;padding:6px 12px}
+ .canvas-studio .cs-mobile-panels button{min-height:46px;border:1px solid transparent;color:#9fb3b9}
+ .canvas-studio .cs-mobile-panels button[aria-pressed=true]{background:rgba(120,230,208,.13);border-color:rgba(120,230,208,.38);color:#a4f2e3}
+ .canvas-studio .cs-generate-bar{padding-inline:12px}
+ .canvas-studio .cs-generate{min-height:50px;border-color:rgba(120,230,208,.55);background:#78e6d0;color:#081316;box-shadow:0 5px 18px rgba(58,190,171,.18)}
+ .canvas-studio .cs-generate:hover:not(:disabled){background:#a4f2e3}
+ .canvas-studio .cs-sheet{background:linear-gradient(180deg,#14222c,#0d151d);border-color:#3b5a63;box-shadow:0 -14px 36px rgba(0,0,0,.32)}
+ .canvas-studio .cs-sheet .cs-panel-tabs{background:#101923;border:1px solid #2b414d;border-radius:13px;padding:4px}
+ .canvas-studio .cs-sheet .cs-panel-tabs button{min-height:44px}
+ .canvas-studio .cs-sheet .cs-panel-tabs [aria-pressed=true]{background:rgba(120,230,208,.13);color:#a4f2e3}
+ .canvas-studio input,.canvas-studio textarea,.canvas-studio select,.cs-dialog input,.cs-dialog textarea,.cs-dialog select{background:#0e1821;border-color:#2b414d}
+ .canvas-studio .cs-category-grid button,.canvas-studio .cs-feature-groups button{min-height:46px;border-color:#2b414d}
+ .canvas-studio .cs-category-grid [aria-pressed=true],.canvas-studio .cs-feature-groups [aria-pressed=true]{background:rgba(120,230,208,.13);border-color:rgba(120,230,208,.42);color:#a4f2e3}
+}

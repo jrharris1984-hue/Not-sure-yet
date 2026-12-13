@@ -178,12 +178,12 @@ class WorkflowTemplate(BaseModel):
 class Settings(BaseModel):
     model_config = ConfigDict(extra="ignore")
     id: str = "singleton"
-    comfyui_url: str = "http://localhost:8188"
+    comfyui_url: str = Field(default_factory=lambda: os.environ.get("COMFYUI_URL", "http://localhost:8188").rstrip("/"))
     media_library_url: str = Field(default_factory=lambda: os.environ.get("MEDIA_LIBRARY_URL", "http://192.168.0.16:8010").rstrip("/"))
     openrouter_api_key: str = ""
     openrouter_model: str = "cognitivecomputations/dolphin-mixtral-8x7b"
     ai_provider: str = "venice"  # venice | ollama
-    ollama_url: str = "http://host.docker.internal:11434"
+    ollama_url: str = Field(default_factory=lambda: os.environ.get("OLLAMA_URL", "http://host.docker.internal:11434" if os.environ.get("ULTRA_STUDIO_STORAGE", "mongo").strip().lower() != "sqlite" else "http://127.0.0.1:11434").rstrip("/"))
     ollama_text_model: str = DEFAULT_OLLAMA_TEXT_MODEL
     ollama_vision_model: str = ""
     queue_pause_high_vram: bool = False
@@ -618,8 +618,12 @@ async def openrouter_chat(system: str, user: str, response_format_json: bool = F
         try:
             async with httpx.AsyncClient(timeout=request_timeout) as hc:
                 response = await hc.post(f"{s.ollama_url.rstrip('/')}/api/chat", json=payload)
-                response.raise_for_status()
+                if response.status_code >= 400:
+                    detail = response.text[:600].replace("\n", " ")
+                    raise HTTPException(502, f"Ollama text request failed: {response.status_code} {detail}")
             return response.json()["message"]["content"]
+        except HTTPException:
+            raise
         except (httpx.HTTPError, KeyError, ValueError) as exc:
             raise HTTPException(502, f"Ollama text request failed: {exc}") from exc
     venice_key = os.environ.get("VENICE_API_KEY", "").strip()
@@ -1622,7 +1626,10 @@ async def update_image_idea_taxonomy(body: ImageIdeaTaxonomyBody):
 @api.get("/image-ideas")
 async def list_image_ideas():
     await ensure_image_idea_folders()
-    return await db.image_ideas.find({}, {"_id": 0}).sort("updated_at", -1).to_list(500)
+    # Scenario folders can contain many hundreds of files. The previous 500-item
+    # cap made older imports appear to disappear from the UI even though they
+    # were still stored in the database.
+    return await db.image_ideas.find({}, {"_id": 0}).sort("updated_at", -1).to_list(5000)
 
 
 @api.post("/image-ideas")
@@ -5641,8 +5648,17 @@ async def ai_scenario_analyze(body: ScenarioAnalyzeBody):
         safe_fields.append({"section": section, "field": field, "label": label, "scope": "shared" if raw.get("scope") == "shared" else "person", "options": options})
         allowed[section + "." + field] = {option["value"]: option for option in options}
         scopes[section + "." + field] = "shared" if raw.get("scope") == "shared" else "person"
-    if len(json.dumps(safe_fields, ensure_ascii=True)) > 50000:
-        raise HTTPException(400, "Prompt Library choices are too large to analyze.")
+    # Keep the catalog within a conservative local-model context budget. Older
+    # browser tabs or large custom catalogs may still send a large payload, so
+    # compact it here instead of rejecting the whole analysis request.
+    if len(json.dumps(safe_fields, ensure_ascii=True)) > 10000:
+        for field_spec in safe_fields:
+            field_spec["options"] = field_spec.get("options", [])[:6]
+        while len(json.dumps(safe_fields, ensure_ascii=True)) > 10000:
+            largest = max(safe_fields, key=lambda item: len(item.get("options", [])), default=None)
+            if not largest or not largest.get("options"):
+                break
+            largest["options"].pop()
     system = (
         "Analyze the supplied scenario text and map only details explicitly stated in it. "
         "Return JSON with exactly these keys: people_count, people, shared_details, actions, ambiguous, missing_prompts. "

@@ -1,0 +1,27 @@
+{
+  "name": "ultra-studio-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Ultra Studio desktop launcher",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.ultrastudio.desktop",
+    "productName": "Ultra Studio",
+    "files": ["main.cjs", "preload.cjs"],
+    "extraResources": [
+      { "from": "../frontend/build", "to": "frontend" },
+      { "from": "../desktop/backend-dist", "to": "backend" },
+      { "from": "../desktop/installer", "to": "installer" }
+    ],
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }] },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "createStartMenuShortcut": true }
+  }
+}

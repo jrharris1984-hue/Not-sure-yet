@@ -20,6 +20,9 @@ backend/renders/*
 **/build/
 **/dist/
 
+# desktop packaging output
+desktop/backend-dist/
+
 # ide
 .vscode/
 .idea/
