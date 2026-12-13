@@ -2,7 +2,7 @@ import CharacterPreviewEntry from "@/components/CharacterPreviewEntry";
 import StudioLoading from "@/components/StudioLoading";
 import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Copy, Trash2, Star, StarOff, Plus, Search, Camera, Image as ImageIcon, X } from "lucide-react";
+import { Copy, Trash2, Star, StarOff, Plus, Search, Camera, Image as ImageIcon, X, Info, Shuffle } from "lucide-react";
 import { useState } from "react";
 import { API_BASE, endpoints } from "@/lib/api";
 import { Input } from "@/components/ui/input";
@@ -69,6 +69,17 @@ export default function Library() {
     mutationFn: (renderId) => endpoints.updateCharacter(imageCharacter.id, { default_image_render_id: renderId }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["characters"] }); setImageCharacter(null); toast.success("Default image updated"); },
     onError: () => toast.error("Could not set the character image"),
+  });
+  const newSeed = useMutation({
+    mutationFn: (renderId) => endpoints.recreateRender(renderId, true),
+    onSuccess: (result) => {
+      qc.invalidateQueries({ queryKey: ["character-renders", imageCharacter?.id] });
+      qc.invalidateQueries({ queryKey: ["renders"] });
+      toast.success("New seed added to the render queue", {
+        description: result?.queue_position ? `Queue position #${result.queue_position}` : undefined,
+      });
+    },
+    onError: (error) => toast.error(error?.response?.data?.detail || "Could not queue a new seed"),
   });
 
   return (
@@ -273,10 +284,22 @@ export default function Library() {
               <button type="button" onClick={() => setImageCharacter(null)} aria-label="Close image chooser"><X className="h-5 w-5" /></button></div>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
               {characterImages.filter((r) => r.output_files?.[0]).map((r) => (
-                <button key={r.id} type="button" disabled={chooseImage.isPending} onClick={() => chooseImage.mutate(r.id)}
-                  className={`aspect-square overflow-hidden rounded-lg border ${imageCharacter.default_image_render_id === r.id ? "border-amber-400" : "hairline"}`} aria-label="Use this image as default">
-                  <img src={characterImageUrl(r.output_files[0])} alt="Character render" className="h-full w-full object-cover" />
-                </button>
+                <div key={r.id} className={`overflow-hidden rounded-lg border ${imageCharacter.default_image_render_id === r.id ? "border-amber-400" : "hairline"}`}>
+                  <button type="button" disabled={chooseImage.isPending} onClick={() => chooseImage.mutate(r.id)}
+                    className="block aspect-square w-full" aria-label="Use this image as default" title="Use this image as the character default">
+                    <img src={characterImageUrl(r.output_files[0])} alt="Character render" className="h-full w-full object-cover" />
+                  </button>
+                  <div className="flex items-center gap-1 border-t hairline bg-black/30 p-1">
+                    <Link to={`/gallery?render=${encodeURIComponent(r.id)}&character=${encodeURIComponent(imageCharacter.id)}&name=${encodeURIComponent(imageCharacter.name || "Untitled")}`}
+                      onClick={() => setImageCharacter(null)} className="inline-flex min-h-9 flex-1 items-center justify-center gap-1 rounded-md px-1 text-[10px] font-semibold text-cyan-200 hover:bg-cyan-500/10" title="Review details and actions">
+                      <Info className="h-3.5 w-3.5" /> Details
+                    </Link>
+                    <button type="button" disabled={newSeed.isPending} onClick={() => newSeed.mutate(r.id)}
+                      className="inline-flex min-h-9 flex-1 items-center justify-center gap-1 rounded-md px-1 text-[10px] font-semibold text-violet-200 hover:bg-violet-500/10 disabled:opacity-40" title="Queue this image recipe with a new seed">
+                      <Shuffle className="h-3.5 w-3.5" /> New seed
+                    </button>
+                  </div>
+                </div>
               ))}
             </div>
             {!characterImages.some((r) => r.output_files?.[0]) && <p className="text-sm text-zinc-400">Render an image for this character to choose it here.</p>}
