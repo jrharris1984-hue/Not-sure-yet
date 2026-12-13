@@ -343,6 +343,18 @@
 .cs-pose-variation-review summary{cursor:pointer;font-size:11px;font-weight:650}
 .cs-pose-variation-review textarea{width:100%;min-height:90px;margin-top:8px;font:11px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace}
 
+.cs-model-picker{display:grid;gap:10px;padding:14px;border:1px solid rgba(120,230,208,.28);border-radius:14px;background:linear-gradient(135deg,rgba(120,230,208,.08),rgba(168,139,228,.06));box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
+.cs-model-picker-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.cs-model-picker-heading h3{margin:3px 0 0;font-size:14px;color:#effcf9}
+.cs-model-picker-count{flex:none;padding:4px 8px;border:1px solid rgba(120,230,208,.24);border-radius:999px;color:#9ee9dc;font-size:10px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+.cs-model-picker .cs-label{margin:0}
+.cs-model-picker .cs-note{margin:0}
+.cs-scenario-generation-defaults{display:grid;gap:12px;padding:14px;border:1px solid rgba(168,139,228,.28);border-radius:14px;background:linear-gradient(135deg,rgba(168,139,228,.08),rgba(120,230,208,.04))}
+.cs-scenario-generation-defaults h3{margin:0;color:#f0eaff;font-size:14px}
+.cs-scenario-generation-defaults p{margin:4px 0 0;color:var(--cs-muted);font-size:11px;line-height:1.45}
+.cs-scenario-generation-defaults>label{display:grid;gap:5px;color:#d8d6e2;font-size:11px}
+.cs-scenario-generation-defaults select{min-height:42px}
+
 /* Create workspace mobile palette and control hierarchy. Detailed controls stay
    available through the existing inspector sheets. */
 @media(max-width:767px){

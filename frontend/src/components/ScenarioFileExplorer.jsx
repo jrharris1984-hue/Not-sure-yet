@@ -5,6 +5,7 @@ import {studioFeatureSection} from '@/lib/studioFeatures';
 import {analyzeScenarioPrompt} from '@/lib/scenarioPromptAnalysis';
 import {newCatalogKey} from '@/lib/promptCatalog';
 import {parseScenarioBatchInput, scenarioBatchPayloads} from '@/lib/scenarioBatchImport';
+import UniversalLoraPicker from '@/components/UniversalLoraPicker';
 
 const SCENARIO_DETAIL_FIELDS = [
   {section:'physique',field:'body_type',group:'Character'},
@@ -50,7 +51,10 @@ function scenarioFieldLabel(section,key,catalog){
   return catalog.sections?.find(item=>item.key===section)?.fields?.find(item=>item.key===key)?.label || spec?.label || key;
 }
 function scenarioFieldOptions(section,key,catalog){
-  const spec=scenarioFieldSpec(section,key);
+  // Resolve against the saved catalog first so custom fields/options remain
+  // usable in Scenario Library. Falling back to the shipped feature map keeps
+  // existing installations compatible with older catalog snapshots.
+  const spec=scenarioFieldSpec(section,key,catalog);
   const savedSection=catalog.sections?.find(item=>item.key===section);
   const savedField=savedSection?.fields?.find(item=>item.key===key);
   let entries;
@@ -76,6 +80,7 @@ function getFolderPath(folders,id){
 
 export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChange=()=>{},onLoadIdea=()=>{},onClose=()=>{}}){
   const [folders,setFolders]=useState([]),[ideas,setIdeas]=useState(initialIdeas),[currentFolderId,setCurrentFolderId]=useState('');
+  const [workflowRows,setWorkflowRows]=useState([]);
   const [promptCatalog,setPromptCatalog]=useState({sections:[]});
   const [selectedId,setSelectedId]=useState(''),[editor,setEditor]=useState(null),[query,setQuery]=useState('');
   const [context,setContext]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
@@ -89,6 +94,7 @@ export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChang
   const [veniceChange,setVeniceChange]=useState(''),[veniceSuggestion,setVeniceSuggestion]=useState(''),[veniceBusy,setVeniceBusy]=useState(false),[veniceError,setVeniceError]=useState('');
   useEffect(()=>{setIdeas(initialIdeas);},[initialIdeas]);
   useEffect(()=>{let active=true;endpoints.settings().then(settings=>{if(active&&Array.isArray(settings?.prompt_catalog?.sections))setPromptCatalog(settings.prompt_catalog);}).catch(()=>{});return()=>{active=false;};},[]);
+  useEffect(()=>{let active=true;endpoints.listWorkflows().then(result=>{if(active)setWorkflowRows(Array.isArray(result)?result:[]);}).catch(()=>{});return()=>{active=false;};},[]);
   useEffect(()=>{let active=true;endpoints.listImageIdeaFolders().then(result=>{if(active)setFolders(result||[]);}).catch(e=>{if(active)setError(e?.response?.data?.detail||e.message||'Could not load folders.');});return()=>{active=false;};},[]);
   const children=useMemo(()=>folders.filter(folder=>parentOf(folder)===currentFolderId),[folders,currentFolderId]);
   const files=useMemo(()=>ideas.filter(idea=>(idea.folder_id||'')===currentFolderId).filter(idea=>!query||[idea.name,idea.description,...(idea.tags||[])].join(' ').toLowerCase().includes(query.toLowerCase())),[ideas,currentFolderId,query]);
@@ -151,10 +157,13 @@ export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChang
     let queued=0;
     try{
       for(const [index,scenario] of scenarios.entries()){
+        const scenarioWorkflow=workflowRows.find(item=>item.id===scenario.workflow_id);
         await endpoints.dispatchRender({
           prompt_positive:String(scenario.description||'').trim(),
           prompt_negative:String(scenario.negative_prompt||'').trim(),
           workflow_id:scenario.workflow_id||undefined,
+          workflow_type:scenarioWorkflow?.kind || 'image',
+          selected_loras:scenario.selected_lora?.name?[{name:scenario.selected_lora.name,strength:Number(scenario.selected_lora.strength??0.8),triggers:scenario.selected_lora.triggerWords||[]}]:[],
           seed:scenario.seed!==null&&scenario.seed!==undefined&&scenario.seed!==''&&Number.isFinite(Number(scenario.seed))?Number(scenario.seed):undefined,
           batch_size:1,
           shoot_id:photoSetId,
@@ -354,6 +363,7 @@ export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChang
   }
   const selected=ideas.find(idea=>idea.id===selectedId);
   const selectedFolder=folders.find(folder=>folder.id===selectedId);
+  const scenarioWorkflow=editor?.workflow_id ? workflowRows.find(item=>item.id===editor.workflow_id) : null;
   const composedScenarioPrompt=editor?[
     String(editor.description||'').trim(),
     ...SCENARIO_DETAIL_FIELDS.filter(item=>item.scope==='shared').map(item=>{const key=item.section+'.'+item.field,saved=editor.scene_overrides?.shared?.[key];const value=typeof saved==='object'&&saved!==null?(saved.prompt||saved.value||''):saved;return String(value||'').trim()?scenarioFieldLabel(item.section,item.field,promptCatalog)+': '+value+'.':'';}),
@@ -379,6 +389,13 @@ export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChang
         <label>File name<input value={editor.name} maxLength={80} onChange={event=>setEditor({...editor,name:event.target.value})}/></label>
         <label>Save in<select value={editor.folder_id||''} onChange={event=>setEditor({...editor,folder_id:event.target.value})}><option value="">My scenarios (root)</option>{folders.map(folder=><option key={folder.id} value={folder.id}>{getFolderPath(folders,folder.id)}</option>)}</select></label>
         <label className="cs-notepad-prompt-label">Scenario prompt<textarea autoFocus value={editor.description||''} maxLength={12000} placeholder="Write the scene you want to recreate…" onChange={event=>setEditor({...editor,description:event.target.value})}/></label>
+        <section className="cs-scenario-generation-defaults" aria-label="Scenario generation defaults">
+          <div><h3>Generation defaults</h3><p>Attach the workflow and LoRA you want this scenario to use when opened or included in a photo set. Leave Workflow blank to use the current Create default.</p></div>
+          <label>Workflow<select aria-label="Scenario workflow" value={editor.workflow_id||''} onChange={event=>{const workflow=workflowRows.find(item=>item.id===event.target.value);setEditor({...editor,workflow_id:event.target.value,workflow_name:workflow?.name||'',selected_lora:{}});}}>
+            <option value="">Use Create default</option>{workflowRows.filter(item=>['image','pony'].includes(item.kind)).map(workflow=><option key={workflow.id} value={workflow.id}>{workflow.name}</option>)}
+          </select></label>
+          {scenarioWorkflow&&<UniversalLoraPicker workflow={scenarioWorkflow} value={editor.selected_lora||{}} onChange={selected_lora=>setEditor({...editor,selected_lora})} slotLabel="Scenario LoRA"/>}
+        </section>
         <section className="mt-4 rounded-xl border border-cyan-500/25 bg-cyan-500/[0.04] p-3">
           <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-semibold text-cyan-100">Scenario analyzer</h3><p className="mt-1 text-xs text-zinc-400">Use a rules scan for exact matches, or AI analysis for varied wording. AI uses Ultra Studio’s configured provider; Ollama runs locally when selected in Settings.</p></div><div className="flex flex-wrap gap-2"><button type="button" disabled={busy} onClick={analyzeCurrentScenario}>Rules scan</button><button type="button" disabled={busy} onClick={analyzeScenarioWithAI}>{busy?"Analyzing…":"AI analyze"}</button></div></div>
           {scenarioAnalysis&&<div className="mt-3 space-y-3">

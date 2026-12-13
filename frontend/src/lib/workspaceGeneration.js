@@ -19,7 +19,11 @@ export function workspaceWorkflows(rows, settings, mode) {
       workflow.kind==='edit' || workflow.kind==='image_edit' ||
       style==='qwen_reference' || style==='reference_edit' || style.endsWith('_edit');
   });
-  return available.filter(workflow=>workflow.kind==='image');
+  // Pony is a first-class text-to-image workflow family in Settings, so it
+  // must remain selectable in Create just like the generic image graphs.
+  // Variation/pose/refine graphs are intentionally kept out of this primary
+  // picker because they are dedicated tools, not base generation workflows.
+  return available.filter(workflow=>['image','pony'].includes(workflow.kind));
 }
 const FEATURE_LINKED_PAIRINGS=new Set(['twins','identical twins','triplets','sisters','mother and daughter']);
 // Keep family resemblance editable as a group while leaving expression, hairstyle,

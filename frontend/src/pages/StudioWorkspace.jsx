@@ -628,11 +628,15 @@ export default function StudioWorkspace() {
         <div className="cs-field-list">{detailQuery?matched.length?matched.map(item=>renderField(item.section,item.field)):<p className="cs-note" role="status">No matching details. Try another word.</p>:activeFields.map(field=>renderField(category,field))}</div>
       </>}
       {panel==='output' && <>
-        <label className="cs-label">Workflow<select aria-label="Workflow" value={generation.workflow?.id || ''} onChange={event=>generation.chooseWorkflow(event.target.value)}>{generation.workflows.map(workflow=><option key={workflow.id} value={workflow.id}>{workflow.name}</option>)}</select></label>
+        <section className="cs-model-picker" aria-label="Generation model controls">
+          <div className="cs-model-picker-heading"><div><span className="cs-eyebrow">MODEL &amp; STYLE</span><h3>Choose your workflow</h3></div><span className="cs-model-picker-count">{generation.workflows.length} available</span></div>
+          <label className="cs-label">Workflow<select aria-label="Workflow" value={generation.workflow?.id || ''} onChange={event=>generation.chooseWorkflow(event.target.value)}>{generation.workflows.map(workflow=><option key={workflow.id} value={workflow.id}>{workflow.name}</option>)}</select></label>
+          <p className="cs-note">This controls the model, sampler, canvas, and compatible LoRA families used for the render.</p>
+        </section>
         <div className="cs-two-columns"><label className="cs-label">Images<select value={count} onChange={event=>setCount(Number(event.target.value))}>{[1,2,4].map(value=><option key={value}>{value}</option>)}</select></label><label className="cs-label">Shape<select value={shape} disabled={mode==='image'} onChange={event=>setShape(event.target.value)}>{['Portrait','Square','Landscape'].map(value=><option key={value}>{value}</option>)}</select></label></div>
         <p className="cs-note">{mode==='image'?"Image edits retain the selected workflow’s canvas.":'Each image uses a different seed and is saved to Gallery.'}</p>
+        {mode!=='image' && generation.workflow && <UniversalLoraPicker workflow={generation.workflow} value={generation.lora} onChange={generation.setLora}/>}
         <details className="cs-advanced" open={advancedOpen} onToggle={event=>setAdvancedOpen(event.currentTarget.open)}><summary>Advanced controls</summary>{advancedOpen && <div className="cs-advanced-content"><label className="cs-label">Seed · blank for random<input value={generation.seed} onChange={event=>generation.setSeed(event.target.value)}/></label><label className="cs-label">Negative prompt<textarea rows={3} value={generation.negative} onChange={event=>generation.setNegative(event.target.value)}/></label>
-          {mode!=='image' && generation.workflow && <UniversalLoraPicker workflow={generation.workflow} value={generation.lora} onChange={generation.setLora}/>}
           <label className="cs-label">Final prompt<textarea aria-label="Final prompt" readOnly rows={5} value={generation.prompt.positive}/></label><p className="cs-note">Sampling settings come from the selected workflow.</p>{generation.saved?.id && <Link to={`/create?start=build&character=${encodeURIComponent(generation.saved.id)}`}>Reopen this character in Create</Link>}</div>}</details>
       </>}
     </fieldset>
