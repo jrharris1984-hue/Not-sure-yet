@@ -365,6 +365,8 @@ export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChang
   const selected=ideas.find(idea=>idea.id===selectedId);
   const selectedFolder=folders.find(folder=>folder.id===selectedId);
   const scenarioWorkflow=editor?.workflow_id ? workflowRows.find(item=>item.id===editor.workflow_id) : null;
+  const folderScenarioCount=ideas.filter(idea=>(idea.folder_id||'')===currentFolderId).length;
+  const folderSubfolderCount=children.length;
   const composedScenarioPrompt=editor?[
     String(editor.description||'').trim(),
     ...SCENARIO_DETAIL_FIELDS.filter(item=>item.scope==='shared').map(item=>{const key=item.section+'.'+item.field,saved=editor.scene_overrides?.shared?.[key];const value=typeof saved==='object'&&saved!==null?(saved.prompt||saved.value||''):saved;return String(value||'').trim()?scenarioFieldLabel(item.section,item.field,promptCatalog)+': '+value+'.':'';}),
@@ -379,6 +381,11 @@ export default function ScenarioFileExplorer({ideas:initialIdeas=[],onIdeasChang
       <p className="cs-note">Right-click a folder to add a subfolder, rename it, or remove an empty folder.</p>
     </aside>
     <section className="cs-scenario-files" onContextMenu={event=>openContext(event,null)}>
+      <div className="cs-scenario-overview" aria-label="Scenario folder overview">
+        <div><span>Scenarios here</span><strong>{folderScenarioCount}</strong></div>
+        <div><span>Subfolders</span><strong>{folderSubfolderCount}</strong></div>
+        <div><span>Selection</span><strong>{selected||selectedFolder?'Ready':'None'}</strong></div>
+      </div>
       <header className="cs-file-explorer-toolbar"><div className="cs-file-breadcrumb"><button type="button" onClick={()=>{setCurrentFolderId('');setEditor(null);}}>My scenarios</button>{currentFolderId&&<><span>›</span><span>{getFolderPath(folders,currentFolderId)}</span></>}</div><input type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Search scenario files…"/><button type="button" disabled={busy} onClick={()=>newFolder(currentFolderId)}>＋ Folder</button><button type="button" onClick={()=>{setBatchOpen(true);setBatchError('');}}>＋ Batch</button>{currentFolderId&&ideas.filter(idea=>(idea.folder_id||'')===currentFolderId).length>0&&<><button type="button" className="cs-analyze-all-button" disabled={bulkAnalyzeBusy||bulkAiBusy||photoSetBusy||busy} onClick={analyzeAllScenarios}>{bulkAnalyzeBusy?'Analyzing…':`🔎 Analyze all · ${ideas.filter(idea=>(idea.folder_id||'')===currentFolderId).length}`}</button><button type="button" className="cs-ai-analyze-all-button" disabled={bulkAnalyzeBusy||bulkAiBusy||photoSetBusy||busy} onClick={analyzeAllScenariosWithAI}>{bulkAiBusy?'AI analyzing…':`🤖 AI analyze all · ${ideas.filter(idea=>(idea.folder_id||'')===currentFolderId).length}`}</button><button type="button" className="cs-photo-set-button" disabled={photoSetBusy||bulkAnalyzeBusy||bulkAiBusy||busy} onClick={createPhotoSet}>{photoSetBusy?'Queueing…':`📸 Create photo set · ${ideas.filter(idea=>(idea.folder_id||'')===currentFolderId).length}`}</button></>}<button type="button" onClick={newScenario}>＋ Scenario</button><button type="button" onClick={onClose}>Close</button></header>
       {photoSetMessage&&<p className="cs-note" role="status">{photoSetMessage}</p>}
       {bulkAnalyzeMessage&&<p className="cs-note" role="status">{bulkAnalyzeMessage}</p>}

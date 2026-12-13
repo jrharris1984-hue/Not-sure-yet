@@ -1,2 +1,9 @@
 /* Ultra Studio DNA Builder — app-level styles */
 .App { min-height: 100vh; }
+/* Prompt Library overview and sticky editing actions */
+.prompt-library-overview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.prompt-library-overview>div{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border:1px solid rgba(255,255,255,.08);border-radius:12px;background:linear-gradient(135deg,rgba(255,255,255,.06),rgba(103,232,249,.04));color:#a6a1b7;font-size:.72rem;text-transform:uppercase;letter-spacing:.06em}
+.prompt-library-overview strong{color:#e8e7ed;font-size:1.1rem;text-transform:none;letter-spacing:0}
+.prompt-library-overview .is-dirty{border-color:rgba(251,191,36,.35);background:rgba(251,191,36,.08)}
+.prompt-library-actions{position:sticky;top:8px;z-index:5;padding:10px;border:1px solid rgba(255,255,255,.08);border-radius:12px;background:rgba(18,19,28,.9);backdrop-filter:blur(12px)}
+@media(max-width:640px){.prompt-library-overview{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.prompt-library-overview>div{padding:10px}.prompt-library-actions{top:4px}.prompt-library-actions button,.prompt-library-actions label{min-height:42px;display:inline-flex;align-items:center}}

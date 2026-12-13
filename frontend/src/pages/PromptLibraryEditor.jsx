@@ -79,6 +79,7 @@ export default function PromptLibraryEditor() {
   const section=editableLibrarySection(LIBRARY_SECTIONS.find(item => item.key===sectionKey), draft.sections.find(item => item.key===sectionKey)) || editableSection(sections[0]);
   const selectedField=section.fields.find(item => item.key===fieldKey);
   const currentOption=selectedField?.options.find(option => option.value===optionKey) || selectedField?.options[0];
+  const libraryStats={categories:sections.length,fields:sections.reduce((total,item)=>total+item.fields.length,0),choices:sections.reduce((total,item)=>total+item.fields.reduce((count,field)=>count+(field.options?.length||0),0),0)};
   const defaultKeywords=option => option.value.startsWith('custom_') ? option.label : sectionKey==='shared_poses' ? option.value : expandPrompt(sectionKey,fieldKey,option.value);
   const dirty=JSON.stringify(draft)!==JSON.stringify(saved);
   const changeSection = next => {setDraft(current => ({...current,sections:[...current.sections.filter(item => item.key!==next.key),next]}));setMessage('');setSuggestion(null);setPromptPreview(null);};
@@ -133,9 +134,15 @@ export default function PromptLibraryEditor() {
   };
   if(loading)return <p className="p-6">Loading prompt library…</p>;
   if(!loaded)return <div className="p-6"><p role="alert">{error}</p><Link to="/settings">Return to Settings</Link></div>;
-  return <div className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
+  return <div className="prompt-library-page mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
     <Link to="/settings" className="text-sm text-cyan-200">← Settings</Link>
     <header><h1 className="font-display text-3xl font-bold">Studio Content Manager</h1><p className="mt-2 text-zinc-400">Edit categories and choices without coding. Display names appear in the builder; keywords describe what you want the image model to produce. Wardrobe → Clothing coverage lets you edit coverage instructions. Preview compiled prompt to review a selection before saving; Studio’s final prompt preview shows the full request sent to ComfyUI. Download backup includes built-in choices and original wording in base_keywords; edit keywords to override it. Numeric sliders retain their generated behavior.</p></header>
+    <section className="prompt-library-overview" aria-label="Prompt library overview">
+      <div><span>Categories</span><strong>{libraryStats.categories}</strong></div>
+      <div><span>Subcategories</span><strong>{libraryStats.fields}</strong></div>
+      <div><span>Choices</span><strong>{libraryStats.choices}</strong></div>
+      <div className={dirty?'is-dirty':''}><span>Draft status</span><strong>{dirty?'Needs save':'Saved'}</strong></div>
+    </section>
     {error && <p role="alert" className="text-red-200">{error}</p>}{message && <p role="status" className="text-emerald-200">{message}</p>}
     <nav aria-label="Prompt library folders" className="flex flex-wrap items-center gap-2 text-sm">
       <button className={buttonClass} onClick={() => {setBrowseLevel('categories');setPromptPreview(null);}}>Categories</button>
@@ -144,7 +151,7 @@ export default function PromptLibraryEditor() {
       {browseLevel==='choice' && currentOption && <span>› {currentOption.label}</span>}
       {browseLevel!=='categories' && <button className={`${buttonClass} ml-auto md:hidden`} onClick={() => setBrowseLevel(browseLevel==='choice'?'choices':browseLevel==='choices'?'subcategories':'categories')}>← Back</button>}
     </nav>
-    <div className="flex flex-wrap gap-2">
+    <div className="prompt-library-actions flex flex-wrap gap-2">
       <button className={buttonClass} disabled={busy || !dirty} onClick={save}>Save library</button>
       <button className={buttonClass} disabled={busy || !dirty} onClick={() => {setDraft(saved);chooseSection(LIBRARY_SECTIONS[0].key);setMessage('Unsaved edits discarded.');setSuggestion(null);}}>Discard edits</button>
       <button className={buttonClass} disabled={busy} onClick={backup}>Download backup</button>
