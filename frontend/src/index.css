@@ -99,6 +99,23 @@ code, pre, .font-mono {
   color: #fff;
 }
 
+/* Shared interaction language: make keyboard focus obvious without adding
+   permanent outlines to the visual design. */
+:where(button, a, input, textarea, select, summary):focus-visible {
+  outline: 2px solid #e9c98a;
+  outline-offset: 3px;
+}
+:where(button, a, input, textarea, select, summary):focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* Hover lift is for pointer devices; touch users should not inherit a stuck
+   hover state after tapping a card or stage. */
+@media (hover: hover) and (pointer: fine) {
+  .gallery-poster:hover,
+  .library-character-card:hover { transform: translateY(-3px); }
+}
+
 .grain::before {
   content: "";
   position: fixed;
@@ -164,6 +181,9 @@ code, pre, .font-mono {
   .selection-panel { animation: none; }
   .studio-stage, .studio-progress, .chip { transition: none; }
   .studio-stage:hover, .studio-stage:active, .chip:active { transform: none; }
+  .studio-section-enter, .gallery-poster, .gallery-album, .library-character-card,
+  .ai-assist-reveal { animation: none !important; transition: none !important; }
+  html { scroll-behavior: auto !important; }
 }
 
 /* Chip variants for phases (used by DNA at-a-glance & tag chips) */
