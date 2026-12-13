@@ -188,6 +188,7 @@ export default function Gallery() {
   const [showQcFlagged, setShowQcFlagged] = useState(true);
   const [thumbSize, setThumbSize] = useState("medium");
   const [pageSize, setPageSize] = useState(24);
+  const [customPageSize, setCustomPageSize] = useState("60");
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [compareOpen, setCompareOpen] = useState(false);
@@ -643,11 +644,21 @@ export default function Gallery() {
                 className={`rounded-lg border px-2 py-1 capitalize ${thumbSize === size ? "border-cyan-400 text-cyan-100 bg-cyan-400/10" : "hairline"}`}>{size}</button>
             ))}
             <span className="ml-2">Per page</span>
-            {[12, 16, 20, 24].map((size) => (
+            {[12, 24, 48, 72, 120].map((size) => (
               <button key={size} type="button" onClick={() => { setPageSize(size); setPage(1); }} aria-pressed={pageSize === size}
                 data-testid={`gallery-page-size-${size}`}
                 className={`rounded-lg border px-2 py-1 ${pageSize === size ? "border-amber-400 text-amber-100 bg-amber-400/10" : "hairline"}`}>{size}</button>
             ))}
+            <label className="inline-flex items-center gap-1.5">
+              <span className="sr-only">Custom images per page</span>
+              <input type="number" min="12" max="240" step="1" value={customPageSize}
+                onChange={(event) => setCustomPageSize(event.target.value)}
+                onKeyDown={(event) => { if (event.key === "Enter") { const value = Math.min(240, Math.max(12, Number(event.currentTarget.value) || 60)); setCustomPageSize(String(value)); setPageSize(value); setPage(1); } }}
+                className="h-7 w-16 rounded-lg border hairline bg-elevated px-2 text-center text-xs text-zinc-100" aria-label="Custom images per page" />
+              <button type="button" onClick={() => { const value = Math.min(240, Math.max(12, Number(customPageSize) || 60)); setCustomPageSize(String(value)); setPageSize(value); setPage(1); }}
+                aria-pressed={!([12, 24, 48, 72, 120].includes(pageSize))} data-testid="gallery-page-size-custom"
+                className={`rounded-lg border px-2 py-1 ${!([12, 24, 48, 72, 120].includes(pageSize)) ? "border-amber-400 text-amber-100 bg-amber-400/10" : "hairline"}`}>Custom</button>
+            </label>
           </div>
         )}
       </div>
@@ -723,7 +734,12 @@ export default function Gallery() {
                     <span className="absolute top-1 right-1 z-10 hidden sm:block text-[9px] font-mono px-1.5 py-0.5 rounded backdrop-blur-sm bg-black/60 text-emerald-300 pointer-events-none">
                       {r.anatomy_guard_status === "failed" ? "QC flagged" : isVideoUrl(output) ? "video" : r.output_variants?.enhanced?.length ? "enhanced" : "done"}
                     </span>
-                    {!selectionMode && <div className="absolute bottom-2 right-2 z-10 hidden sm:flex gap-1">
+                    {!selectionMode && <div className="absolute bottom-2 right-2 z-10 flex max-w-[calc(100%-0.5rem)] gap-1">
+                      <button type="button" onClick={() => { setLightbox(r); setShowDetails(true); }}
+                        className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-cyan-300/30 bg-black/85 px-2 py-1.5 text-[10px] font-semibold text-cyan-100 disabled:opacity-40 sm:hidden"
+                        aria-label={`View details for ${r.workflow_name || "render"}`} title="Open photo details" data-testid={`gallery-details-${r.id}`}>
+                        <Info className="h-3.5 w-3.5" /> Details
+                      </button>
                       {!isVideoUrl(output) && <button type="button" onClick={() => recreate.mutate({ id: r.id, variation: true })}
                         disabled={recreate.isPending || rebuildCurrentCompiler.isPending}
                         className="rounded-lg border border-violet-300/30 bg-black/85 px-2 py-1.5 text-[10px] font-semibold text-violet-100 disabled:opacity-40"
