@@ -13,9 +13,9 @@ test('selecting a theme updates app variables, selection and persistent preferen
   expect(container.querySelector('[data-testid="theme-spider"]').getAttribute('aria-pressed')).toBe('true');
   const cleanup = initializeStudioTheme(); expect(document.documentElement.dataset.studioTheme).toBe('spider'); cleanup();
 });
-test('invalid saved themes fall back to Studio and resetting restores default colors', () => {
-  window.localStorage.setItem('ultra-studio:color-theme:v1', 'bad-theme');
-  const cleanup = initializeStudioTheme(); expect(getStudioTheme()).toBe('studio'); cleanup();
+test('invalid saved themes fall back to Neon Lab and resetting restores the default colors', () => {
+  window.localStorage.setItem('ultra-studio:color-theme:v2', 'bad-theme');
+  const cleanup = initializeStudioTheme(); expect(getStudioTheme()).toBe('neon'); cleanup();
   act(() => root.render(<AppearanceSettings />));
   act(() => container.querySelector('[data-testid="theme-ocean"]').click());
   act(() => container.querySelector('[data-testid="theme-studio"]').click());

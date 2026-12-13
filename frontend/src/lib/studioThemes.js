@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react';
-const STORAGE_KEY = 'ultra-studio:color-theme:v1';
-let sessionTheme = 'studio';
+const STORAGE_KEY = 'ultra-studio:color-theme:v2';
+let sessionTheme = 'neon';
 export const STUDIO_THEMES = [
+  { id: 'neon', name: 'Neon Lab', description: 'Black graphite with electric blue, green, violet, and pink accents.', accent: '#00e5ff', rgb: '0, 229, 255', secondary: '#39ff88', secondaryRgb: '57, 255, 136', hue: '187 100% 50%', canvas: '#02060b', surface: '#071521', top: '#12354a', middle: '#0b2735', bottom: '#041019', detail: '#0c2230' },
   { id: 'studio', name: 'Cinematic Studio', description: 'Champagne gold and steel blue on deep graphite.', accent: '#e9c98a', rgb: '233, 201, 138', secondary: '#90a9c3', secondaryRgb: '144, 169, 195', hue: '40 68% 72%', canvas: '#080a10', surface: '#171c25', top: '#343d4b', middle: '#252d39', bottom: '#1b222c', detail: '#252d39' },
   { id: 'spider', name: 'Spider-Man inspired', description: 'Hero red, electric blue, and dark midnight panels.', accent: '#fb7185', rgb: '251, 113, 133', secondary: '#60a5fa', secondaryRgb: '96, 165, 250', hue: '351 95% 71%', canvas: '#070b17', surface: '#151f35', top: '#303d59', middle: '#202b43', bottom: '#151e32', detail: '#202b43' },
   { id: 'midnight', name: 'Midnight', description: 'Cool blue and cyan on deep navy.', accent: '#93c5fd', rgb: '147, 197, 253', secondary: '#67e8f9', secondaryRgb: '103, 232, 249', hue: '213 97% 78%', canvas: '#060b16', surface: '#162033', top: '#30425b', middle: '#203049', bottom: '#152137', detail: '#203049' },
@@ -11,8 +12,8 @@ export const STUDIO_THEMES = [
 ];
 export function getStudioTheme() {
   let id = sessionTheme;
-  try { id = window.localStorage.getItem(STORAGE_KEY) || 'studio'; } catch { /* Session fallback. */ }
-  return STUDIO_THEMES.some(theme => theme.id === id) ? id : 'studio';
+  try { id = window.localStorage.getItem(STORAGE_KEY) || 'neon'; } catch { /* Session fallback. */ }
+  return STUDIO_THEMES.some(theme => theme.id === id) ? id : 'neon';
 }
 export function applyStudioTheme(id) {
   const theme = STUDIO_THEMES.find(item => item.id === id) || STUDIO_THEMES[0];
@@ -34,7 +35,7 @@ export function useStudioTheme() {
   return useSyncExternalStore(callback => {
     window.addEventListener('studio-theme-change', callback); window.addEventListener('storage', callback);
     return () => { window.removeEventListener('studio-theme-change', callback); window.removeEventListener('storage', callback); };
-  }, getStudioTheme, () => 'studio');
+  }, getStudioTheme, () => 'neon');
 }
 export function initializeStudioTheme() {
   applyStudioTheme(getStudioTheme());
