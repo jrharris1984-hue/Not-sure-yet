@@ -123,6 +123,21 @@
 @keyframes cs-progress-sweep { from { transform:translateX(-115%); } to { transform:translateX(310%); } }
 @media(prefers-reduced-motion:reduce) { .cs-render-progress-indeterminate i { width:55%; animation:none; transform:translateX(40%); } }
 
+/* Character setup keeps the canvas useful without letting an empty preview
+   push People & casting and the first detail controls out of view. */
+.cs-canvas-toolbar-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:0}
+.cs-canvas-size-toggle{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:7px 10px;border:1px solid var(--cs-line);border-radius:8px;color:var(--cs-muted);background:var(--cs-detail);font-size:10px;white-space:nowrap}
+.cs-canvas-size-toggle:hover{color:var(--cs-accent);border-color:var(--studio-accent-edge,var(--cs-accent));background:var(--cs-accent-wash)}
+@media(min-width:1024px){
+  .canvas-studio.cs-canvas-compact[data-mode="character"] .cs-stage{flex:0 0 clamp(320px,44dvh,560px);min-height:320px}
+  .canvas-studio.cs-canvas-compact[data-mode="character"] .cs-canvas-area{overflow:auto;padding-bottom:18px}
+  .canvas-studio.cs-canvas-compact[data-mode="character"] .cs-inspector-scroll{padding:15px 18px}
+  .canvas-studio.cs-canvas-compact[data-mode="character"] .cs-inspector-heading{margin-bottom:14px}
+  .canvas-studio.cs-canvas-compact[data-mode="character"] .cs-field{min-height:54px;padding:10px 0}
+  .canvas-studio.cs-canvas-compact[data-mode="character"] .cs-category-grid{gap:5px}
+}
+@media(max-width:1023px){.cs-canvas-size-toggle span{display:none}.cs-canvas-size-toggle{min-width:38px;justify-content:center;padding-inline:8px}.cs-canvas-toolbar-actions{gap:4px}}
+
 
 /* Saved ideas database view. */
 .cs-ideas-database-dialog { width:calc(100vw - 32px); max-width:min(1160px,calc(100vw - 32px)); max-height:92dvh; }
