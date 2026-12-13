@@ -140,7 +140,7 @@ export default function CreationWorkbench({compact=false,section,sections,stages
   const categoryPrevious=categorySections[categoryIndex-1];
   const categoryNext=categorySections[categoryIndex+1];
   const utilities=<><SettingFinder sections={sections} onSelect={onFind}/><label>Controls<select aria-label="Controls" value={mode} onChange={e=>onMode(e.target.value)}><option value="simple">Essentials</option><option value="advanced">All details</option></select></label></>;
-  return <section className="creation-bench" data-mode={guided?'guided':'advanced'} aria-label="Creation workspace">
+  return <section className="creation-bench redesign-v2" data-mode={guided?'guided':'advanced'} aria-label="Creation workspace">
     <header className="bench-title"><div><small>CREATION STUDIO</small><input aria-label="Character name" value={name} placeholder="Untitled character" onChange={e=>onName(e.target.value)}/></div><div className="bench-title-actions">{onReset&&<button type="button" onClick={onReset} disabled={saving} aria-label="Reset current character to defaults">Reset</button>}<button type="button" onClick={onSave} disabled={saving}>{saving?'Saving…':saveError?'Retry save':'Save character'}</button></div></header>
     <nav className="bench-nav" aria-label="Creation tasks">{visiblePages.map(([key,label,Icon])=><button key={key} aria-current={key===page?'page':undefined} onClick={()=>setPage(key)}><Icon size={17}/>{label}</button>)}</nav>
     <div role="region" className="bench-scroll" ref={pane} aria-label={(visiblePages.find(p=>p[0]===page)?.[1]||pages.find(p=>p[0]===page)?.[1]||'Creation')+' workspace'}>

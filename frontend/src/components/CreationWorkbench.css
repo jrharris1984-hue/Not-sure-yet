@@ -339,6 +339,61 @@ body:has(.creation-bench){position:fixed;inset:0}
 }
 @media(max-width:390px){.creation-bench .bench-focused-navigation{grid-template-columns:minmax(0,1fr)}}
 
+/* Neon Lab redesign: a deliberate visual break from the original purple
+   studio. Keep the component structure and saved-data behavior unchanged,
+   but give the creation flow its own black/blue/green operating surface. */
+.creation-bench.redesign-v2{
+  --bench-line:#16435c;
+  --bench-bg:#03070d;
+  --neon-blue:#00d9ff;
+  --neon-green:#39ff88;
+  --neon-purple:#b86cff;
+  --neon-pink:#ff3cac;
+  background:radial-gradient(900px 560px at 78% -16%,#007fbd24,transparent 62%),radial-gradient(700px 500px at -12% 84%,#00ff8a12,transparent 62%),#03070d;
+  color:#e8fbff;
+}
+.creation-bench.redesign-v2 .bench-title{position:relative;min-height:76px;padding:12px clamp(16px,3vw,42px);border-bottom:1px solid #0b3d59;background:linear-gradient(105deg,#050d17f2,#061622e8 58%,#061c1af2);box-shadow:0 8px 28px #0008,inset 0 -1px #00d9ff1f}
+.creation-bench.redesign-v2 .bench-title::after{content:"";position:absolute;inset:auto 0 0;height:2px;background:linear-gradient(90deg,transparent,#00d9ff,#39ff88,#b86cff,transparent);opacity:.9}
+.creation-bench.redesign-v2 .bench-title small,.creation-bench.redesign-v2 .bench-footer small,.creation-bench.redesign-v2 .bench-context label,.creation-bench.redesign-v2 .bench-setting-label{color:#5eeaff;letter-spacing:.12em;text-transform:uppercase}
+.creation-bench.redesign-v2 .bench-title input{color:#f2ffff;text-shadow:0 0 16px #00d9ff44}
+.creation-bench.redesign-v2 .bench-title button{border-color:#1a6c83;background:#081b29;color:#b9f7ff;box-shadow:inset 0 0 0 1px #00d9ff12,0 4px 12px #0008}
+.creation-bench.redesign-v2 .bench-title button:hover{border-color:#00d9ff;background:#0a2b3b;color:#fff}
+.creation-bench.redesign-v2 .bench-nav{position:relative;padding:20px 12px;background:linear-gradient(180deg,#06111d,#030a12);border-right:1px solid #0b4663}
+.creation-bench.redesign-v2 .bench-nav::before{content:"BUILD MODE";display:block;margin:0 8px 12px;color:#4cbfd6;font:700 10px/1 "JetBrains Mono",monospace;letter-spacing:.16em}
+.creation-bench.redesign-v2 .bench-nav button{position:relative;min-height:58px;border:1px solid #0d354a;border-radius:14px;background:linear-gradient(145deg,#0b1d2c,#07121d);color:#8caebc;box-shadow:0 4px 0 #010408,0 10px 20px #0005;transition:transform 160ms ease,border-color 160ms ease,color 160ms ease,box-shadow 160ms ease}
+.creation-bench.redesign-v2 .bench-nav button:hover{transform:translateX(3px);border-color:#00d9ff88;color:#d7fbff;box-shadow:0 5px 0 #010408,0 12px 22px #0008}
+.creation-bench.redesign-v2 .bench-nav button[aria-current=page]{transform:translateX(5px);border-color:#00d9ff;background:linear-gradient(105deg,#06364a,#082b35 60%,#0c2b20);color:#eaffff;box-shadow:inset 3px 0 #00d9ff,0 5px 0 #010408,0 0 24px #00d9ff22}
+.creation-bench.redesign-v2 .bench-nav button[aria-current=page] svg{color:#39ff88;filter:drop-shadow(0 0 7px #39ff88)}
+.creation-bench.redesign-v2 .bench-scroll{background:linear-gradient(180deg,#040a12aa,#03070d);scrollbar-color:#12627c #06101a}
+.creation-bench.redesign-v2 .bench-scroll h1{color:#f0ffff;text-shadow:0 0 18px #00d9ff22}
+.creation-bench.redesign-v2 .bench-scroll .pane,.creation-bench.redesign-v2 .selection-panel{border-color:#0f4259!important;background:linear-gradient(145deg,#081521e8,#061019e8);box-shadow:inset 0 1px #ffffff0b,0 16px 36px #0007}
+.creation-bench.redesign-v2 .bench-journey-rail{border-color:#14718a;background:linear-gradient(145deg,#071d2a,#06141e 62%,#08251c);box-shadow:inset 0 1px #ffffff14,0 0 34px #00d9ff12,0 14px 34px #0008}
+.creation-bench.redesign-v2 .bench-journey-heading small{color:#39ff88;text-shadow:0 0 10px #39ff88}
+.creation-bench.redesign-v2 .bench-journey-heading>span{color:#00d9ff;text-shadow:0 0 10px #00d9ff}
+.creation-bench.redesign-v2 .bench-journey-tabs button{border-color:#15506a;background:linear-gradient(155deg,#0d2b3b,#081722);box-shadow:0 5px 0 #010408,0 0 0 1px #00d9ff08,0 10px 18px #0007}
+.creation-bench.redesign-v2 .bench-journey-tabs button:hover{border-color:#00d9ff;box-shadow:0 7px 0 #010408,0 0 22px #00d9ff25}
+.creation-bench.redesign-v2 .bench-journey-tabs button[aria-current=step]{border-color:#39ff88;background:linear-gradient(145deg,#0b4a4f,#09352b 65%,#10263a);box-shadow:inset 0 1px #ffffff2b,0 6px 0 #010408,0 0 28px #39ff8830}
+.creation-bench.redesign-v2 .bench-journey-number{border-color:#167f9a;color:#00d9ff}.creation-bench.redesign-v2 .bench-journey-tabs button[aria-current=step] .bench-journey-number{background:#39ff88;border-color:#39ff88;color:#03120a;box-shadow:0 0 12px #39ff88}
+.creation-bench.redesign-v2 .bench-journey-copy small{color:#6d9cac}.creation-bench.redesign-v2 .bench-journey-tabs button[aria-current=step] .bench-journey-copy small{color:#c7ffe0}
+.creation-bench.redesign-v2 .bench-footer{min-height:72px;padding-inline:clamp(16px,3vw,42px);border-top-color:#0b4663;background:linear-gradient(105deg,#06131f,#06212a 58%,#082319);box-shadow:0 -10px 30px #0008}
+.creation-bench.redesign-v2 .bench-footer-workflow select,.creation-bench.redesign-v2 .bench-workflow-trigger{border-color:#12627c;background:#061520;color:#d9fbff;box-shadow:inset 0 0 0 1px #00d9ff10}
+.creation-bench.redesign-v2 .bench-footer>button{min-height:48px;border:1px solid #67ffad;background:linear-gradient(115deg,#39ff88,#00d9ff);color:#02130d;box-shadow:0 0 24px #00d9ff35,0 5px 0 #022e2a;font-weight:850}
+.creation-bench.redesign-v2 .bench-footer>button:hover{filter:brightness(1.12);box-shadow:0 0 34px #39ff8866,0 6px 0 #022e2a}
+.creation-bench.redesign-v2 .bench-prompt-review{border-color:#00d9ff66;background:linear-gradient(145deg,#00d9ff0e,#39ff8808)}
+.creation-bench.redesign-v2 .bench-prompt-review summary{color:#7cfff0;text-shadow:0 0 10px #00d9ff55}
+.creation-bench.redesign-v2 .bench-prompt-review textarea{border-color:#14647c;background:#02080d;color:#cffff7;box-shadow:inset 0 0 20px #00d9ff08}
+.creation-bench.redesign-v2 :is(input,select,textarea):focus-visible{outline:2px solid #39ff88;outline-offset:3px;box-shadow:0 0 0 3px #39ff8825,0 0 18px #00d9ff22}
+@media(max-width:767px){
+  .creation-bench.redesign-v2 .bench-title{min-height:64px;padding:8px 12px}
+  .creation-bench.redesign-v2 .bench-nav{padding:5px 7px;background:#04101a;border-top:1px solid #0b4663}
+  .creation-bench.redesign-v2 .bench-nav::before{display:none}
+  .creation-bench.redesign-v2 .bench-nav button{min-height:50px;border-radius:11px;box-shadow:0 3px 0 #010408}
+  .creation-bench.redesign-v2 .bench-nav button[aria-current=page]{transform:none;box-shadow:inset 0 2px #00d9ff,0 3px 0 #010408,0 0 16px #00d9ff20}
+  .creation-bench.redesign-v2 .bench-footer{min-height:unset;padding:8px 10px max(10px,env(safe-area-inset-bottom));background:#06131d}
+  .creation-bench.redesign-v2 .bench-footer>button{box-shadow:0 0 18px #00d9ff35,0 4px 0 #022e2a}
+}
+@media(prefers-reduced-motion:reduce){.creation-bench.redesign-v2 .bench-nav button,.creation-bench.redesign-v2 .bench-journey-tabs button{transition:none;transform:none!important}}
+
 /* Phase 3: compact focused-editor search and readable detail controls. */
 @media(max-width:767px){
 .creation-bench .bench-field-chooser{min-width:0;display:grid;gap:10px}
