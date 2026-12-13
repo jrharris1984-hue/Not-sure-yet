@@ -15,7 +15,7 @@ export function workflowControls(nodes, kind) {
 }
 const pages=[['design','Design',ScanFace],['random','Randomize',Shuffle],['output','Settings',SlidersHorizontal],['preview','Preview',Picture]];
 const guidedPages=[['design','Customize',ScanFace],['review','Review',SlidersHorizontal],['preview','Results',Picture]];
-export default function CreationWorkbench({compact=false,section,sections,stages,onSection,onFind,name,onName,onSave,onReset,saving,saveError,people,subjectSwitcher,subjectCount=1,expectedSubjectCount=1,editor,random,settings,preview,renderStatus,workflow,workflows=[],workflowId,onWorkflow,count,onGenerate,busy,issues,ready,mode,onMode,onDashboard}) {
+export default function CreationWorkbench({compact=false,section,sections,stages,onSection,onFind,name,onName,onSave,onReset,saving,saveError,people,subjectSwitcher,subjectCount=1,expectedSubjectCount=1,editor,random,settings,preview,renderStatus,workflow,workflows=[],workflowId,onWorkflow,count,onGenerate,busy,issues,ready,mode,onMode,onDashboard,promptPositive='',promptNegative=''}) {
   const [saved,setPage]=useTabPreference('ultra:creation-workbench-page','design');
   const guided=mode!=='advanced';
   const visiblePages=guided?guidedPages:pages;
@@ -84,6 +84,15 @@ export default function CreationWorkbench({compact=false,section,sections,stages
   const activeMobileStep=Math.max(0,mobileSteps.findIndex(g=>g.sections.includes(section)));
   const mobileStep=mobileSteps[activeMobileStep];
   const mobileStepSections=mobileStep?.sections.map(key=>sections.find(item=>item.key===key)).filter(Boolean)||[];
+  const journeyStages=[...stages.filter(item=>item.id!=='create'&&item.sections?.length),{id:'create',title:'Review & Generate',detail:'Check the prompt, model, and output settings'}];
+  const activeJourneyIndex=page==='review'||page==='preview'?journeyStages.length-1:Math.max(0,journeyStages.findIndex(item=>item.sections.includes(section)));
+  const chooseJourneyStage=(stage,index)=>{
+    if(stage.id==='create'){setPage('review');return;}
+    setPage('design');
+    if(compact)setDesignView('dashboard');
+    onSection(stage.sections[0]);
+    if(index===0 && compact)setMobileCategoryOpen(false);
+  };
   // Guided mode groups the same underlying sections into a few approachable choices.
   // Advanced mode keeps the original categories and every editor available.
   const guidedCategories=useMemo(()=>{
@@ -135,10 +144,24 @@ export default function CreationWorkbench({compact=false,section,sections,stages
     <header className="bench-title"><div><small>CREATION STUDIO</small><input aria-label="Character name" value={name} placeholder="Untitled character" onChange={e=>onName(e.target.value)}/></div><div className="bench-title-actions">{onReset&&<button type="button" onClick={onReset} disabled={saving} aria-label="Reset current character to defaults">Reset</button>}<button type="button" onClick={onSave} disabled={saving}>{saving?'Saving…':saveError?'Retry save':'Save character'}</button></div></header>
     <nav className="bench-nav" aria-label="Creation tasks">{visiblePages.map(([key,label,Icon])=><button key={key} aria-current={key===page?'page':undefined} onClick={()=>setPage(key)}><Icon size={17}/>{label}</button>)}</nav>
     <div role="region" className="bench-scroll" ref={pane} aria-label={(visiblePages.find(p=>p[0]===page)?.[1]||pages.find(p=>p[0]===page)?.[1]||'Creation')+' workspace'}>
+      {guided && <nav className="bench-journey-rail" aria-label="Creation journey">
+        <div className="bench-journey-heading"><div><small>CREATION JOURNEY</small><strong>Build it in order, then generate</strong></div><span>{activeJourneyIndex+1} / {journeyStages.length}</span></div>
+        <div className="bench-journey-tabs" role="list">
+          {journeyStages.map((stage,index)=><button type="button" role="listitem" key={stage.id} aria-current={index===activeJourneyIndex?'step':undefined} onClick={()=>chooseJourneyStage(stage,index)}>
+            <span className="bench-journey-number">{index+1}</span><span className="bench-journey-copy"><strong>{stage.title}</strong><small>{stage.detail}</small></span>
+          </button>)}
+        </div>
+      </nav>}
       {guided && page==='review' && <div className="bench-guided-review" aria-label="Review before generation">
         <h1>Ready to create?</h1>
         <p className="bench-hint">Your character choices are preserved. Review the generation setup before starting.</p>
         <dl><dt>Character</dt><dd>{name||'Untitled character'}</dd><dt>Editing category</dt><dd>{category||'Character design'}</dd><dt>Workflow</dt><dd>{currentWorkflow?.name||currentWorkflow?.title||workflow||'Not selected'}</dd><dt>Images</dt><dd>{count||1}</dd></dl>
+        <details className="bench-prompt-review" open={!!promptPositive}>
+          <summary>Prompt that will be sent</summary>
+          <p>Review the model-ready wording before you generate. Your selections remain editable.</p>
+          <label>Positive prompt<textarea aria-label="Final positive prompt" readOnly value={promptPositive||'Choose character and scene details to build the prompt.'} rows={6}/></label>
+          {promptNegative&&<label>Negative prompt<textarea aria-label="Final negative prompt" readOnly value={promptNegative} rows={4}/></label>}
+        </details>
         {issues?.length>0 && <p role="status">{issues[0]}</p>}
         <button type="button" onClick={()=>{setPage('design');if(compact)setDesignView('dashboard');}}>Continue customizing</button>
         <button type="button" disabled={busy||!ready} onClick={startGeneration}>{busy?'Queuing…':'Generate now'}</button>

@@ -3660,6 +3660,7 @@ export default function Builder({ studio = "standard", imageToolId = "" }) {
       onReset={resetCharacter}
       preview={<>{activeRender && ["queued","running"].includes(activeRender.status)?<StudioRenderReveal render={activeRender} live={studioLive}/>:<StudioPreviewMedia source={activeRender?.output_files?.[0] || referencePreview || character?.thumbnail} status={activeRender?.status} submitting={dispatching}/>}
         {activeRender?.error && <p role="alert">{activeRender.error}</p>}{benchOutcome}</>}
+      promptPositive={finalPositive} promptNegative={finalNegative}
       renderStatus={activeRender?.status} workflow={activeWorkflow?.name} workflows={selectableWorkflows} workflowId={workflowId} onWorkflow={changeGenerationWorkflow} count={count} busy={dispatching || !!postRenderBusy || ollamaRenderPending} ready={!!workflowId && !mobileCreateIssues.length} issues={mobileCreateIssues} onGenerate={()=>doDispatch()}/>;
   }
 
