@@ -279,6 +279,21 @@ button:not(:disabled):active, a[role="button"]:active {
 @media (hover: hover) { .gallery-poster-caption { opacity: 0; } .gallery-poster:hover .gallery-poster-caption, .gallery-poster:focus-within .gallery-poster-caption { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .gallery-album, .gallery-poster, .gallery-poster img, .gallery-poster video { transition: none !important; transform: none !important; } }
 
+/* Desktop library surfaces: make hierarchy and hover intent obvious without
+   adding permanent clutter to the image itself. */
+.studio-page-gallery .gallery-poster { border-radius: 1rem; background: #11151c; }
+.studio-page-gallery .gallery-poster-open { border-radius: inherit; }
+.studio-page-gallery .gallery-poster-open:focus-visible { outline: 2px solid var(--studio-accent, #e9c98a); outline-offset: -3px; }
+.studio-page-gallery .gallery-poster-caption { padding: .75rem; background: linear-gradient(0deg, rgba(4,6,10,.96), rgba(4,6,10,.08)); }
+.studio-page-gallery .gallery-options > .pane { border-color: rgba(255,255,255,.14); box-shadow: 0 12px 32px rgba(0,0,0,.16); }
+.library-character-card { border-color: rgba(255,255,255,.1); transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease; }
+.library-character-card:hover, .library-character-card:focus-within { transform: translateY(-3px); border-color: rgba(34,211,238,.42); box-shadow: 0 16px 34px rgba(0,0,0,.28); }
+.library-card-image { overflow: hidden; }
+.library-card-image img { transition: transform 260ms cubic-bezier(.2,.8,.2,1), filter 200ms ease; }
+.library-character-card:hover .library-card-image img, .library-character-card:focus-within .library-card-image img { transform: scale(1.035); filter: saturate(1.06) contrast(1.03); }
+.library-card-actions { border-top: 1px solid rgba(255,255,255,.08); padding-top: .55rem; }
+@media (prefers-reduced-motion: reduce) { .library-character-card, .library-card-image img { transition: none; transform: none; } }
+
 /* Main creation flow: restrained surfaces and one consistent accent. */
 .create-journey { background: linear-gradient(145deg, #1b2029, #11141b); border: 1px solid rgba(255,255,255,.1); box-shadow: 0 12px 32px rgba(0,0,0,.15); }
 .create-stage { transition: border-color 160ms ease, background 160ms ease; }

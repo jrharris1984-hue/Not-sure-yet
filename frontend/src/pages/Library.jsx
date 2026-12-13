@@ -208,9 +208,9 @@ export default function Library() {
             <div
               key={c.id}
               data-testid={`character-library-card-${i}`}
-              className="pane relative overflow-hidden flex flex-col hover:border-zinc-600 transition-colors group"
+              className="pane library-character-card relative overflow-hidden flex flex-col group"
             >
-              <Link to={`/character/${c.id}`} className="block aspect-[3/4] bg-elevated" aria-label={`Open ${c.name || "Untitled"}`}>
+              <Link to={`/character/${c.id}`} className="library-card-image block aspect-[3/4] bg-elevated" aria-label={`Open ${c.name || "Untitled"}`}>
                 {c.thumbnail ? <img src={characterImageUrl(c.thumbnail)} alt={c.name || "Character image"} className="h-full w-full object-cover" />
                   : <div className="flex h-full items-center justify-center text-zinc-500"><ImageIcon className="h-10 w-10" /></div>}
               </Link>
@@ -235,7 +235,7 @@ export default function Library() {
                   className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-3 text-xs font-semibold text-cyan-200 hover:bg-cyan-500/20">
                   <ImageIcon className="h-4 w-4" /> Gallery
                 </Link>
-                <div className="mt-auto flex items-center gap-1">
+                <div className="library-card-actions mt-auto flex items-center gap-1">
                 <button type="button" onClick={() => setImageCharacter(c)} data-testid={`btn-character-image-${i}`}
                   className="h-7 w-7 grid place-items-center rounded-md border hairline text-zinc-300" title="Choose default image" aria-label={`Choose default image for ${c.name || "Untitled"}`}>
                   <ImageIcon className="h-3.5 w-3.5" />
