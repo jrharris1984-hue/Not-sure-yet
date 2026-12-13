@@ -27,14 +27,26 @@ const sectionNames = STUDIO_SECTION_NAMES;
 const modes = [{id:'character',label:'Character'},{id:'describe',label:'Text to image'},{id:'image',label:'Image edit'}];
 const castRelationships = [
   {value:'Choose later',label:'Choose later'},
-  {value:'best friends',label:'Friends'},
-  {value:'colleagues',label:'Colleagues'},
-  {value:'couple',label:'Couple'},
   {value:'twins',label:'Twins'},
+  {value:'identical twins',label:'Identical twins'},
   {value:'sisters',label:'Adult sisters · family portrait'},
-  {value:'mother and daughter',label:'Adult mother and daughter · family portrait'},
+  {value:'best friends',label:'Best friends'},
+  {value:'couple',label:'Adult couple'},
+  {value:'colleagues',label:'Colleagues'},
   {value:'roommates',label:'Roommates'},
+  {value:'mother and daughter',label:'Adult mother and daughter · family portrait'},
+  {value:'stepmom and stepdaughter',label:'Adult stepmother and stepdaughter · family portrait'},
+  {value:'aunt and niece',label:'Adult aunt and niece · family portrait'},
+  {value:'grandma and granddaughter',label:'Adult grandmother and granddaughter · family portrait'},
+  {value:'triplets',label:'Triplets · family portrait'},
+  {value:'grandmother, mother and daughter',label:'Three generations · family portrait'},
 ];
+const pairingSubjectCount = value => ['triplets','grandmother, mother and daughter'].includes(value) ? 3 : value && value !== 'Choose later' ? 2 : 1;
+const relationshipFromPeople = people => {
+  const value=people?.[0]?.dna?.scenario?.cast_type;
+  return value && value !== 'none' ? value : 'Choose later';
+};
+const subjectLetter = index => String.fromCharCode(65 + index);
 const navigation = [
   {to:'/projects',label:'Dashboard',icon:Layers}, {to:'/library',label:'Library',icon:Images},
   {to:'/queue',label:'Queue',icon:ListOrdered},
@@ -72,7 +84,7 @@ export default function StudioWorkspace() {
   const [draftSaved,setDraftSaved]=useState(!!initialDraft), [hasDraft,setHasDraft]=useState(!!initialDraft), [draftClearVersion,setDraftClearVersion]=useState(0);
   const [mode,setMode]=useState(exactImageRecipe?'describe':location.state?.studioAssistantDraft?'character':startMode || initialDraft?.mode || 'character');
   const [people,setPeople]=useState(()=>initialDraft?.people || [previewPerson()]), [active,setActive]=useState(()=>Number.isInteger(initialDraft?.active) && initialDraft.active>=0 && initialDraft.active<initialDraft.people.length?initialDraft.active:0);
-  const [relationship,setRelationship]=useState(initialDraft?.relationship || 'Choose later');
+  const [relationship,setRelationship]=useState(initialDraft?.relationship || relationshipFromPeople(initialDraft?.people) || 'Choose later');
   const [description,setDescription]=useState(exactImageRecipe?String(incomingRecipe.prompt_positive || ''):initialDraft?.description || ''), [instruction,setInstruction]=useState(initialDraft?.instruction || '');
   const [preserveFace,setPreserveFace]=useState(initialDraft?.preserveFace ?? true);
   const [count,setCount]=useState([1,2,4].includes(initialDraft?.count)?initialDraft.count:1), [shape,setShape]=useState(['Portrait','Square','Landscape'].includes(initialDraft?.shape)?initialDraft.shape:'Portrait');
@@ -191,7 +203,7 @@ export default function StudioWorkspace() {
       ? currentDescription.toLowerCase().includes(incomingDescription.toLowerCase())?currentDescription:`${currentDescription}\n\n${incomingDescription}`
       : incomingDescription || currentDescription;
     setPeople(nextPeople);setActive(0);
-    if(!mergeIntoCurrent)setRelationship('Choose later');
+    if(!mergeIntoCurrent)setRelationship(relationshipFromPeople(nextPeople));
     setDescription(nextDescription);
     setMode('character');setPanel('character');setShowStart(false);clearGenerationResults();
     navigate({pathname:location.pathname,search:location.search},{replace:true,state:null});
@@ -206,7 +218,7 @@ export default function StudioWorkspace() {
       const subjects=Array.isArray(character.subjects) && character.subjects.length
         ? character.subjects.map((subject,index)=>previewPerson({name:subject.name || `Person ${index+1}`,dna:subject.dna,subjects:[subject],thumbnail:character.thumbnail,locks:character.locks}))
         : [previewPerson(character)];
-      setPeople(subjects);setActive(0);setMode('character');setPanel('character');setShowStart(false);
+      setPeople(subjects);setActive(0);setRelationship(relationshipFromPeople(subjects));setMode('character');setPanel('character');setShowStart(false);
       clearGenerationResults();setSelectedOutput('');
       const next=new URLSearchParams(location.search);next.delete('character');
       navigate({pathname:'/create',search:next.toString()?`?${next.toString()}`:''},{replace:true,state:null});
@@ -239,8 +251,14 @@ export default function StudioWorkspace() {
     if(mode==='describe' && sceneSections.includes(section))setSceneOverrides(current=>({...current,[`${section}.${field}`]:value}));
   };
   const changeRelationship = value => {
-    setRelationship(value);
-    setPeople(current=>applyWorkspaceRelationship(current,value));
+    const nextRelationship=value || 'Choose later';
+    setRelationship(nextRelationship);
+    setPeople(current=>{
+      let next=[...current];
+      const target=pairingSubjectCount(nextRelationship);
+      while(next.length<target && next.length<4)next=[...next,previewPerson()];
+      return applyWorkspaceRelationship(next,nextRelationship);
+    });
   };
   async function improveImageIdea(provider='ollama') {
     const source=(mode==='image'?instruction:description).trim();
@@ -553,11 +571,15 @@ export default function StudioWorkspace() {
     {(generation.busy==='Generating' || generation.pending) && <p className="cs-live-edit-note" role="status">Your current render keeps the settings it was submitted with. Changes here are ready for the next render.</p>}
     <fieldset disabled={locked} className="cs-controls">
       {panel==='character' && <>
-        <div className="cs-person-bar"><select aria-label="Selected person" value={active} onChange={event=>setActive(Number(event.target.value))}>{people.map((p,index)=><option key={index} value={index}>Person {index+1} · {p.name}</option>)}</select>
-          {people.length<4 && <button type="button" className="cs-square" aria-label="Add another person" title="Add another person (up to 4)" onClick={addPerson}><Plus size={18}/></button>}{people.length>1 && <button type="button" className="cs-text-button" onClick={()=>{setPeople(current=>current.filter((_,index)=>index!==active));setActive(Math.max(0,active===people.length-1?active-1:active));}}>Remove</button>}</div>
+        <div className="cs-person-editor">
+          <div className="cs-person-editor-heading"><div><span className="cs-eyebrow">EDIT EACH CHARACTER</span><strong>{people.length>1?`Character A · Character ${subjectLetter(people.length-1)}`:'Character A'}</strong></div><span className="cs-cast-count">{people.length} {people.length===1?'person':'people'}</span></div>
+          <div className="cs-cast-tabs" role="tablist" aria-label="Edit each character">{people.map((p,index)=><button key={index} type="button" role="tab" aria-selected={active===index} className={`cs-cast-tab${active===index?' is-active':''}`} onClick={()=>setActive(index)}><span className="cs-cast-letter">{subjectLetter(index)}</span><span><strong>Character {subjectLetter(index)}</strong><small>{p.name || 'New character'}</small></span></button>)}</div>
+          <select className="cs-sr-only" aria-label="Selected person" value={active} onChange={event=>setActive(Number(event.target.value))}>{people.map((p,index)=><option key={index} value={index}>Character {subjectLetter(index)} · {p.name}</option>)}</select>
+          <div className="cs-person-actions">{people.length<4 && <button type="button" className="cs-square" aria-label="Add another person" title="Add another person (up to 4)" onClick={addPerson}><Plus size={18}/><span>Add person</span></button>}{people.length>1 && <button type="button" className="cs-text-button" onClick={()=>{setPeople(current=>current.filter((_,index)=>index!==active));setActive(Math.max(0,active===people.length-1?active-1:active));}}>Remove Character {subjectLetter(active)}</button>}</div>
+        </div>
         <label className="cs-label">Character name<input value={person.name} onChange={event=>setPeople(current=>current.map((p,index)=>index===active?{...p,name:event.target.value}:p))}/></label>
         <div className="cs-inline-actions"><button type="button" onClick={loadCharacters}>Use saved character</button><button type="button" onClick={()=>open({type:'new',title:'Start a new character?'})}>Start fresh</button></div>
-        {people.length>1 && <label className="cs-label">How are they connected?<select aria-label="Relationship" value={relationship} onChange={event=>changeRelationship(event.target.value)}>{castRelationships.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select><small className="cs-note">{['twins','sisters','mother and daughter'].includes(relationship)?'Family preset aligns heritage, skin tone, hair color and texture, and key facial traits. Edit a linked trait on any subject to update the others. Ages and expressions stay individual unless you change an age.':'This guides their shared composition and relationship cues. Each person keeps separate appearance settings.'}</small></label>}
+        {people.length>1 && category!=='scenario' && <label className="cs-label">How are they connected?<select aria-label="Relationship" value={relationship} onChange={event=>changeRelationship(event.target.value)}>{castRelationships.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select><small className="cs-note">{['twins','identical twins','sisters','mother and daughter','stepmom and stepdaughter','aunt and niece','grandma and granddaughter'].includes(relationship)?'Family preset aligns heritage, skin tone, hair color and texture, and key facial traits. Edit a linked trait on any subject to update the others. Ages and expressions stay individual unless you change an age.':'This guides their shared composition and relationship cues. Each person keeps separate appearance settings.'}</small></label>}
       </>}
       {panel==='prompt' && <>
         {mode==='image' && <label className="cs-upload"><ImagePlus size={24}/><strong>{file?.name || (referenceSource?.name?'Original Gallery image':'Choose a starting image')}</strong><span>{referenceSource?.name?'Using the selected Gallery render as the source image.':'JPG, PNG or WebP · up to 20 MB'}</span><input aria-label="Starting image" type="file" accept="image/jpeg,image/png,image/webp" onChange={upload}/></label>}
@@ -617,7 +639,7 @@ export default function StudioWorkspace() {
       {(panel==='character' || panel==='scene') && <>
         {panel==='scene' && mode==='character' && <CreativeInspirationPanel mode="character" value={description} disabled={locked} onChange={setDescription}/>}
         <button type="button" className="cs-category-browser" onClick={()=>open({type:'categories',title:'All character and scene controls'})}><span className="cs-category-browser-title">Browse all controls</span><span>{directory.length} categories · every setting →</span></button>
-        {category==='scenario' && <section className="cs-casting-summary"><h3>People & casting</h3><p className="cs-note">{people.length} {people.length===1?'person':'people'} in this photo. Use Add or Remove above to change the cast. Each person has separate appearance controls.</p>{people.length===1 && <p className="cs-note">Add a second person to use relationship and cast appearance choices.</p>}</section>}
+        {category==='scenario' && <section className="cs-casting-summary"><div className="cs-casting-summary-heading"><div><h3>People &amp; casting</h3><p className="cs-note">Choose the cast type first, then edit Character A and Character B above.</p></div><span className="cs-cast-count">{people.length} {people.length===1?'person':'people'}</span></div><label className="cs-label">Cast type<select aria-label="Cast type" value={relationship} onChange={event=>changeRelationship(event.target.value)}>{castRelationships.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select></label><p className="cs-note">Choosing Twins, Sisters, or another pair automatically adds Character B when needed. Each character keeps separate controls for name, age, hair, face, body, outfit, and skin.</p>{people.length>1 && <div className="cs-casting-status"><span>Current pairing</span><strong>{castRelationships.find(option=>option.value===relationship)?.label || relationship}</strong></div>}</section>}
         {mode==='describe' && <p className="cs-note">Only details you change here are added to your prompt. {Object.keys(sceneOverrides).length>0 && <button type="button" className="cs-text-button" onClick={()=>setSceneOverrides({})}>Use prompt only</button>}</p>}
         <label className="cs-search"><span className="cs-sr-only">Find a detail</span><input type="search" aria-label="Find a detail" placeholder="Find a detail…" value={detailQuery} onChange={event=>setDetailQuery(event.target.value)}/></label>
         {!detailQuery && <>
