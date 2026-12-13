@@ -15,6 +15,5 @@ export const SECONDARY_DESTINATIONS = [
   { id: "settings", label: "Settings", path: "/settings" },
 ];
 export const getMobileWorkspaces = () => [
-  ...DESKTOP_WORKSPACES.filter(item => MOBILE_WORKSPACES.includes(item.id)),
-  ...SECONDARY_DESTINATIONS.filter(item => MOBILE_WORKSPACES.includes(item.id)),
+  ...MOBILE_WORKSPACES.map(id => [...DESKTOP_WORKSPACES, ...SECONDARY_DESTINATIONS].find(item => item.id === id)).filter(Boolean),
 ];
