@@ -72,32 +72,53 @@ export default function UniversalLoraPicker({ workflow, value, onChange, slotLab
     ),
     [workflow, installed, excludedNames, preferences, records]
   );
+  // Some ComfyUI installs expose files before their folder/model metadata is
+  // classified. Keep the picker usable in that case, but only offer files
+  // whose path clearly belongs to the active family and label them manual.
+  const manualFamilyOptions = useMemo(() => {
+    if (options.length || !installed.length) return [];
+    const tokens = {
+      moss_image: ["moss"], krea2: ["krea"], zimage: ["z-image", "zimage", "zit"],
+      pony: ["pony", "pdxl"], sdxl: ["sdxl"], chroma: ["chroma"],
+      flux: ["flux"], flux2_klein: ["klein"], qwen_image: ["qwen", "2512"],
+      qwen_edit: ["qwen", "edit", "2511"], wan22: ["wan", "lightx2v"],
+    }[family] || [];
+    return installed.filter(name => {
+      const normalized = String(name).replace(/\\/g, "/").toLowerCase();
+      return tokens.some(token => normalized.includes(token));
+    }).map((installedName) => ({
+      id: `manual:${installedName}`, label: installedName.split(/[/\\]/).pop().replace(/\.safetensors$/i, ""),
+      family, slot: "manual", installedName, triggerWords: [], defaultStrength: 0.8,
+      minStrength: 0, maxStrength: 1.5, categories: [], verified: false,
+    }));
+  }, [family, installed, options.length]);
+  const displayOptions = options.length ? options : manualFamilyOptions;
 
   const normalizedFile = (name = "") => String(name).replace(/\\/g, "/").toLowerCase();
   const matchedPaths = new Set(options.map(entry => normalizedFile(entry.installedName)));
-  const selected = options.find((entry) => entry.installedName === value?.name)
-    || (options.filter(entry => normalizedFile(entry.installedName).split("/").pop() === normalizedFile(value?.name).split("/").pop()).length === 1
-      ? options.find(entry => normalizedFile(entry.installedName).split("/").pop() === normalizedFile(value?.name).split("/").pop()) : undefined);
+  const selected = displayOptions.find((entry) => entry.installedName === value?.name)
+    || (displayOptions.filter(entry => normalizedFile(entry.installedName).split("/").pop() === normalizedFile(value?.name).split("/").pop()).length === 1
+      ? displayOptions.find(entry => normalizedFile(entry.installedName).split("/").pop() === normalizedFile(value?.name).split("/").pop()) : undefined);
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return options.filter(entry => {
+    return displayOptions.filter(entry => {
       const path = String(entry.installedName).replace(/\\/g, "/");
       if (!needle && activeFolder && !path.startsWith(`${activeFolder}/`)) return false;
       if (category === "Favorites" && !favorites.includes(entry.installedName)) return false;
       if (category !== "All" && category !== "Favorites" && categoryFor(entry) !== category) return false;
       return !needle || [entry.label,entry.installedName,entry.slot,...(entry.categories || [])].join(" ").toLowerCase().includes(needle);
     });
-  }, [options, query, category, favorites, activeFolder]);
+  }, [displayOptions, query, category, favorites, activeFolder]);
   const folders = useMemo(() => {
     const paths = new Set();
-    options.forEach(entry => {
+    displayOptions.forEach(entry => {
       const parts = String(entry.installedName).replace(/\\/g, "/").split("/").slice(0, -1);
       parts.forEach((_, index) => paths.add(parts.slice(0, index + 1).join("/")));
     });
     return [...paths].sort((a, b) => a.localeCompare(b));
-  }, [options]);
+  }, [displayOptions]);
   const childFolders = folders.filter(path => (activeFolder ? path.startsWith(`${activeFolder}/`) : true) && path.slice(activeFolder ? activeFolder.length + 1 : 0).indexOf("/") === -1);
-  const folderCount = path => options.filter(entry => String(entry.installedName).replace(/\\/g, "/").startsWith(`${path}/`)).length;
+  const folderCount = path => displayOptions.filter(entry => String(entry.installedName).replace(/\\/g, "/").startsWith(`${path}/`)).length;
   const ranked = [...filtered].sort((a,b)=>Number(favorites.includes(b.installedName))-Number(favorites.includes(a.installedName)));
   const visibleOptions = query.trim() || expanded ? ranked : ranked.slice(0, 8);
 
@@ -168,7 +189,7 @@ export default function UniversalLoraPicker({ workflow, value, onChange, slotLab
             <p className="mt-0.5 text-[10px] text-zinc-500">Check the LoRA's stated base model; filename and folder matching cannot verify training compatibility.</p>
           </div>
           <span className="ml-auto rounded border border-white/10 px-2 py-1 text-[10px] font-mono text-zinc-500">
-            {options.length} found
+            {displayOptions.length} found
           </span>
         </div>
       </div>
@@ -180,7 +201,7 @@ export default function UniversalLoraPicker({ workflow, value, onChange, slotLab
         </div>
         {browseOpen && <>
         <div className="rounded-lg border border-white/10 bg-black/10 p-3 text-xs text-zinc-300">
-          <p>{installed.length} discovered by ComfyUI · {options.length} matched to this workflow family.</p>
+          <p>{installed.length} discovered by ComfyUI · {options.length} classified matches · {manualFamilyOptions.length} manual family matches.</p>
           <p className="mt-1 text-zinc-500">Family matching is inferred, not proof of training compatibility. Confirm the LoRA base model before generating.</p>
           <button type="button" className="mt-2 min-h-10 text-cyan-200 underline" onClick={() => setShowAllInstalled(open => !open)} aria-expanded={showAllInstalled}>
             {showAllInstalled ? "Hide installed inventory" : "Show all installed files, including unmatched"}
@@ -217,9 +238,10 @@ export default function UniversalLoraPicker({ workflow, value, onChange, slotLab
           {query.trim() && <p className="mt-2 text-[10px] text-zinc-500">Searching all folders; clear search to return to the selected folder.</p>}
         </div>
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="LoRA categories">
-          {LORA_CATEGORIES.map(item => <button key={item} type="button" aria-pressed={category === item} onClick={()=>{setCategory(item);setExpanded(false);}} className={`rounded-full border px-3 py-2 text-xs ${category===item ? "border-violet-400 bg-violet-500/20 text-violet-100" : "border-white/15 text-zinc-300 hover:bg-white/5"}`}>{item}{item === "Favorites" ? ` (${options.filter(entry=>favorites.includes(entry.installedName)).length})` : ""}</button>)}
+          {LORA_CATEGORIES.map(item => <button key={item} type="button" aria-pressed={category === item} onClick={()=>{setCategory(item);setExpanded(false);}} className={`rounded-full border px-3 py-2 text-xs ${category===item ? "border-violet-400 bg-violet-500/20 text-violet-100" : "border-white/15 text-zinc-300 hover:bg-white/5"}`}>{item}{item === "Favorites" ? ` (${displayOptions.filter(entry=>favorites.includes(entry.installedName)).length})` : ""}</button>)}
         </div>
-        {options.length > 6 && (
+        {manualFamilyOptions.length > 0 && <p className="rounded-lg border border-amber-500/25 bg-amber-500/5 px-3 py-2 text-xs text-amber-100">These files match the workflow folder/name but are not fully classified yet. They are available for manual selection; confirm the model family before generating.</p>}
+        {displayOptions.length > 6 && (
           <label className="relative block">
             <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-zinc-600" />
             <input
@@ -289,7 +311,7 @@ export default function UniversalLoraPicker({ workflow, value, onChange, slotLab
           </button>
         )}
 
-        {loadState === "ready" && filtered.length === 0 && options.length > 0 && <p className="text-xs text-zinc-400">No LoRAs in this category. Try All or another category.</p>}
+        {loadState === "ready" && filtered.length === 0 && displayOptions.length > 0 && <p className="text-xs text-zinc-400">No LoRAs in this category. Try All or another category.</p>}
         {loadState === "ready" && installed.length > 0 && <details className="rounded-lg border hairline p-3">
           <summary className="cursor-pointer text-xs text-cyan-200">Missing a LoRA? Set its model family</summary>
           <p className="my-2 text-xs text-zinc-400">All files reported by ComfyUI are listed here. Assign the training family from the model page; this does not convert a LoRA to another model.</p>
@@ -307,7 +329,7 @@ export default function UniversalLoraPicker({ workflow, value, onChange, slotLab
           </div>
         )}
 
-        {loadState === "ready" && !options.length && (
+        {loadState === "ready" && !displayOptions.length && (
           <div className="rounded-lg border hairline bg-black/10 px-3 py-3 text-xs text-zinc-500">
             No model-family LoRAs were detected for this workflow. Put model-matched LoRAs in a family folder such as
             <span className="font-mono text-zinc-400"> models/loras/Krea2</span>,
