@@ -6,6 +6,7 @@ import {analyzeScenarioPrompt} from '@/lib/scenarioPromptAnalysis';
 import {newCatalogKey} from '@/lib/promptCatalog';
 import {parseScenarioBatchInput, scenarioBatchPayloads} from '@/lib/scenarioBatchImport';
 import UniversalLoraPicker from '@/components/UniversalLoraPicker';
+import {normalizePromptLanguage} from '@/lib/promptLanguage';
 
 const SCENARIO_DETAIL_FIELDS = [
   {section:'physique',field:'body_type',group:'Character'},
@@ -67,7 +68,7 @@ function scenarioFieldOptions(section,key,catalog){
     const value=typeof entry==='string'?entry:entry.value;
     const label=typeof entry==='string'?(spec?.optionLabels?.[value]||value):(entry.label||value);
     const custom=String(value).startsWith('custom_');
-    const prompt=(typeof entry==='object'&&entry.keywords?.trim()) || (custom?label:expandPrompt(section,key,value));
+    const prompt=normalizePromptLanguage((typeof entry==='object'&&entry.keywords?.trim()) || (custom?label:expandPrompt(section,key,value)));
     return {value,label,group:typeof entry==='string'?'':entry.group||'',prompt};
   }).filter(option=>option.value);
 }

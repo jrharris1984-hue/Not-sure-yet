@@ -7,6 +7,7 @@ import { buildPromptPriorityPlan } from './promptPriority';
 import { expandPrompt } from './promptMap';
 import { subjectOrientationDirective } from './cameraViewChoices';
 import { wardrobeNudity } from './wardrobeNudity';
+import { normalizePromptLanguage } from './promptLanguage';
 
 const clean = value => String(value ?? '').replace(/\s+/g, ' ').trim();
 const present = value => value !== undefined && value !== null && value !== '' && value !== 'none';
@@ -171,6 +172,6 @@ export function buildCompactNarrative(subjects, catalog = {sections:[]}, compile
     const direction = fullLengthDirection(subject.dna || {});
     return direction && (subjects.length > 1 ? `Framing for Subject ${subject.label || String.fromCharCode(65 + index)}: ${direction}` : direction);
   }).filter(Boolean).join(' ');
-  const positive = prefix + (framing ? framing + ' ' : '') + [...people, ...shared].join('. ') + '.';
+  const positive = normalizePromptLanguage(prefix + (framing ? framing + ' ' : '') + [...people, ...shared].join('. ') + '.', {preserveTags: tagged});
   return {positive, requirements, profile:'compact-narrative-v1', sceneParts:{lead:prefix, framing, cast:sceneCast, shared:sceneShared, frame, count}};
 }

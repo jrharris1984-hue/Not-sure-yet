@@ -1,4 +1,5 @@
 import { buildCompactNarrative } from './compactNarrative';
+import { normalizePromptLanguage } from './promptLanguage';
 
 const clean = value => String(value || '').replace(/\s+/g, ' ').trim();
 const sentence = value => {
@@ -93,7 +94,7 @@ export function buildSceneNarrative(subjects, catalog, compiler, raunch, {motion
     outfit:!!(frame.wardrobe || cast.some(person => person.wardrobe)),
   };
   return {
-    positive:content.join(' '), requirements:compact.requirements, profile:'scene-narrative-v2',
+    positive:normalizePromptLanguage(content.join(' '), {preserveTags:tagged}), requirements:compact.requirements, profile:'scene-narrative-v2',
     scenePlan:{version:2, task:video ? 'text-to-video' : 'text-to-image', language:tagged ? 'narrative-with-model-tags' : 'natural-language',
       subjectCount:count, selectedSubjects:cast.length, present, missing:Object.keys(present).filter(key => !present[key]),
       defaults:['consistent perspective and lighting'], references:cast.map(person => person.label),
