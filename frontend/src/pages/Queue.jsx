@@ -3,7 +3,7 @@ import QueueConnectionStatus from "@/components/QueueConnectionStatus";
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, CheckCircle2, Clock3, Loader2, RefreshCw, RotateCcw, Trash2, XCircle } from "lucide-react";
+import { Activity, Ban, CheckCircle2, Clock3, History, ListChecks, Loader2, RefreshCw, RotateCcw, Trash2, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { endpoints } from "@/lib/api";
 
@@ -50,6 +50,9 @@ export default function Queue() {
 
   const active = useMemo(() => jobs.filter((job) => !terminal.has(job.status)), [jobs]);
   const history = useMemo(() => jobs.filter((job) => terminal.has(job.status)), [jobs]);
+  const waiting = useMemo(() => jobs.filter((job) => job.status === "queued"), [jobs]);
+  const rendering = useMemo(() => jobs.filter((job) => ["dispatching", "running"].includes(job.status)), [jobs]);
+  const failed = useMemo(() => jobs.filter((job) => ["failed", "offline"].includes(job.status)), [jobs]);
 
   const cancel = useMutation({
     mutationFn: endpoints.cancelRender,
@@ -143,6 +146,18 @@ export default function Queue() {
             <Trash2 className="h-4 w-4" /> Clear finished
           </button>
         </div>
+      </div>
+
+      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Queue summary">
+        {[
+          ["Active", active.length, Activity, "text-cyan-200", "border-cyan-500/25 bg-cyan-500/5"],
+          ["Waiting", waiting.length, Clock3, "text-amber-200", "border-amber-500/25 bg-amber-500/5"],
+          ["Rendering", rendering.length, ListChecks, "text-emerald-200", "border-emerald-500/25 bg-emerald-500/5"],
+          ["Needs attention", failed.length, History, "text-rose-200", "border-rose-500/25 bg-rose-500/5"],
+        ].map(([label, value, Icon, color, surface]) => <div key={label} className={`rounded-xl border p-3 ${surface}`} data-testid={`queue-summary-${String(label).toLowerCase().replace(/\s+/g, "-")}`}>
+          <div className="flex items-center justify-between gap-2"><span className="text-[10px] font-mono uppercase tracking-widest text-zinc-500">{label}</span><Icon className={`h-4 w-4 ${color}`} /></div>
+          <div className={`mt-1 font-display text-2xl font-bold ${color}`}>{value}</div>
+        </div>)}
       </div>
 
       <QueueConnectionStatus health={connection.data} backendError={isError}

@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ArrowRight, Camera, FileText, Images, Layers3, Plus, Sparkles, WandSparkles } from "lucide-react";
+import { ArrowRight, Camera, FileText, Images, Layers3, ListOrdered, Plus, Sparkles, WandSparkles } from "lucide-react";
 import "./Projects.css";
 
 const startActions = [
@@ -10,6 +10,7 @@ const startActions = [
 
 const workspaces = [
   { to: "/library?tab=images", title: "Library", detail: "Browse images, characters, and source media with item details.", Icon: Images },
+  { to: "/queue", title: "Render queue", detail: "See what is waiting, rendering, complete, or needs attention.", Icon: ListOrdered },
   { to: "/settings/prompts", title: "Prompt library", detail: "Search, organize, and manage reusable prompt entries.", Icon: FileText },
 ];
 

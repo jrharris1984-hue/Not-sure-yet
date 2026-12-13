@@ -18,7 +18,7 @@ test("project dashboard points to the unified Studio and Library", () => {
     expect(container.querySelector('a[href="/shoots"]')).not.toBeNull();
     expect(container.querySelector('a[href="/library?tab=images"]')).not.toBeNull();
     expect(container.querySelector('a[href="/settings/prompts"]')).not.toBeNull();
-    expect(container.textContent).toContain("Project collections and saved project timelines are not yet available");
+    expect(container.textContent).toContain("See what is waiting, rendering, complete, or needs attention.");
   } finally {
     act(() => root.unmount());
   }
