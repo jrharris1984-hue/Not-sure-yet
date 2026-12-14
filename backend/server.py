@@ -1507,7 +1507,7 @@ class SavedImageIdeaBody(BaseModel):
     scene_overrides: Dict[str, Any] = Field(default_factory=dict)
     workflow_id: str = Field(default="", max_length=120)
     workflow_name: str = Field(default="", max_length=160)
-    count: Literal[1, 2, 4] = 1
+    count: int = Field(default=1, ge=1, le=40)
     shape: Literal["Portrait", "Square", "Landscape"] = "Portrait"
     scene_name: str = Field(default="Use current scene", max_length=120)
     negative_prompt: str = Field(default="", max_length=12000)

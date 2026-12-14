@@ -42,6 +42,8 @@ const castRelationships = [
   {value:'grandmother, mother and daughter',label:'Three generations · family portrait'},
 ];
 const pairingSubjectCount = value => ['triplets','grandmother, mother and daughter'].includes(value) ? 3 : value && value !== 'Choose later' ? 2 : 1;
+const BATCH_COUNTS=[1,2,4,8,12,20,40];
+const normalizeBatchCount=value=>{const parsed=Math.round(Number(value));return BATCH_COUNTS.includes(parsed)?parsed:1;};
 const relationshipFromPeople = people => {
   const value=people?.[0]?.dna?.scenario?.cast_type;
   return value && value !== 'none' ? value : 'Choose later';
@@ -106,7 +108,7 @@ export default function StudioWorkspace() {
   const [relationship,setRelationship]=useState(initialDraft?.relationship || relationshipFromPeople(initialDraft?.people) || 'Choose later');
   const [description,setDescription]=useState(exactImageRecipe?String(incomingRecipe.prompt_positive || ''):initialDraft?.description || ''), [instruction,setInstruction]=useState(initialDraft?.instruction || '');
   const [preserveFace,setPreserveFace]=useState(initialDraft?.preserveFace ?? true);
-  const [count,setCount]=useState([1,2,4].includes(initialDraft?.count)?initialDraft.count:1), [shape,setShape]=useState(['Portrait','Square','Landscape'].includes(initialDraft?.shape)?initialDraft.shape:'Portrait');
+  const [count,setCount]=useState(()=>normalizeBatchCount(initialDraft?.count)), [shape,setShape]=useState(['Portrait','Square','Landscape'].includes(initialDraft?.shape)?initialDraft.shape:'Portrait');
   const [file,setFile]=useState(null), [sourceUrl,setSourceUrl]=useState('');
   const [referenceSource,setReferenceSource]=useState(null), [openingEdit,setOpeningEdit]=useState(false);
   const [panel,setPanel]=useState(exactImageRecipe?'prompt':requestedSection?requestedPanel:initialDraft?.panel || (initialDraft?.mode && initialDraft.mode!=='character'?'prompt':'character')), [category,setCategory]=useState(sectionFor(requestedSection)?requestedSection:sectionFor(initialDraft?.category)?initialDraft.category:'identity');
@@ -177,7 +179,7 @@ export default function StudioWorkspace() {
     setMode('describe');setPanel('prompt');setShowStart(false);
     setDescription(String(recipe.prompt_positive || ''));setSceneOverrides({});setSceneName('Use current scene');
     setShape(Number(recipe.width)>Number(recipe.height)?'Landscape':Number(recipe.width)===Number(recipe.height)?'Square':'Portrait');
-    setCount([1,2,4].includes(Number(recipe.batch_size))?Number(recipe.batch_size):1);
+    setCount(normalizeBatchCount(recipe.batch_size));
     generation.setNegative(String(recipe.prompt_negative || ''));
     generation.setSeed(recipe.seed==null?'':String(recipe.seed));
     if(recipe.workflow_id)generation.chooseWorkflow(recipe.workflow_id);
@@ -314,7 +316,7 @@ export default function StudioWorkspace() {
     const savedWorkflow=generation.workflows.find(workflow=>workflow.id===template.workflowId);
     setPeople(nextPeople);setActive(Math.min(Number(template.active)||0,nextPeople.length-1));setRelationship(template.relationship || relationshipFromPeople(nextPeople));
     setDescription(template.description || '');setInstruction(template.instruction || '');setPreserveFace(template.preserveFace ?? true);
-    setCount([1,2,4].includes(Number(template.count))?Number(template.count):1);setShape(['Portrait','Square','Landscape'].includes(template.shape)?template.shape:'Portrait');
+    setCount(normalizeBatchCount(template.count));setShape(['Portrait','Square','Landscape'].includes(template.shape)?template.shape:'Portrait');
     setSceneOverrides(template.sceneOverrides || {});setSceneName(template.sceneName || 'Use current scene');setPanel('character');setCategory('scenario');setBodyGroup(template.bodyGroup || 'build');setOutfitGroup(template.outfitGroup || 'outfit');setIntimateGroup(template.intimateGroup || 'grooming');setAdvancedOpen(!!template.advancedOpen);
     generation.setNegative(template.negative || '');generation.setSeed(template.seed==null?'':String(template.seed));generation.setLora(template.lora || {name:'',strength:0.8,triggerWords:[]});
     if(savedWorkflow)generation.chooseWorkflow(savedWorkflow.id);
@@ -512,7 +514,7 @@ export default function StudioWorkspace() {
     const savedWorkflow=generation.workflows.find(workflow=>workflow.id===idea.workflow_id);
     setDescription(idea.description || '');
     setSceneOverrides(idea.scene_overrides || {});
-    setCount([1,2,4].includes(Number(idea.count))?Number(idea.count):1);
+    setCount(normalizeBatchCount(idea.count));
     setShape(['Portrait','Square','Landscape'].includes(idea.shape)?idea.shape:'Portrait');
     setSceneName(idea.scene_name || 'Use current scene');
     generation.setNegative(idea.negative_prompt || '');
@@ -736,8 +738,8 @@ export default function StudioWorkspace() {
           <label className="cs-label">Workflow<select aria-label="Workflow" value={generation.workflow?.id || ''} onChange={event=>generation.chooseWorkflow(event.target.value)}>{generation.workflows.map(workflow=><option key={workflow.id} value={workflow.id}>{workflow.name}</option>)}</select></label>
           <p className="cs-note">This controls the model, sampler, canvas, and compatible LoRA families used for the render.</p>
         </section>
-        <div className="cs-two-columns"><label className="cs-label">Images<select value={count} onChange={event=>setCount(Number(event.target.value))}>{[1,2,4].map(value=><option key={value}>{value}</option>)}</select></label><label className="cs-label">Shape<select value={shape} disabled={mode==='image'} onChange={event=>setShape(event.target.value)}>{['Portrait','Square','Landscape'].map(value=><option key={value}>{value}</option>)}</select></label></div>
-        <p className="cs-note">{mode==='image'?"Image edits retain the selected workflow’s canvas.":'Each image uses a different seed and is saved to Gallery.'}</p>
+        <section className="cs-batch-panel" aria-label="Photo set controls"><div className="cs-batch-heading"><div><span className="cs-eyebrow">PHOTO SET</span><h3>{count===1?'Single image':`${count}-image set`}</h3></div><span className="cs-batch-count">{count} queue {count===1?'entry':'entries'}</span></div><p className="cs-note">Each image gets its own seed and appears separately in Queue and Gallery. Keep editing while the set is being submitted.</p><div className="cs-two-columns"><label className="cs-label">Images in set<select aria-label="Images in set" value={count} onChange={event=>setCount(normalizeBatchCount(event.target.value))}>{BATCH_COUNTS.map(value=><option key={value} value={value}>{value===1?'1 · single image':`${value} images`}</option>)}</select></label><label className="cs-label">Shape<select value={shape} disabled={mode==='image'} onChange={event=>setShape(event.target.value)}>{['Portrait','Square','Landscape'].map(value=><option key={value}>{value}</option>)}</select></label></div></section>
+        <p className="cs-note">{mode==='image'?"Image edits retain the selected workflow’s canvas.":count>4?`Generate will queue ${count} separate renders using the same reviewed setup.`:'Each image uses a different seed and is saved to Gallery.'}</p>
         {mode!=='image' && generation.workflow && <UniversalLoraPicker workflow={generation.workflow} value={generation.lora} onChange={generation.setLora}/>}
         <details className="cs-advanced" open={advancedOpen} onToggle={event=>setAdvancedOpen(event.currentTarget.open)}><summary>Advanced controls</summary>{advancedOpen && <div className="cs-advanced-content"><label className="cs-label">Seed · blank for random<input value={generation.seed} onChange={event=>generation.setSeed(event.target.value)}/></label><label className="cs-label">Negative prompt<textarea rows={3} value={generation.negative} onChange={event=>generation.setNegative(event.target.value)}/></label>
           <label className="cs-label">Final prompt<textarea aria-label="Final prompt" readOnly rows={5} value={generation.prompt.positive}/></label><p className="cs-note">Sampling settings come from the selected workflow.</p>{generation.saved?.id && <Link to={`/create?start=build&character=${encodeURIComponent(generation.saved.id)}`}>Reopen this character in Create</Link>}</div>}</details>
