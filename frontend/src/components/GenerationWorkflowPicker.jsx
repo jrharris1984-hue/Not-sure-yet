@@ -1,4 +1,6 @@
 import { useId, useRef, useState } from "react";
+import WorkflowRecipeSummary from "@/components/WorkflowRecipeSummary";
+import { workflowRecipeLabel } from "@/lib/workflowSummary";
 
 const KIND_LABELS = { image: "Create an image", edit: "Edit an image", variation: "Image variations", video: "Image to video", text_video: "Text to video", enhance: "Enhance an image" };
 const normalize = (value) => String(value || "").toLowerCase().replace(/[_-]+/g, " ").trim();
@@ -37,6 +39,7 @@ export default function GenerationWorkflowPicker({ workflows = [], value, onChan
           <span className="block break-words text-xs font-semibold">{workflow.name}</span>
           <span className="mt-1 block text-[11px] text-zinc-400">{KIND_LABELS[workflow.kind] || "Custom workflow"}{workflow.id === value ? " · Selected" : ""}</span>
           {workflow.description && <span className="mt-1 block line-clamp-2 text-[11px] text-zinc-500">{workflow.description}</span>}
+          <span className="mt-1 block line-clamp-2 text-[11px] text-cyan-200/70">{workflowRecipeLabel(workflow)}</span>
         </button>)}
       </div>
     </div>}
@@ -44,5 +47,6 @@ export default function GenerationWorkflowPicker({ workflows = [], value, onChan
       <summary className="min-h-8 cursor-pointer py-1 text-cyan-300">About this workflow</summary>
       <p className="mt-1 break-words leading-relaxed">{selected.description || selected.notes}</p>
     </details>}
+    <WorkflowRecipeSummary workflow={selected} busy={busy} />
   </div>;
 }
