@@ -4,7 +4,7 @@ import StudioWorkspace from './StudioWorkspace';
 import {endpoints} from '@/lib/api';
 import {previewPerson} from '@/lib/workspacePreview';
 
-jest.mock('react-router-dom',()=>({Link:({to,children,...props})=><a href={to} {...props}>{children}</a>}),{virtual:true});
+jest.mock('react-router-dom',()=>({Link:({to,children,...props})=><a href={to} {...props}>{children}</a>,useLocation:()=>({pathname:'/create',search:'',key:'test',state:null}),useNavigate:()=>jest.fn()}),{virtual:true});
 jest.mock('@/lib/api',()=>({endpoints:{settings:jest.fn(),listWorkflows:jest.fn(),listCharacters:jest.fn(),createCharacter:jest.fn(),dispatchRender:jest.fn(),pollRender:jest.fn(),uploadReferenceImage:jest.fn(),comfyLoras:jest.fn()}}));
 let root,container;
 const buttons=()=>[...document.querySelectorAll('button')];
@@ -12,7 +12,7 @@ const click=async text=>{await act(async()=>{const button=buttons().find(item=>i
 const paint=async({fresh=false,resume=!fresh}={})=>{if(!fresh && !sessionStorage.getItem('ultra-studio-canvas-draft-v1'))sessionStorage.setItem('ultra-studio-canvas-draft-v1',JSON.stringify({version:1,mode:'character',people:[previewPerson()],relationship:'Choose later',description:'',instruction:'',count:1,shape:'Portrait',sceneOverrides:{}}));await act(async()=>root.render(<StudioWorkspace/>));if(resume && !fresh)await click('Resume your saved draft');};
 const input=(selector,value)=>act(()=>{const element=document.querySelector(selector);Object.getOwnPropertyDescriptor(element.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype,'value').set.call(element,value);element.dispatchEvent(new Event('input',{bubbles:true}));});
 beforeEach(()=>{
-  global.IS_REACT_ACT_ENVIRONMENT=true;sessionStorage.clear();container=document.createElement('div');document.body.appendChild(container);root=createRoot(container);jest.clearAllMocks();
+  global.IS_REACT_ACT_ENVIRONMENT=true;sessionStorage.clear();localStorage.clear();container=document.createElement('div');document.body.appendChild(container);root=createRoot(container);jest.clearAllMocks();
   endpoints.settings.mockResolvedValue({default_workflow_id:'image'});endpoints.listWorkflows.mockResolvedValue([{id:'image',name:'Krea 2',kind:'image',prompt_style:'krea2'},{id:'edit',name:'Image Edit',kind:'edit',prompt_style:'qwen_edit'}]);
   endpoints.comfyLoras.mockResolvedValue({loras:[]});
 });
@@ -20,9 +20,9 @@ afterEach(()=>{act(()=>root.unmount());container.remove();});
 test('first launch offers one Create hub for image, editing, shoots and video',async()=>{
   await paint({fresh:true});expect(container.querySelector('.cs-start-hub')).not.toBeNull();expect(container.querySelector('.cs-inspector')).toBeNull();expect(container.querySelector('.cs-generate-bar')).toBeNull();
   expect(container.textContent).toContain('What are we creating?');expect(container.querySelectorAll('.cs-start-group')).toHaveLength(3);
-  expect(container.querySelector('a[href="/create/guided?start=build"]')).not.toBeNull();
+  expect(buttons().some(button=>button.textContent.includes('Build a character in Studio'))).toBe(true);
   expect(container.querySelector('a[href="/create/text-video"]')).not.toBeNull();expect(container.querySelector('a[href="/create/video"]')).not.toBeNull();
-  expect(container.querySelector('a[href="/character/new"]')).not.toBeNull();expect(container.textContent).toContain('Edit a personal photo');await click('Text to image');expect(container.querySelector('.cs-start-hub')).toBeNull();expect(container.querySelector('.cs-inspector')).not.toBeNull();
+  expect(container.textContent).toContain('Edit a personal photo');await click('Text to image');expect(container.querySelector('.cs-start-hub')).toBeNull();expect(container.querySelector('.cs-inspector')).not.toBeNull();
 });
 test('Create opens the workflow hub first and offers saved draft resume',async()=>{
   await paint({fresh:false,resume:false});
@@ -33,8 +33,24 @@ test('Create opens the workflow hub first and offers saved draft resume',async()
 test('a saved draft opens the canvas workspace with app navigation and one inspector',async()=>{
   await paint();expect(container.querySelector('.cs-stage')).not.toBeNull();expect(container.querySelector('.cs-inspector')).not.toBeNull();
   expect(container.querySelector('nav[aria-label="Studio navigation"] a[href="/library"]')).not.toBeNull();
-  expect(container.textContent).not.toContain('Continue');expect(container.textContent).not.toContain('Step 1');
+  expect(container.textContent).toContain('GUIDED CREATE');expect(container.textContent).not.toContain('Step 1');
   expect(container.querySelector('nav[aria-label="Studio navigation"] a[href="/projects"] span').textContent).toBe('Dashboard');
+});
+test('surfaces the guided creation rail next to the canvas',async()=>{
+  await paint();
+  const rail=container.querySelector('[data-testid="guided-workflow-strip"]');
+  expect(rail).not.toBeNull();expect(rail.querySelectorAll('[role="tab"]')).toHaveLength(4);
+  expect(rail.querySelector('[aria-selected="true"]').textContent).toContain('Look');
+  await act(async()=>rail.querySelector('button[aria-label="3. Scene"]').click());
+  expect(container.querySelector('.cs-inspector h2').textContent).toBe('Build the scene');
+});
+test('mobile editing navigation exposes People and Look separately',async()=>{
+  await paint();
+  const mobile=container.querySelector('.cs-mobile-panels');
+  expect([...mobile.querySelectorAll('button')].map(button=>button.textContent.trim())).toEqual(['People','Look','Scene','Output']);
+  await act(async()=>mobile.querySelector('button').click());
+  expect(mobile.querySelector('button[aria-pressed="true"]').textContent).toContain('People');
+  expect(document.querySelector('[role="dialog"]').textContent).toContain('People & casting');
 });
 test('all body and outfit collections remain accessible through the inspector',async()=>{
   await paint();await click('Physical features');await click('Glutes');
@@ -71,7 +87,7 @@ test('a new queue request uses the latest prompt and keeps prior jobs visible',a
   expect(endpoints.dispatchRender.mock.calls[0][0].prompt_positive).toContain('First prompt');
   expect(endpoints.dispatchRender.mock.calls[1][0].prompt_positive).toContain('Updated prompt');
   expect(container.querySelectorAll('.cs-generating')).toHaveLength(1);
-  expect(container.querySelector('.cs-generating').textContent).toContain('keep editing and add another job');
+  expect(container.querySelector('.cs-generating').textContent).toContain('Keep editing');
 });
 test('loads saved characters without updating the original and saves explicit copies',async()=>{
   endpoints.listCharacters.mockResolvedValue([{id:'source',name:'Alex',dna:previewPerson().dna}]);endpoints.createCharacter.mockResolvedValue({id:'copy',name:'Alex'});
@@ -90,7 +106,7 @@ test('multi-person setup restores relationship choices and compiles the selected
   expect(endpoints.dispatchRender.mock.calls[0][0].subjects[0].dna.scenario).toMatchObject({cast_size:'duo',cast_type:'sisters'});
 });
 test('mobile inspector choices keep search closed until explicitly opened and return to the sheet',async()=>{
-  await paint();await act(async()=>container.querySelector('.cs-mobile-panels button').click());
+  await paint();await act(async()=>[...container.querySelectorAll('.cs-mobile-panels button')].find(button=>button.textContent.trim()==='Look').click());
   let dialog=document.querySelector('[role="dialog"]');expect(dialog.className).toContain('cs-sheet');
   await act(async()=>[...dialog.querySelectorAll('button')].find(button=>button.textContent.includes('Gender')).click());
   expect(document.querySelector('[aria-label="Find an option"]')).toBeNull();
@@ -144,7 +160,7 @@ test('physical and intimate detail categories are visible and their controls can
   expect(container.querySelector('.cs-field-list').textContent).toContain('small nipple tips');
 });
 test('category directory can jump directly from character controls to photography controls',async()=>{
-  await paint();await act(async()=>buttons().find(button=>button.textContent.includes('Browse all categories')).click());
+  await paint();await act(async()=>buttons().find(button=>button.textContent.includes('Browse all controls')).click());
   const dialog=document.querySelector('[role="dialog"]');expect(dialog.textContent).toContain('People & casting');
   await act(async()=>[...dialog.querySelectorAll('button')].find(button=>button.textContent.includes('Lighting')).click());
   expect(document.querySelector('[role="dialog"]')).toBeNull();expect(container.querySelector('.cs-inspector h2').textContent).toBe('Build the scene');
