@@ -38,6 +38,17 @@ async function downloadImage(url, filename) {
   }
 }
 
+function downloadBlob(blob, filename) {
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = objectUrl;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(objectUrl);
+}
+
 const STATUS_STYLE = {
   done: "text-emerald-300 bg-emerald-500/10 border-emerald-500/30",
   failed: "text-red-400 bg-red-500/10 border-red-500/30",
@@ -407,6 +418,15 @@ export default function Gallery() {
     },
     onError: (error) => toast.error(error?.response?.data?.detail || "Could not update album"),
   });
+  const downloadPhotoSet = useMutation({
+    mutationFn: ({ id }) => endpoints.downloadRenderBatch(id),
+    onSuccess: (blob, { label }) => {
+      const safeLabel = String(label || "photo-set").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "photo-set";
+      downloadBlob(blob, `${safeLabel}.zip`);
+      toast.success("Photo set downloaded");
+    },
+    onError: (error) => toast.error(error?.response?.data?.detail || "Could not download this photo set"),
+  });
 
   const confirmRemoveOne = (render) => {
     const message = "Permanently delete this image or video and its output files from your hard drive? This cannot be undone.";
@@ -471,6 +491,7 @@ export default function Gallery() {
   };
   const selectedSetIds = batchFilter === "all" ? [] : withOutput.filter((render) => galleryBatchId(render) === batchFilter).map((render) => render.id);
   const selectedSetFullySelected = selectedSetIds.length > 0 && selectedSetIds.every((id) => selected.includes(id));
+  const selectedPhotoSet = photoSets.find((set) => set.id === batchFilter);
   const togglePhotoSetSelection = () => {
     if (!selectedSetIds.length) return;
     setSelected((current) => selectedSetFullySelected
@@ -662,6 +683,16 @@ export default function Gallery() {
                 </button>
               ))}
             </div>
+            {selectedPhotoSet && <div className="flex flex-col gap-2 rounded-lg border border-cyan-500/25 bg-cyan-500/5 p-3 text-xs sm:flex-row sm:items-center sm:justify-between" data-testid="gallery-photo-set-actions">
+              <div>
+                <div className="font-semibold text-cyan-100">{selectedPhotoSet.label}</div>
+                <div className="mt-0.5 text-zinc-400">{selectedPhotoSet.complete} finished image{selectedPhotoSet.complete === 1 ? "" : "s"} · downloaded as one ZIP</div>
+              </div>
+              <button type="button" disabled={downloadPhotoSet.isPending} onClick={() => downloadPhotoSet.mutate({ id: selectedPhotoSet.id, label: selectedPhotoSet.label })}
+                className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-3 font-semibold text-cyan-100 hover:bg-cyan-500/15 disabled:opacity-40" data-testid="btn-gallery-download-photo-set">
+                <Download className="h-4 w-4" /> {downloadPhotoSet.isPending ? "Preparing ZIP…" : "Download set"}
+              </button>
+            </div>}
           </div>
         )}
         {withOutput.length > 0 && (

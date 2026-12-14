@@ -5,7 +5,7 @@ import { endpoints } from "@/lib/api";
 import Gallery from "./Gallery";
 
 jest.mock("@/lib/api", () => ({ API_BASE: "/api", endpoints: {
-  saveSceneFeedback: jest.fn(), deleteRender: jest.fn(), deleteRenders: jest.fn(), deleteQcFlaggedRenders: jest.fn(), aiEditPrompt: jest.fn(), prepareRenderReference: jest.fn(), recoverRenderImage: jest.fn(), listRenders: jest.fn(), getRender: jest.fn(), getRenderVersions: jest.fn(), getRenderRecipe: jest.fn(),
+  saveSceneFeedback: jest.fn(), deleteRender: jest.fn(), deleteRenders: jest.fn(), deleteQcFlaggedRenders: jest.fn(), downloadRenderBatch: jest.fn(), aiEditPrompt: jest.fn(), prepareRenderReference: jest.fn(), recoverRenderImage: jest.fn(), listRenders: jest.fn(), getRender: jest.fn(), getRenderVersions: jest.fn(), getRenderRecipe: jest.fn(),
 } }));
 jest.mock("sonner", () => ({ toast: { error: jest.fn(), success: jest.fn() } }));
 

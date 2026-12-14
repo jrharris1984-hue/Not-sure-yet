@@ -115,6 +115,7 @@ export const endpoints = {
   deleteRender: (id) => api.delete(`/renders/${id}`).then((r) => r.data),
   clearCancelledRenders: () => api.delete("/renders/cancelled").then((r) => r.data),
   deleteRenders: (ids) => api.post("/renders/delete-bulk", { ids }).then((r) => r.data),
+  downloadRenderBatch: (id) => api.get(`/renders/batch/${encodeURIComponent(id)}/download`, { responseType: "blob" }).then((r) => r.data),
   deleteQcFlaggedRenders: () => api.post("/renders/delete-qc-flagged").then((r) => r.data),
   setRenderAlbum: (id, album) => api.patch(`/renders/${id}/album`, { album }).then((r) => r.data),
   setRenderAlbumBulk: (ids, album) => api.post("/renders/albums/bulk", { ids, album }).then((r) => r.data),

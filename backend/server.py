@@ -1999,6 +1999,51 @@ async def get_render(rid: str):
     return doc
 
 
+@api.get("/renders/batch/{batch_id}/download")
+async def download_render_batch(batch_id: str):
+    """Package the finished outputs for one generated photo set in set order."""
+    batch_id = str(batch_id or "").strip()
+    if not batch_id or len(batch_id) > 120:
+        raise HTTPException(422, "A valid photo-set id is required.")
+    renders = await db.renders.find({
+        "$or": [{"batch_id": batch_id}, {"render_recipe.batch_id": batch_id}],
+        "hidden_from_gallery": {"$ne": True},
+    }, {"_id": 0}).sort([("render_recipe.batch_index", 1), ("created_at", 1)]).to_list(100)
+    if not renders:
+        raise HTTPException(404, "Photo set not found")
+
+    settings = await get_settings()
+    archive = io.BytesIO()
+    written = 0
+    async with httpx.AsyncClient(timeout=httpx.Timeout(120.0, connect=8.0)) as client:
+        with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_STORED) as zipped:
+            for index, render in enumerate(renders, start=1):
+                variants = render.get("output_variants") or {}
+                url = next(iter((variants.get("enhanced") or []) + (render.get("output_files") or [])), None)
+                if not url:
+                    continue
+                query = parse_qs(urlparse(str(url)).query)
+                filename = (query.get("filename") or [""])[0]
+                if not filename or Path(filename).name != filename or Path(filename).is_absolute():
+                    continue
+                response = await client.get(f"{settings.comfyui_url.rstrip('/')}/view", params={
+                    "filename": filename,
+                    "subfolder": (query.get("subfolder") or [""])[0],
+                    "type": (query.get("type") or ["output"])[0],
+                })
+                response.raise_for_status()
+                suffix = Path(filename).suffix.lower()
+                if suffix not in {".png", ".jpg", ".jpeg", ".webp", ".gif"}:
+                    suffix = ".png"
+                zipped.writestr(f"image-{index:03d}{suffix}", response.content)
+                written += 1
+    if not written:
+        raise HTTPException(404, "No completed images found in this photo set")
+    return Response(content=archive.getvalue(), media_type="application/zip", headers={
+        "Content-Disposition": f'attachment; filename="photo-set-{batch_id[:12]}.zip"'
+    })
+
+
 class DispatchBody(BaseModel):
     learning_comparison_id: Optional[str] = None
     scene_review: Optional[SceneReview] = None
