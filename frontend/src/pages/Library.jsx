@@ -2,9 +2,10 @@ import CharacterPreviewEntry from "@/components/CharacterPreviewEntry";
 import StudioLoading from "@/components/StudioLoading";
 import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Copy, Trash2, Star, StarOff, Plus, Search, Camera, Image as ImageIcon, X, Info, Shuffle } from "lucide-react";
-import { useState } from "react";
+import { Copy, Trash2, Star, StarOff, Plus, Search, Camera, Image as ImageIcon, X, Info, Shuffle, Sparkles } from "lucide-react";
+import { useMemo, useState } from "react";
 import { API_BASE, endpoints } from "@/lib/api";
+import { sortCharacters } from "@/lib/characterLibrary";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 
@@ -23,6 +24,7 @@ export default function Library() {
   const [onlyFav, setOnlyFav] = useState(false);
   const [activeTags, setActiveTags] = useState([]);
   const [tagsExpanded, setTagsExpanded] = useState(false);
+  const [sortBy, setSortBy] = useState("updated");
   const [imageCharacter, setImageCharacter] = useState(null);
   const qc = useQueryClient();
   const { data: chars = [], isLoading } = useQuery({
@@ -37,6 +39,8 @@ export default function Library() {
     queryKey: ["character-tags"],
     queryFn: endpoints.listCharacterTags,
   });
+  const displayChars = useMemo(() => sortCharacters(chars, sortBy), [chars, sortBy]);
+  const favoriteCount = chars.filter((character) => character.favorite).length;
   const toggleTag = (t) =>
     setActiveTags((cur) => (cur.includes(t) ? cur.filter((x) => x !== t) : [...cur, t]));
 
@@ -107,7 +111,7 @@ export default function Library() {
         <span className="mt-1 block text-sm text-zinc-400">Plan a shoot, edit your shoot styles, or review saved sessions.</span>
       </Link>
 
-      <div className="pane p-3 flex flex-col sm:flex-row gap-2">
+      <div className="pane p-3 flex flex-col gap-3" data-testid="character-library-toolbar">
         <div className="relative flex-1">
           <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
           <Input
@@ -118,15 +122,38 @@ export default function Library() {
             className="pl-9 bg-elevated border-hairline text-zinc-100"
           />
         </div>
-        <button
-          data-testid="btn-library-fav-filter"
-          onClick={() => setOnlyFav((v) => !v)}
-          className={`inline-flex items-center gap-2 rounded-lg border hairline px-3 py-2 text-sm ${
-            onlyFav ? "bg-amber-500/10 text-amber-200 border-amber-500/40" : "text-zinc-300"
-          }`}
-        >
-          <Star className="h-4 w-4" /> Favorites
-        </button>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400" data-testid="character-library-summary">
+            <span className="font-semibold text-zinc-200">{chars.length} {chars.length === 1 ? "character" : "characters"}</span>
+            {favoriteCount > 0 && <span>· {favoriteCount} favorite{favoriteCount === 1 ? "" : "s"}</span>}
+            {(q || activeTags.length > 0 || onlyFav) && <span className="text-cyan-300">· filtered</span>}
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+            <label className="inline-flex min-h-11 items-center gap-2 rounded-lg border hairline bg-elevated px-3 text-xs text-zinc-300">
+              <span className="text-zinc-500">Sort</span>
+              <select
+                data-testid="select-character-sort"
+                value={sortBy}
+                onChange={(event) => setSortBy(event.target.value)}
+                className="min-w-0 flex-1 bg-transparent text-zinc-100 outline-none"
+                aria-label="Sort characters"
+              >
+                <option value="updated">Recently updated</option>
+                <option value="name">Name A–Z</option>
+                <option value="favorite">Favorites first</option>
+              </select>
+            </label>
+            <button
+              data-testid="btn-library-fav-filter"
+              onClick={() => setOnlyFav((v) => !v)}
+              className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border hairline px-3 text-sm ${
+                onlyFav ? "bg-amber-500/10 text-amber-200 border-amber-500/40" : "text-zinc-300"
+              }`}
+            >
+              <Star className="h-4 w-4" /> Favorites
+            </button>
+          </div>
+        </div>
       </div>
 
       {/* Tag filter row */}
@@ -203,8 +230,8 @@ export default function Library() {
           </Link>
         </div>
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-          {chars.map((c, i) => (
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+          {displayChars.map((c, i) => (
             <div
               key={c.id}
               data-testid={`character-library-card-${i}`}
@@ -221,6 +248,12 @@ export default function Library() {
                       {c.dna?.identity?.archetype || "Character"}
                     </div>
                     <div className="font-display font-bold text-base truncate text-zinc-50 drop-shadow-md">{c.name || "Untitled"}</div>
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] text-zinc-500">
+                      <span className={`rounded-full border px-1.5 py-0.5 ${c.thumbnail ? "border-emerald-500/30 text-emerald-300" : "border-zinc-700 text-zinc-500"}`}>
+                        {c.thumbnail ? "Image ready" : "No image yet"}
+                      </span>
+                      {(Array.isArray(c.tags) ? c.tags : []).slice(0, 2).map((tag) => <span key={tag} className="rounded-full border border-cyan-500/20 px-1.5 py-0.5 text-cyan-300/80">{tag}</span>)}
+                    </div>
                   </Link>
                   <button
                     data-testid={`btn-fav-${i}`}
@@ -230,27 +263,37 @@ export default function Library() {
                     {c.favorite ? <Star className="h-4 w-4 fill-current" /> : <StarOff className="h-4 w-4" />}
                   </button>
                 </div>
-                <Link to={`/gallery?character=${encodeURIComponent(c.id)}&name=${encodeURIComponent(c.name || "Untitled")}`}
-                  data-testid={`btn-character-gallery-${i}`} aria-label={`Open gallery for ${c.name || "Untitled"}`}
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-3 text-xs font-semibold text-cyan-200 hover:bg-cyan-500/20">
-                  <ImageIcon className="h-4 w-4" /> Gallery
-                </Link>
+                <div className="grid grid-cols-2 gap-2">
+                  <Link
+                    to={`/create?start=character&character=${encodeURIComponent(c.id)}`}
+                    data-testid={`btn-create-${i}`}
+                    aria-label={`Create with ${c.name || "Untitled"}`}
+                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-cyan-400/50 bg-cyan-400/10 px-3 text-xs font-semibold text-cyan-100 hover:bg-cyan-400/20"
+                  >
+                    <Sparkles className="h-4 w-4" /> Create
+                  </Link>
+                  <Link to={`/gallery?character=${encodeURIComponent(c.id)}&name=${encodeURIComponent(c.name || "Untitled")}`}
+                    data-testid={`btn-character-gallery-${i}`} aria-label={`Open gallery for ${c.name || "Untitled"}`}
+                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-3 text-xs font-semibold text-cyan-200 hover:bg-cyan-500/20">
+                    <ImageIcon className="h-4 w-4" /> Gallery
+                  </Link>
+                </div>
                 <div className="library-card-actions mt-auto flex items-center gap-1">
                 <button type="button" onClick={() => setImageCharacter(c)} data-testid={`btn-character-image-${i}`}
-                  className="h-7 w-7 grid place-items-center rounded-md border hairline text-zinc-300" title="Choose default image" aria-label={`Choose default image for ${c.name || "Untitled"}`}>
+                  className="h-9 w-9 grid place-items-center rounded-md border hairline text-zinc-300" title="Choose default image" aria-label={`Choose default image for ${c.name || "Untitled"}`}>
                   <ImageIcon className="h-3.5 w-3.5" />
                 </button>
                 <Link
                   to={`/character/${c.id}`}
                   data-testid={`btn-open-${i}`}
-                  className="flex-1 text-center rounded-md bg-amber-500/10 border border-amber-500/40 text-amber-200 text-xs font-semibold py-1.5 hover:bg-amber-500/20"
+                  className="flex-1 min-h-9 text-center rounded-md bg-amber-500/10 border border-amber-500/40 text-amber-200 text-xs font-semibold py-1.5 hover:bg-amber-500/20"
                 >
                   Open
                 </Link>
                 <Link
                   to={`/shoots?character=${encodeURIComponent(c.id)}`}
                   data-testid={`btn-shoot-${i}`}
-                  className="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 border border-emerald-500/40 text-emerald-200 text-xs font-semibold px-2 py-1.5 hover:bg-emerald-500/20"
+                  className="inline-flex min-h-9 items-center gap-1 rounded-md bg-emerald-500/10 border border-emerald-500/40 text-emerald-200 text-xs font-semibold px-2 py-1.5 hover:bg-emerald-500/20"
                   title="Smart Photoshoots"
                 >
                   <Camera className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Shoot</span>
@@ -258,7 +301,7 @@ export default function Library() {
                 <button
                   data-testid={`btn-duplicate-${i}`}
                   onClick={() => dup.mutate(c.id)}
-                  className="hidden sm:grid h-7 w-7 place-items-center rounded-md border hairline text-zinc-300 hover:bg-white/5"
+                  className="grid h-9 w-9 place-items-center rounded-md border hairline text-zinc-300 hover:bg-white/5"
                   title="Duplicate"
                 >
                   <Copy className="h-3.5 w-3.5" />
@@ -266,7 +309,7 @@ export default function Library() {
                 <button
                   data-testid={`btn-delete-${i}`}
                   onClick={() => window.confirm("Delete character?") && del.mutate(c.id)}
-                  className="h-7 w-7 grid place-items-center rounded-md border hairline text-zinc-300 hover:bg-red-500/10 hover:text-red-300 hover:border-red-500/40"
+                  className="h-9 w-9 grid place-items-center rounded-md border hairline text-zinc-300 hover:bg-red-500/10 hover:text-red-300 hover:border-red-500/40"
                   title="Delete"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
