@@ -17,7 +17,10 @@ test('queues the requested count with unique seeds, guards double clicks and pol
   endpoints.pollRender.mockImplementation(async id=>({id,status:'done',output_files:[`${id}.png`]}));
   await paint(values());await act(async()=>{await Promise.all([current.generate(),current.generate()]);});
   expect(endpoints.dispatchRender).toHaveBeenCalledTimes(2);
-  const seeds=endpoints.dispatchRender.mock.calls.map(([body])=>body.seed);expect(new Set(seeds).size).toBe(2);
+  const requests=endpoints.dispatchRender.mock.calls.map(([body])=>body);const seeds=requests.map(body=>body.seed);expect(new Set(seeds).size).toBe(2);
+  expect(new Set(requests.map(body=>body.batch_id)).size).toBe(1);
+  expect(requests.map(body=>body.batch_index)).toEqual([0,1]);
+  expect(requests.every(body=>body.batch_total===2)).toBe(true);
   expect(current.pending).toBe(true);await act(async()=>{jest.advanceTimersByTime(2500);});
   expect(current.pending).toBe(false);expect(current.renders[0].output_files).toEqual(['r1.png']);
 });

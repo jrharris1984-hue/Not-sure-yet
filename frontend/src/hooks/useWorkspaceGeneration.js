@@ -5,6 +5,7 @@ import {smartPhotoshootVariation} from '@/lib/batchSmartPhotoshoot';
 import {batchSeed} from '@/lib/batchSeeds';
 const terminal=r=>['done','failed','offline','cancelled'].includes(r.status);
 const message=e=>{const detail=e?.response?.data?.detail || e.message;return typeof detail==='string'?detail:'The request failed. Please try again.';};
+const newBatchId=()=>`photo-set-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,8)}`;
 export function useWorkspaceGeneration(values) {
   const draft=values.initialDraft || {};
   const [rows,setRows]=useState([]),[settings,setSettings]=useState({}),[workflowId,setWorkflowId]=useState(draft.workflowId || '');
@@ -41,7 +42,7 @@ export function useWorkspaceGeneration(values) {
     return()=>{stopped=true;clearInterval(timer);};
   },[pending,renders]);
   async function submitGeneration(job){
-    const {values:jobValues,workflow:jobWorkflow,prompt:jobPrompt,seed:jobSeed,lora:jobLora,negative:jobNegative,promptError:jobPromptError,settings:jobSettings}=job;
+    const {values:jobValues,workflow:jobWorkflow,prompt:jobPrompt,seed:jobSeed,lora:jobLora,negative:jobNegative,promptError:jobPromptError,settings:jobSettings,batchId}=job;
     const queued=[];
     try {
       if(jobPromptError)throw new Error(jobPromptError);
@@ -66,6 +67,7 @@ export function useWorkspaceGeneration(values) {
       }
       const base=workspacePayload({...preliminary,source});
       const firstSeed=jobSeed===''?Math.floor(Math.random()*2147483647):Number(jobSeed);
+      const batchTotal=Number(jobValues.count) || 1;
       for(let i=0;i<jobValues.count;i++){
         const smartShoot=jobValues.smartShootEnabled && jobValues.mode==='character'
           ? smartPhotoshootVariation({subjects:jobValues.people,promptCatalog:jobValues.promptCatalog,index:i,
@@ -78,7 +80,12 @@ export function useWorkspaceGeneration(values) {
         const shotPayload=smartShoot
           ? workspacePayload({...preliminary,people:smartShoot.subjects,prompt:shotPrompt,source})
           : base;
-        const result=await endpoints.dispatchRender({...shotPayload,seed:batchSeed(firstSeed,i,smartShoot?'smart':'nearby')});
+        const result=await endpoints.dispatchRender({...shotPayload,seed:batchSeed(firstSeed,i,smartShoot?'smart':'nearby'),...(batchId?{
+          batch_id:batchId,
+          batch_label:`${batchTotal}-image photo set`,
+          batch_index:i,
+          batch_total:batchTotal,
+        }: {})});
         if(!result.id || ['failed','offline'].includes(result.status))throw new Error(result.error || 'Generation could not start. Check ComfyUI and the selected workflow.');
         queued.push(result);if(live.current)setRenders(current=>[...current,...queued.filter(item=>!current.some(existing=>existing.id===item.id))]);
       }
@@ -103,7 +110,7 @@ export function useWorkspaceGeneration(values) {
   }
   function generate(){
     if(busy==='Saving')return;
-    submissionQueue.current.push({values:{...values},workflow,prompt,seed,lora:{...lora},negative,promptError,settings:{...settings}});
+    submissionQueue.current.push({values:{...values},workflow,prompt,seed,lora:{...lora},negative,promptError,settings:{...settings},batchId:Number(values.count)>1?newBatchId():''});
     if(live.current)setQueuedSetups(submissionQueue.current.length);
     drainSubmissionQueue();
   }

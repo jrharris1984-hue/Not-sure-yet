@@ -108,6 +108,7 @@ export const endpoints = {
     }
   },
   listQueue: () => api.get("/queue").then((r) => r.data),
+  cancelQueueBatch: (id) => api.post(`/queue/batch/${encodeURIComponent(id)}/cancel`).then((r) => r.data),
   retryQueueJob: (id) => api.post(`/queue/${id}/retry`).then((r) => r.data),
   dispatchQueueJobAnyway: (id) => api.post(`/queue/${id}/dispatch-anyway`).then((r) => r.data),
   clearCompletedQueue: () => api.delete("/queue/completed").then((r) => r.data),

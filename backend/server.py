@@ -2025,6 +2025,12 @@ class DispatchBody(BaseModel):
     width: Optional[int] = None
     height: Optional[int] = None
     batch_size: Optional[int] = None
+    # Client-generated photo-set metadata. Each image is still an independent
+    # queue job, but these fields let the UI group one-click sets safely.
+    batch_id: Optional[str] = Field(default=None, max_length=120)
+    batch_label: Optional[str] = Field(default=None, max_length=120)
+    batch_index: Optional[int] = Field(default=None, ge=0, le=39)
+    batch_total: Optional[int] = Field(default=None, ge=1, le=40)
     steps: Optional[int] = None
     cfg: Optional[float] = None
     sampler_name: Optional[str] = None
@@ -3304,6 +3310,10 @@ async def _enqueue_render(body: DispatchBody, queue_id: Optional[str] = None) ->
         "workflow_id": body.workflow_id,
         "workflow_name": selected.name if selected else "Render",
         "workflow_type": selected.kind if selected else body.workflow_type,
+        "batch_id": body.batch_id,
+        "batch_label": body.batch_label,
+        "batch_index": body.batch_index,
+        "batch_total": body.batch_total,
         "character_id": body.character_id,
         "shoot_id": body.shoot_id,
         "shoot_frame_index": body.shoot_frame_index,
@@ -4050,6 +4060,23 @@ async def list_queue(limit: int = 200):
         raise HTTPException(422, "Limit must be between 1 and 2000.")
     jobs = await db.render_queue.find({}).sort("created_at", -1).to_list(limit)
     return [await _queue_view(job) for job in jobs]
+
+
+@api.post("/queue/batch/{batch_id}/cancel")
+async def cancel_queue_batch(batch_id: str):
+    """Cancel every waiting or active job that belongs to one photo set."""
+    batch_id = str(batch_id or "").strip()
+    if not batch_id or len(batch_id) > 120:
+        raise HTTPException(422, "A valid photo-set id is required.")
+    jobs = await db.render_queue.find(
+        {"batch_id": batch_id, "status": {"$nin": list(QUEUE_TERMINAL)}},
+        {"_id": 0, "id": 1},
+    ).sort("created_at", 1).to_list(100)
+    cancelled = 0
+    for job in jobs:
+        await cancel_render(job["id"])
+        cancelled += 1
+    return {"ok": True, "batch_id": batch_id, "cancelled": cancelled}
 
 
 @api.post("/queue/{qid}/retry")
