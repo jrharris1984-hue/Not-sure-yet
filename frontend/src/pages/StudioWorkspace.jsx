@@ -53,6 +53,13 @@ const guidedSteps = [
   {id:'scene',label:'Scene',short:'Setting',icon:Camera,description:'Choose the setting, pose, lighting, and camera.'},
   {id:'output',label:'Output',short:'Render',icon:SlidersHorizontal,description:'Select the workflow, LoRA, seed, and image count.'},
 ];
+const castPresets = [
+  {id:'solo',label:'Solo',description:'One adult',relationship:'Choose later'},
+  {id:'twins',label:'Twins',description:'Two matched adults',relationship:'twins'},
+  {id:'sisters',label:'Sisters',description:'Two related adults',relationship:'sisters'},
+  {id:'mother-daughter',label:'Mother + daughter',description:'Two adult generations',relationship:'mother and daughter'},
+  {id:'three-generations',label:'Three generations',description:'Grandmother · mother · daughter',relationship:'grandmother, mother and daughter'},
+];
 const navigation = [
   {to:'/projects',label:'Dashboard',icon:Layers}, {to:'/library',label:'Library',icon:Images},
   {to:'/queue',label:'Queue',icon:ListOrdered},
@@ -265,6 +272,17 @@ export default function StudioWorkspace() {
       while(next.length<target && next.length<4)next=[...next,previewPerson()];
       return applyWorkspaceRelationship(next,nextRelationship);
     });
+  };
+  const applyCastPreset = preset => {
+    const target=pairingSubjectCount(preset.relationship);
+    if(target<people.length && !window.confirm(`This preset uses ${target} ${target===1?'person':'people'}. Remove the extra character settings?`))return;
+    setRelationship(preset.relationship);
+    setPeople(current=>{
+      let next=current.slice(0,target);
+      while(next.length<target && next.length<4)next=[...next,previewPerson()];
+      return applyWorkspaceRelationship(next,preset.relationship);
+    });
+    setActive(0);setPanel('character');setCategory('scenario');setDetailQuery('');
   };
   async function improveImageIdea(provider='ollama') {
     const source=(mode==='image'?instruction:description).trim();
@@ -659,7 +677,7 @@ export default function StudioWorkspace() {
       {(panel==='character' || panel==='scene') && <>
         {panel==='scene' && mode==='character' && <CreativeInspirationPanel mode="character" value={description} disabled={locked} onChange={setDescription}/>}
         <button type="button" className="cs-category-browser" onClick={()=>open({type:'categories',title:'All character and scene controls'})}><span className="cs-category-browser-title">Browse all controls</span><span>{directory.length} categories · every setting →</span></button>
-        {category==='scenario' && <section className="cs-casting-summary"><div className="cs-casting-summary-heading"><div><h3>People &amp; casting</h3><p className="cs-note">Choose the cast type first, then edit Character A and Character B above.</p></div><span className="cs-cast-count">{people.length} {people.length===1?'person':'people'}</span></div>{castTypeSelect}<p className="cs-note">Choosing Twins, Sisters, or another pair automatically adds Character B when needed. Each character keeps separate controls for name, age, hair, face, body, outfit, and skin.</p>{people.length>1 && <div className="cs-casting-status"><span>Current pairing</span><strong>{castRelationships.find(option=>option.value===relationship)?.label || relationship}</strong></div>}</section>}
+        {category==='scenario' && <section className="cs-casting-summary"><div className="cs-casting-summary-heading"><div><h3>People &amp; casting</h3><p className="cs-note">Start with a preset or choose a custom cast type.</p></div><span className="cs-cast-count">{people.length} {people.length===1?'person':'people'}</span></div><div className="cs-cast-presets" aria-label="Quick cast presets">{castPresets.map(preset=><button key={preset.id} type="button" className="cs-cast-preset" aria-pressed={relationship===preset.relationship && people.length===pairingSubjectCount(preset.relationship)} onClick={()=>applyCastPreset(preset)}><strong>{preset.label}</strong><small>{preset.description}</small></button>)}</div>{castTypeSelect}<p className="cs-note">Choosing Twins, Sisters, or another pair automatically adds Character B when needed. Each character keeps separate controls for name, age, hair, face, body, outfit, and skin.</p>{people.length>1 && <div className="cs-casting-status"><span>Current pairing</span><strong>{castRelationships.find(option=>option.value===relationship)?.label || relationship}</strong></div>}</section>}
         {mode==='describe' && <p className="cs-note">Only details you change here are added to your prompt. {Object.keys(sceneOverrides).length>0 && <button type="button" className="cs-text-button" onClick={()=>setSceneOverrides({})}>Use prompt only</button>}</p>}
         <label className="cs-search"><span className="cs-sr-only">Find a detail</span><input type="search" aria-label="Find a detail" placeholder="Find a detail…" value={detailQuery} onChange={event=>setDetailQuery(event.target.value)}/></label>
         {!detailQuery && <>
