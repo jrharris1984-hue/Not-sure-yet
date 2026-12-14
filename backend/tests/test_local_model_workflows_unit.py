@@ -11,7 +11,7 @@ from reference_composition import configure_composition
 from downloaded_models import resolve_separate_image_models
 from generation_settings import normalize_generation_settings, apply_generation_settings
 
-STEMS = ['moss_stardust_bf16','moss_jib_realistic_bf16','dirty_moss_v2_photographic_realism','moss_finalcut_universal','flux1_dev_t2i','flux2_klein_edit','qwen_reference_composer','wan5b_t2v']
+STEMS = ['moss_stardust_bf16','moss_jib_realistic_bf16','dirty_moss_v2_photographic_realism','moss_finalcut_universal','moss_stardust_thick_body_megaracks_nsfw_experimental','flux1_dev_t2i','flux2_klein_edit','qwen_reference_composer','wan5b_t2v']
 def graph(stem):
     return json.loads((ROOT/'seed_workflows'/(stem+'.json')).read_text())
 def info_for(g):
@@ -157,3 +157,17 @@ class LocalModelWorkflowTests(unittest.TestCase):
                 apply_generation_settings(g, normalize_generation_settings({'steps': 12, 'cfg': 2}, 'moss_image'))
                 self.assertEqual(g['7']['inputs']['steps'], 12)
                 self.assertEqual(g['7']['inputs']['cfg'], 2)
+
+    def test_combined_stardust_stack_keeps_the_requested_lora_chain(self):
+        g = graph('moss_stardust_thick_body_megaracks_nsfw_experimental')
+        self.assertEqual(g['1']['inputs']['unet_name'], 'loxsStardustMixMoss_v10_bf16.safetensors')
+        self.assertEqual(g['10']['inputs']['lora_name'], 'MOSS\\MOSS-Image-NSFW-Uncensored-LoRA-ComfyUI.safetensors')
+        self.assertEqual(g['11']['inputs']['lora_name'], 'MOSS\\thick-body-moss-image-base-epoch-08.safetensors')
+        self.assertEqual(g['12']['inputs']['lora_name'], 'MOSS\\megaracks-moss-image-base-epoch-10.safetensors')
+        self.assertEqual(g['10']['inputs']['strength_model'], 0.8)
+        self.assertEqual(g['11']['inputs']['strength_model'], 0.7)
+        self.assertEqual(g['12']['inputs']['strength_model'], 0.7)
+        self.assertEqual(g['7']['inputs']['model'], ['12', 0])
+        self.assertEqual(g['4']['inputs']['clip'], ['12', 1])
+        self.assertEqual(g['5']['inputs']['clip'], ['12', 1])
+        self.assert_connected(g)
