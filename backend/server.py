@@ -3484,6 +3484,12 @@ async def _render_recipe(rid: str) -> tuple[Dict[str, Any], Dict[str, Any]]:
     return render, recipe
 
 
+def _clear_photo_set_metadata(recipe: Dict[str, Any]) -> None:
+    """Keep derived renders from being counted as members of the source set."""
+    for key in ("batch_id", "batch_label", "batch_index", "batch_total"):
+        recipe.pop(key, None)
+
+
 async def _learning_history(context: LearningContext):
     settings = await get_settings()
     workflow = next((item for item in settings.workflows if item.id == context.workflow_id), None)
@@ -3782,6 +3788,7 @@ async def _missing_retry_recipe(rid: str, selection: MissingRetrySelection) -> D
     if not instructions:
         raise HTTPException(400, "No retry instructions were found")
     recipe = dict(recipe)
+    _clear_photo_set_metadata(recipe)
     recipe.update({"shoot_id": None, "shoot_frame_index": None, "parent_render_id": rid,
                    "operation": "alignment_retry", "seed": random.randint(0, 2**31 - 1)})
     recipe["prompt_positive"] = f"Required corrections: {'; '.join(instructions)}. {recipe.get('prompt_positive') or ''}"[:10000]
@@ -3879,6 +3886,7 @@ async def queue_improved_render(rid: str, body: ImprovedRenderBody):
     if len(prompt) < 30 or len(prompt) > 5000:
         raise HTTPException(400, "Provide a corrected prompt between 30 and 5000 characters")
     recipe = dict(recipe)
+    _clear_photo_set_metadata(recipe)
     if body.prompt_negative is not None:
         if len(body.prompt_negative) > 5000:
             raise HTTPException(400, "Keep the negative prompt under 5000 characters")
@@ -3917,6 +3925,7 @@ async def recreate_render(rid: str, variation: bool = Query(False)):
     """Queue an exact recipe copy, optionally replacing only its seed."""
     _render, recipe = await _render_recipe(rid)
     recipe = dict(recipe)
+    _clear_photo_set_metadata(recipe)
     recipe["shoot_id"] = None
     recipe["shoot_frame_index"] = None
     recipe["parent_render_id"] = rid

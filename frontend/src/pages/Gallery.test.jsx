@@ -194,6 +194,23 @@ test('defaults to 24 images per page and paginates without skipping images', asy
   expect(document.querySelector('[data-testid="gallery-thumb-0"]')).not.toBeNull();
 });
 
+test('photo sets filter completed images and select the whole set', async () => {
+  endpoints.listRenders.mockResolvedValue([
+    { ...records[0], id: "set-a-1", output_files: ["set-a-1.png"], render_recipe: { batch_id: "set-a", batch_label: "2-image photo set", batch_total: 2 } },
+    { ...records[1], id: "set-a-2", output_files: ["set-a-2.png"], render_recipe: { batch_id: "set-a", batch_label: "2-image photo set", batch_total: 2 } },
+    { ...records[0], id: "solo", output_files: ["solo.png"] },
+  ]);
+  await render();
+  expect(document.querySelector('[data-testid="gallery-photo-set-set-a"]')).not.toBeNull();
+  act(() => document.querySelector('[data-testid="gallery-photo-set-set-a"]').click());
+  expect(document.querySelectorAll('[data-testid^="gallery-thumb-"]').length).toBe(2);
+  act(() => document.querySelector('[data-testid="btn-gallery-options"]').click());
+  act(() => document.querySelector('[data-testid="btn-gallery-select"]').click());
+  expect(document.querySelector('[data-testid="btn-gallery-select-photo-set"]')).not.toBeNull();
+  act(() => document.querySelector('[data-testid="btn-gallery-select-photo-set"]').click());
+  expect(container.textContent).toContain("2 selected");
+});
+
 test('selection returns to the images and its tools remain reachable', async () => {
   await render();
   const toggle = document.querySelector('[data-testid="btn-gallery-options"]');

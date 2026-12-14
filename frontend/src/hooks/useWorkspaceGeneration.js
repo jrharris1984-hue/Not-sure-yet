@@ -12,7 +12,7 @@ export function useWorkspaceGeneration(values) {
   const [loading,setLoading]=useState(true),[error,setError]=useState(''),[busy,setBusy]=useState(''),[queuedSetups,setQueuedSetups]=useState(0);
   const [renders,setRenders]=useState(()=>Array.isArray(draft.renders)?draft.renders:[]),[pollError,setPollError]=useState(''),[saved,setSaved]=useState(null),[seedRetryingId,setSeedRetryingId]=useState('');
   const [negative,setNegative]=useState(draft.negative || ''),[seed,setSeed]=useState(draft.seed ?? ''),[lora,setLora]=useState(draft.lora || {name:'',strength:0.8,triggerWords:[]});
-  const live=useRef(true),operation=useRef(false),sourceCache=useRef(null),submissionQueue=useRef([]),drainingQueue=useRef(false);
+  const live=useRef(true),operation=useRef(false),sourceCache=useRef(null),submissionQueue=useRef([]),drainingQueue=useRef(false),lastGenerate=useRef({key:'',at:0});
   useEffect(()=>{live.current=true;return()=>{live.current=false;};},[]);
   const load=useCallback(async()=>{
     setLoading(true);setError('');
@@ -110,6 +110,10 @@ export function useWorkspaceGeneration(values) {
   }
   function generate(){
     if(busy==='Saving')return;
+    const key=[values.mode,values.count,values.shape,prompt.positive,prompt.negative,seed,negative,lora?.name||'',values.file?.name||values.referenceSource?.name||''].join('\u001f');
+    const now=Date.now();
+    if(drainingQueue.current && lastGenerate.current.key===key && now-lastGenerate.current.at<800)return;
+    lastGenerate.current={key,at:now};
     submissionQueue.current.push({values:{...values},workflow,prompt,seed,lora:{...lora},negative,promptError,settings:{...settings},batchId:Number(values.count)>1?newBatchId():''});
     if(live.current)setQueuedSetups(submissionQueue.current.length);
     drainSubmissionQueue();

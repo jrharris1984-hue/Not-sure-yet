@@ -5,7 +5,7 @@ import { confirmPermanentDelete } from "@/lib/permanentDeleteConfirmation";
 import GalleryCarousel from "@/components/GalleryCarousel";
 import StudioLoading from "@/components/StudioLoading";
 import GalleryBrowseControls from "@/components/GalleryBrowseControls";
-import { browseGallery, galleryIsVideo, galleryModel, galleryRefreshInterval } from "@/lib/galleryBrowse";
+import { browseGallery, galleryBatchId, galleryBatchLabel, galleryBatchTotal, galleryIsVideo, galleryModel, galleryRefreshInterval } from "@/lib/galleryBrowse";
 import ImageRecoveryPanel from "@/components/ImageRecoveryPanel";
 import PostGenerationActions from "@/components/PostGenerationActions";
 import { loadBodyCreationRecipe } from "@/lib/bodyCreationRecipe";
@@ -184,6 +184,7 @@ export default function Gallery() {
   const [selectionMode, setSelectionMode] = useState(false);
   const [selected, setSelected] = useState([]);
   const [albumFilter, setAlbumFilter] = useState("all");
+  const [batchFilter, setBatchFilter] = useState("all");
   const [browse, setBrowse] = useState({ search: "", model: "all", media: "all", sort: "newest" });
   const [showQcFlagged, setShowQcFlagged] = useState(true);
   const [thumbSize, setThumbSize] = useState("medium");
@@ -199,6 +200,7 @@ export default function Gallery() {
     setPage(1);
     setCompareOpen(false);
     setAlbumFilter("all");
+    setBatchFilter("all");
     setBrowse({ search: "", model: "all", media: "all", sort: "newest" });
   }, [characterId]);
   const carousel = useRef(null);
@@ -432,9 +434,31 @@ export default function Gallery() {
   const qcFlagged = renders.filter((r) => r.anatomy_guard_status === "failed" && primaryOutput(r));
   const withOutput = renders.filter((r) => primaryOutput(r) && (showQcFlagged || r.anatomy_guard_status !== "failed"));
   const albums = [...new Set(withOutput.map((render) => render.album).filter(Boolean))].sort();
+  const photoSets = useMemo(() => {
+    const grouped = new Map();
+    withOutput.forEach((render) => {
+      const id = galleryBatchId(render);
+      if (!id) return;
+      const items = grouped.get(id) || [];
+      items.push(render);
+      grouped.set(id, items);
+    });
+    return [...grouped.entries()].map(([id, items]) => {
+      const newest = items.slice().sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")))[0] || {};
+      const total = Math.max(galleryBatchTotal(newest), items.length);
+      return {
+        id,
+        label: galleryBatchLabel(newest) || `${total}-image photo set`,
+        complete: items.filter((render) => render.status === "done").length,
+        total,
+        cover: primaryOutput(newest),
+        latest: newest.created_at || "",
+      };
+    }).sort((a, b) => String(b.latest).localeCompare(String(a.latest)));
+  }, [withOutput]);
   const models = useMemo(() => [...new Set(renders.filter((render) => primaryOutput(render)).map(galleryModel))].sort(), [renders]);
-  const displayedOutput = useMemo(() => browseGallery(renders, { ...browse, album: albumFilter, showQc: showQcFlagged }),
-    [renders, browse, albumFilter, showQcFlagged]);
+  const displayedOutput = useMemo(() => browseGallery(renders, { ...browse, album: albumFilter, batch: batchFilter, showQc: showQcFlagged }),
+    [renders, browse, albumFilter, batchFilter, showQcFlagged]);
   const pageCount = Math.max(1, Math.ceil(displayedOutput.length / pageSize));
   const currentPage = Math.min(page, pageCount);
   const pageOutput = displayedOutput.slice((currentPage - 1) * pageSize, currentPage * pageSize);
@@ -444,6 +468,14 @@ export default function Gallery() {
     setSelected((current) => pageIds.every((id) => current.includes(id))
       ? current.filter((id) => !pageIds.includes(id))
       : [...new Set([...current, ...pageIds])]);
+  };
+  const selectedSetIds = batchFilter === "all" ? [] : withOutput.filter((render) => galleryBatchId(render) === batchFilter).map((render) => render.id);
+  const selectedSetFullySelected = selectedSetIds.length > 0 && selectedSetIds.every((id) => selected.includes(id));
+  const togglePhotoSetSelection = () => {
+    if (!selectedSetIds.length) return;
+    setSelected((current) => selectedSetFullySelected
+      ? current.filter((id) => !selectedSetIds.includes(id))
+      : [...new Set([...current, ...selectedSetIds])]);
   };
   const inFlight = renders.filter((r) => !primaryOutput(r) && ["queued", "dispatching", "running"].includes(r.status));
   const cancelled = renders.filter((r) => !primaryOutput(r) && r.status === "cancelled");
@@ -577,6 +609,14 @@ export default function Gallery() {
                 <CheckSquare className="h-4 w-4" /> {pageFullySelected ? "Deselect this page" : `Select all on this page (${pageIds.length})`}
               </button>
             )}
+            {selectionMode && batchFilter !== "all" && selectedSetIds.length > 0 && (
+              <button type="button" onClick={togglePhotoSetSelection}
+                data-testid="btn-gallery-select-photo-set"
+                aria-pressed={selectedSetFullySelected}
+                className="inline-flex items-center gap-2 rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-3 py-2 text-sm text-cyan-100 hover:bg-cyan-500/15">
+                <CheckSquare className="h-4 w-4" /> {selectedSetFullySelected ? "Deselect this set" : `Select this set (${selectedSetIds.length})`}
+              </button>
+            )}
             {selectionMode && selected.length > 0 && (
               <>
                 <button type="button" onClick={promptForAlbum} disabled={moveToAlbum.isPending}
@@ -604,6 +644,26 @@ export default function Gallery() {
         )}
         <GalleryBrowseControls value={browse} models={models} onChange={(next) => { setBrowse(next); setPage(1); }}
           matches={displayedOutput.length} total={withOutput.length} onRefresh={() => refetch()} refreshing={isFetching} />
+        {withOutput.length > 0 && (
+          <div className="space-y-2" data-testid="gallery-photo-set-filter">
+            <div className="section-label">Photo sets</div>
+            <div className="gallery-shelf">
+              <button type="button" onClick={() => { setBatchFilter("all"); setPage(1); }}
+                aria-pressed={batchFilter === "all"}
+                className={`gallery-album ${batchFilter === "all" ? "gallery-album-active" : ""}`} data-testid="gallery-photo-set-all">
+                <span className="gallery-album-title">All photo sets · {withOutput.length}</span>
+              </button>
+              {photoSets.map((set) => (
+                <button key={set.id} type="button" onClick={() => { setBatchFilter(set.id); setPage(1); }}
+                  aria-pressed={batchFilter === set.id}
+                  className={`gallery-album ${batchFilter === set.id ? "gallery-album-active" : ""}`} data-testid={`gallery-photo-set-${set.id}`}>
+                  {set.cover && !isVideoUrl(set.cover) && <img src={set.cover} alt="" loading="lazy" />}
+                  <span className="gallery-album-title">{set.label} · {set.complete}/{set.total}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {withOutput.length > 0 && (
           <div className="gallery-shelf" data-testid="gallery-album-filter">
             {[{ key: "all", label: `All ${withOutput.length}` }, { key: "unfiled", label: "Unfiled" }, ...albums.map((album) => ({ key: album, label: album }))].map((item) => (
