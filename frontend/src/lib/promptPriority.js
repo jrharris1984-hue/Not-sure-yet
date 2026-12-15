@@ -4,6 +4,7 @@ import { gluteSizePrompt } from "@/lib/gluteControls";
 import { expandPrompt } from "@/lib/promptMap";
 import { implantVisualPrompt } from "@/lib/implantVisualScale";
 import { wardrobeNudity } from "@/lib/wardrobeNudity";
+import { PHOTO_DETAIL, LIMB_DETAIL } from "./photographicGuidance";
 
 export const PROMPT_BUDGET_WORDS = {
   sdxl: 150,
@@ -330,6 +331,7 @@ export function requirementPresent(text, item) {
 
 function clauseRank(clause, plan) {
   const normalized = normalize(clause);
+  if (clause.includes(PHOTO_DETAIL) || clause.includes(LIMB_DETAIL)) return 0;
   if (/^(score \d|rating )/.test(normalized)) return -1;
   const matches = (item) => (item.matchTerms || []).some((term) => term && normalized.includes(term));
   if ((plan.mustMatch || []).some(matches)) return 0;
@@ -350,9 +352,21 @@ export function prioritizePrompt(basePositive = "", plan = emptyPromptPriorityPl
   const budgetWords = Number(options.budgetWords || PROMPT_BUDGET_WORDS[family] || PROMPT_BUDGET_WORDS.standard);
   const extraLead = Array.isArray(options.extraLead) ? options.extraLead : [options.extraLead].filter(Boolean);
   const preserveOrder = !!options.preserveOrder;
-  const baseSegments = clean(basePositive).split(/,\s*/).filter(Boolean).map((text, index) => ({
-    text,
-    rank: clauseRank(text, plan),
+  // Treat semicolon-delimited directives as independent clauses too. Several
+  // compilers use semicolons for guard instructions and photographic guidance;
+  // keeping them attached to the preceding comma clause can drop the entire
+  // trailing directive when a model-family word budget is applied. Protect the
+  // two shared photographic clauses because their internal punctuation is part
+  // of the exact guidance text and must remain intact.
+  const protectedPositive = clean(basePositive)
+    .replaceAll(PHOTO_DETAIL, "__PHOTO_DETAIL_CLAUSE__")
+    .replaceAll(LIMB_DETAIL, "__LIMB_DETAIL_CLAUSE__");
+  const restoreProtected = text => String(text)
+    .replaceAll("__PHOTO_DETAIL_CLAUSE__", PHOTO_DETAIL)
+    .replaceAll("__LIMB_DETAIL_CLAUSE__", LIMB_DETAIL);
+  const baseSegments = protectedPositive.split(/[,;]\s*/).filter(Boolean).map((text, index) => ({
+    text: restoreProtected(text),
+    rank: clauseRank(restoreProtected(text), plan),
     index,
   }));
 

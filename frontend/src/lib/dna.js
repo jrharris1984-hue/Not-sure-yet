@@ -19,7 +19,7 @@ import { PHOTOGRAPHY_POSE_GROUPS } from "@/lib/photographyPoses";
 import { GLUTE_SIZE_MAX, gluteSizePrompt } from "@/lib/gluteControls";
 import { CAMERA_POSITION_CHOICES, SCENARIO_ENVIRONMENT_CHOICES, SCENARIO_LIGHTING_SIGNATURE_CHOICES, SCENARIO_POSE_DISTANCE_CHOICES } from "@/lib/scenarioPromptCatalog";
 // DNA schema + prompt builder + randomizer
-import { expandPrompt } from "@/lib/promptMap";
+import { anatomyDetailPrompt, expandPrompt } from "@/lib/promptMap";
 import { implantVisualPrompt } from "@/lib/implantVisualScale";
 import { wardrobeNudity } from "@/lib/wardrobeNudity";
 
@@ -172,28 +172,28 @@ export const SECTIONS = [
       { key: "asshole", type: "chips", label: "Butthole", options: ["hidden", "tight", "visible", "puckered", "trimmed", "hairy", "bleached", "pierced", "spread"] },
       { key: "nipples", type: "chips", label: "Nipples", options: ["soft", "erect", "inverted", "small", "large", "puffy", "pierced"] },
       { key: "areolas", type: "chips", label: "Areolas", options: ["small pale", "medium pink", "large brown", "very large dark", "puffy dome"] },
-      { key: "nipple_size", type: "chips", label: "Nipple size", groups: [
+      { key: "nipple_size", type: "chips", label: "Nipple size (tip diameter)", help: "Controls the nipple tip width only — not breast volume, areola diameter, or projection. Use Nipple shape / projection for the profile.", groups: [
         { name: "Natural", options: ["very small nipple tips", "small nipple tips", "medium nipple tips", "large nipple tips"] },
         { name: "Stylized", options: ["extra large nipple tips", "oversized nipple tips"] },
       ] },
-      { key: "nipple_shape", type: "chips", label: "Nipple shape / projection", groups: [
+      { key: "nipple_shape", type: "chips", label: "Nipple shape / projection", help: "Controls the tip outline and how far it projects above the areola plane — not the tip diameter. Choose size separately.", groups: [
         { name: "Projection", options: ["flat nipples", "subtly raised nipples", "protruding nipples", "prominently projecting nipples"] },
         { name: "Shape", options: ["rounded nipple tips", "conical nipple tips", "inverted nipples", "one inverted nipple"] },
       ] },
-      { key: "areola_size", type: "chips", label: "Areola size", groups: [
+      { key: "areola_size", type: "chips", label: "Areola size (diameter)", help: "Controls the diameter of the pigmented ring around the nipple — not breast volume, nipple tip size, color, or contour.", groups: [
         { name: "Natural", options: ["small areolas", "medium areolas", "wide areolas"] },
         { name: "Stylized", options: ["very wide areolas", "oversized areolas"] },
       ] },
-      { key: "areola_shape", type: "chips", label: "Areola shape / contour", groups: [
+      { key: "areola_shape", type: "chips", label: "Areola shape / contour", help: "Controls the areola outline and surface profile — not its diameter or pigmentation. Outline choices describe the front-view border; contour choices describe elevation.", groups: [
         { name: "Outline", options: ["round areolas", "oval areolas", "soft irregular areola edges"] },
         { name: "Contour", options: ["flat areolas", "slightly raised areolas", "puffy raised areolas"] },
       ] },
-      { key: "areola_color", type: "chips", label: "Areola color", groups: [
+      { key: "areola_color", type: "chips", label: "Areola color (pigmentation)", help: "Controls pigment hue and value relative to the surrounding breast skin — not diameter, outline, or contour.", groups: [
         { name: "Light", options: ["pale pink areolas", "rose pink areolas", "peach areolas"] },
         { name: "Medium", options: ["tan areolas", "warm brown areolas", "copper brown areolas"] },
         { name: "Deep", options: ["deep brown areolas", "dark brown areolas"] },
       ] },
-      { key: "areola_detail", type: "chips", label: "Areola detail", options: ["smooth areola texture", "subtle natural texture", "visible Montgomery glands", "soft color gradient", "defined areola border"] },
+      { key: "areola_detail", type: "chips", label: "Areola surface detail", help: "Controls surface texture, border definition, and Montgomery glands — not size, outline, contour, or base color.", options: ["smooth areola texture", "subtle natural texture", "visible Montgomery glands", "soft color gradient", "defined areola border"] },
       { key: "body_hair", type: "chips", label: "Body hair", options: ["hairless", "light peach fuzz", "moderate", "heavy", "natural", "unshaven armpits"] },
       { key: "piercings", type: "chips", label: "Piercings", options: ["none", "nipple", "navel", "nose", "septum", "tongue", "clit hood", "labia", "multi"] },
       { key: "cum_state", type: "chips_multi", label: "Cum / mess (pick many)", groups: [
@@ -1427,19 +1427,17 @@ function _veniceSubjectBlock(dna = {}, opts = {}) {
   const legacyRaunchNipples = raunch && dna._legacyRaunchNipples
     ? expandPrompt("intimate", "nipples", dna._legacyRaunchNipples, { raunch: true })
     : "";
+  const breastDetailStr = anatomyDetailPrompt(im, {
+    dna,
+    raunch,
+    legacyNipplePhrase: legacyRaunchNipples,
+  });
   const intimateStr = join([
     exp("intimate", "pubic_hair"),
     exp("intimate", "pussy"),
     im.clit && im.clit !== "hidden" && exp("intimate", "clit"),
     im.asshole && im.asshole !== "hidden" && exp("intimate", "asshole"),
-    legacyRaunchNipples || (!(im.nipple_size || im.nipple_shape) && exp("intimate", "nipples")),
-    !(im.areola_size || im.areola_shape || im.areola_color || im.areola_detail) && exp("intimate", "areolas"),
-    exp("intimate", "nipple_size"),
-    !legacyRaunchNipples && exp("intimate", "nipple_shape"),
-    exp("intimate", "areola_size"),
-    exp("intimate", "areola_shape"),
-    exp("intimate", "areola_color"),
-    exp("intimate", "areola_detail"),
+    breastDetailStr,
     intimateAppearancePrompt(im),
     im.body_hair && im.body_hair !== "hairless" && exp("intimate", "body_hair"),
     im.piercings && im.piercings !== "none" && exp("intimate", "piercings"),

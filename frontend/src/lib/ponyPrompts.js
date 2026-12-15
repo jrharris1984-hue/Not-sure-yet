@@ -5,7 +5,7 @@ import { gluteSizePrompt } from "@/lib/gluteControls";
 import { regionalPhysiquePrompt } from "./physiqueControls";
 // Pony V6 XL prompt builder — uses Pony's score_9 quality prefix and booru-style tag weighting.
 // Pony expects: score_9, score_8_up, score_7_up, rating_explicit, source_photo (or source_anime), then tag list.
-import { expandPrompt } from "@/lib/promptMap";
+import { anatomyDetailPrompt, expandPrompt } from "@/lib/promptMap";
 import { implantVisualPrompt } from "@/lib/implantVisualScale";
 import { wardrobeNudity } from "@/lib/wardrobeNudity";
 import { intimateAppearancePrompt } from "./intimateAppearance";
@@ -454,16 +454,17 @@ function _ponySubjectBlock(dna = {}, opts = {}) {
   const legacyRaunchNipples = raunch && dna._legacyRaunchNipples
     ? expandPrompt("intimate", "nipples", dna._legacyRaunchNipples, { raunch: true })
     : "";
+  const breastDetailStr = anatomyDetailPrompt(im, {
+    dna,
+    raunch,
+    legacyNipplePhrase: legacyRaunchNipples,
+  });
   const intimateStr = join([
     w(exp("intimate", "pubic_hair"), im.pubic_hair && im.pubic_hair.includes("hair") ? 1.2 : 1),
     w(exp("intimate", "pussy"), 1.2),
     im.clit && im.clit !== "hidden" && exp("intimate", "clit"),
     im.asshole && im.asshole !== "hidden" && exp("intimate", "asshole"),
-    legacyRaunchNipples ? w(legacyRaunchNipples, 1.1) : (!(im.nipple_size || im.nipple_shape) && w(exp("intimate", "nipples"), 1.1)),
-    !(im.areola_size || im.areola_shape || im.areola_color || im.areola_detail) && exp("intimate", "areolas"),
-    exp("intimate", "nipple_size"), !legacyRaunchNipples && exp("intimate", "nipple_shape"),
-    exp("intimate", "areola_size"), exp("intimate", "areola_shape"),
-    exp("intimate", "areola_color"), exp("intimate", "areola_detail"),
+    w(breastDetailStr, 1.1),
     intimateAppearancePrompt(im),
     im.body_hair && im.body_hair !== "hairless" && exp("intimate", "body_hair"),
     im.piercings && im.piercings !== "none" && exp("intimate", "piercings"),

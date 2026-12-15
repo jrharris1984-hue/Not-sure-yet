@@ -24,6 +24,7 @@ import { photographyPosePrompt } from "@/lib/photographyPoses";
 import { breastShapePrompt } from "@/lib/breastControls";
 import { gluteSizePrompt, gluteShapePrompt } from "@/lib/gluteControls";
 import { SECTIONS, buildPrompts, buildMultiVenicePrompts, buildChromaPrompts, buildMultiChromaPrompts, selfStreamContinuityCue, selectedSectionPrompt } from "@/lib/dna";
+import { anatomyDetailPrompt } from "@/lib/promptMap";
 import { buildPonyPrompts, buildMultiPonyPrompts } from "@/lib/ponyPrompts";
 import { buildPromptPriorityPlan, emptyPromptPriorityPlan, prioritizePrompt, requirementPresent } from "@/lib/promptPriority";
 import { implantVisualPrompt } from "@/lib/implantVisualScale";
@@ -212,8 +213,7 @@ function removeChromaReferenceDuplicates(value, dna = {}) {
 function chromaLeanSingleSubjectPrompt(dna = {}, primaryGuard = {}, sourceDna = dna) {
   const block = buildChromaPrompts(dna, { raunch: false });
   const selectedSceneDetails=selectedSectionPrompt(dna,'watersports',{raunch:false});
-  const anatomyDetails = ['nipple_size', 'nipple_shape', 'areola_size', 'areola_shape', 'areola_color', 'areola_detail']
-    .map(field => dna.intimate?.[field]).filter(Boolean).join(', ');
+  const anatomyDetails = anatomyDetailPrompt(dna.intimate || {}, { dna, raunch: false });
   const ph = dna.physique || {};
   const id = dna.identity || {};
   const face = dna.face || {};
@@ -745,6 +745,7 @@ function kreaAdultDetailSentence(dna = {}, label = "") {
   const kink = dna.kink || {};
   const ws = dna.watersports || {};
   const prefix = label ? `Subject ${label} adult scene details: ` : "Adult scene details: ";
+  const breastDetail = anatomyDetailPrompt(intimate, { dna, raunch: false });
   return kreaSentence(prefix, [
     scenario.roleplay,
     scenario.acts,
@@ -753,14 +754,7 @@ function kreaAdultDetailSentence(dna = {}, label = "") {
     intimate.pussy,
     intimate.clit,
     intimate.asshole,
-    !(intimate.nipple_size || intimate.nipple_shape) && intimate.nipples,
-    !(intimate.areola_size || intimate.areola_shape || intimate.areola_color || intimate.areola_detail) && intimate.areolas,
-    intimate.nipple_size,
-    intimate.nipple_shape,
-    intimate.areola_size,
-    intimate.areola_shape,
-    intimate.areola_color,
-    intimate.areola_detail,
+    breastDetail,
     intimate.piercings && intimate.piercings !== "none" ? intimate.piercings : "",
     intimate.cum_state,
     intimate.saliva,

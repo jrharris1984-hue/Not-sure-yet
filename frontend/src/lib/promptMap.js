@@ -259,70 +259,70 @@ export const PROMPT_MAP = {
       "spread": "spread wide open asshole, gaping anus, held open",
     },
     nipples: {
-      "soft": "soft relaxed nipples",
-      "erect": "hard erect stiff nipples, pointing and aroused, poking out",
-      "inverted": "inverted shy nipples",
-      "small": "small delicate nipples",
-      "large": "very large protruding thick nipples, prominent tips",
-      "puffy": "puffy dome nipples, plump swollen nipple areolas",
+      "soft": "relaxed nipple profile with minimal projection",
+      "erect": "prominent nipple profile with clear forward projection",
+      "inverted": "inverted, retracted nipple profile below the areola plane",
+      "small": "small nipple tip diameter",
+      "large": "large nipple tip diameter with a prominent tip",
+      "puffy": "puffy raised nipple-areola contour",
       "pierced": "nipple barbell piercings, jeweled nipple rings, both pierced",
     },
     nipple_size: {
-      "very small nipple tips": "very small nipple tips, visibly petite relative to the areola",
-      "small nipple tips": "small, clearly defined nipple tips",
-      "medium nipple tips": "medium-sized nipple tips, proportionate to the areola",
-      "large nipple tips": "large, prominent nipple tips",
-      "extra large nipple tips": "extra-large nipple tips, distinctly larger than average",
-      "oversized nipple tips": "oversized, strongly prominent nipple tips",
+      "very small nipple tips": "very small nipple tip diameter relative to the surrounding areola",
+      "small nipple tips": "small nipple tip diameter relative to the surrounding areola",
+      "medium nipple tips": "medium nipple tip diameter proportionate to the surrounding areola",
+      "large nipple tips": "large nipple tip diameter visibly broad within the areola",
+      "extra large nipple tips": "extra-large nipple tip diameter distinctly broader than typical",
+      "oversized nipple tips": "oversized nipple tip diameter strongly dominant within the areola",
     },
     nipple_shape: {
-      "flat nipples": "flat nipple profile, flush with the areola",
-      "subtly raised nipples": "subtly raised nipple profile",
-      "protruding nipples": "clearly protruding nipple profile",
-      "prominently projecting nipples": "prominently projecting nipple profile, clearly visible in silhouette",
-      "rounded nipple tips": "rounded nipple tip shape",
-      "conical nipple tips": "conical nipple tip shape",
-      "inverted nipples": "inverted nipple profile",
-      "one inverted nipple": "one inverted nipple and one naturally projecting nipple",
+      "flat nipples": "flat nipple profile flush with the areola plane",
+      "subtly raised nipples": "slightly raised nipple profile with shallow projection",
+      "protruding nipples": "protruding nipple profile with short cylindrical projection",
+      "prominently projecting nipples": "prominently projecting nipple profile with pronounced forward projection",
+      "rounded nipple tips": "rounded nipple tip with smooth hemispherical cap",
+      "conical nipple tips": "conical nipple tip tapering to a distinct apex",
+      "inverted nipples": "inverted or retracted nipple profile below the areola plane",
+      "one inverted nipple": "asymmetric profiles: one nipple inverted below the areola plane and one naturally projecting",
     },
     areolas: {
-      "small pale": "small pale pink areolas",
-      "medium pink": "medium rosy pink areolas",
-      "large brown": "large wide brown areolas, prominent dark areolas",
-      "very large dark": "very large dark chocolate brown areolas, huge dinner-plate areolas covering breast",
-      "puffy dome": "puffy dome-shaped swollen areolas, plump raised mounds",
+      "small pale": "small areola diameter with pale pink pigmentation",
+      "medium pink": "medium areola diameter with rose-pink pigmentation",
+      "large brown": "wide areola diameter with warm brown pigmentation around each nipple",
+      "very large dark": "very wide areola diameter with dark-brown pigmentation",
+      "puffy dome": "puffy domed areola contour visibly elevated around each nipple",
     },
     areola_size: {
-      "small areolas": "small areola diameter, a compact pigmented area around each nipple relative to the breast",
-      "medium areolas": "medium areola diameter, a moderate pigmented area around each nipple in proportion to the breast",
-      "wide areolas": "wide areola diameter, a broad pigmented area around each nipple that is visibly wider than the nipple",
-      "very wide areolas": "very wide areola diameter, an enlarged pigmented area around each nipple occupying a noticeable portion of the breast",
-      "oversized areolas": "oversized areola diameter, an unmistakably broad pigmented area around each nipple, intentionally dominant against the breast",
+      "small areolas": "small areola diameter, compact pigmented ring relative to breast width",
+      "medium areolas": "medium areola diameter, moderate pigmented ring proportionate to breast width",
+      "wide areolas": "wide areola diameter, broad pigmented ring wider than the nipple tip",
+      "very wide areolas": "very wide areola diameter, enlarged pigmented ring occupying a substantial breast area",
+      "oversized areolas": "oversized areola diameter, dominant broad pigmented ring across much of the breast",
     },
     areola_shape: {
-      "round areolas": "round areola outlines",
-      "oval areolas": "oval areola outlines",
-      "soft irregular areola edges": "softly irregular, natural areola edges",
-      "flat areolas": "flat areola surface, flush with the breast skin",
-      "slightly raised areolas": "slightly raised areola contour",
-      "puffy raised areolas": "puffy raised areola contour, visibly elevated from the breast skin",
+      "round areolas": "round areola outline, circular in front view",
+      "oval areolas": "oval or elliptical areola outline, vertically elongated in front view",
+      "soft irregular areola edges": "softly irregular natural areola outline with gently uneven edge",
+      "flat areolas": "flat areola surface flush with surrounding breast skin",
+      "slightly raised areolas": "slightly raised areola contour with shallow elevation above breast skin",
+      "puffy raised areolas": "puffy domed areola contour visibly elevated around the nipple",
     },
     areola_color: {
-      "pale pink areolas": "pale pink pigmentation around each nipple, softly distinct from the surrounding breast skin",
-      "rose pink areolas": "rose-pink pigmentation around each nipple, softly distinct from the surrounding breast skin",
+      "pale pink areolas": "pale pink pigmentation around each nipple with light hue",
+      "rose pink areolas": "rose-pink pigmentation around each nipple",
       "peach areolas": "peach-toned pigmentation around each nipple",
       "tan areolas": "tan pigmentation around each nipple",
-      "warm brown areolas": "warm brown pigmentation around each nipple",
+      "warm brown areolas": "warm brown pigmentation around each nipple with clearly differentiated color",
       "copper brown areolas": "copper-brown pigmentation around each nipple",
-      "deep brown areolas": "deep brown pigmentation around each nipple",
-      "dark brown areolas": "dark brown pigmentation around each nipple",
+      "deep brown areolas": "deep-brown pigmentation around each nipple with strong pigment value",
+      "dark brown areolas": "dark-brown pigmentation around each nipple with distinctly deep pigment value",
     },
     areola_detail: {
-      "smooth areola texture": "smooth areola texture",
-      "subtle natural texture": "subtle natural areola texture",
-      "visible Montgomery glands": "small, subtle raised skin-colored bumps (Montgomery glands) visible on the areola",
-      "soft color gradient": "soft natural color gradient across each areola",
-      "defined areola border": "clearly defined areola borders",
+      "smooth areola texture": "smooth areola skin texture with no visible bumps",
+      "subtle natural texture": "subtle natural areola microtexture",
+      "visible Montgomery glands": "visible small raised Montgomery glands around the areola",
+      "soft color gradient": "soft radial pigmentation gradient from nipple outward",
+      "defined areola border": "crisp defined border between pigmented areola and surrounding skin",
     },
     body_hair: {
       "light peach fuzz": "light peach fuzz body hair, natural fine hair",
@@ -1282,4 +1282,44 @@ export function expandPrompt(section, field, value, opts = {}) {
   }
   const mapped = PROMPT_MAP?.[section]?.[field]?.[value];
   return mapped || value;
+}
+
+// Keep the breast-detail axes explicit in every compiler. Image models often
+// collapse adjacent words such as "large nipple" and "large areola" unless the
+// prompt names the dimension and states what must remain unchanged.
+export const ANATOMY_DETAIL_FIELDS = [
+  "nipple_size", "nipple_shape", "areola_size", "areola_shape", "areola_color", "areola_detail",
+];
+
+const ANATOMY_DETAIL_LABELS = {
+  nipple_size: "NIPPLE TIP SIZE",
+  nipple_shape: "NIPPLE PROFILE / TIP SHAPE",
+  areola_size: "AREOLA DIAMETER",
+  areola_shape: "AREOLA OUTLINE / CONTOUR",
+  areola_color: "AREOLA PIGMENTATION",
+  areola_detail: "AREOLA SURFACE DETAIL",
+};
+
+export function anatomyDetailPrompt(intimate = {}, opts = {}) {
+  const im = intimate || {};
+  const expand = (field, value = im[field]) => value
+    ? expandPrompt("intimate", field, value, { ...opts, dna: opts.dna }).replace(/,\s*/g, "; ")
+    : "";
+  const hasNippleDetail = !!(im.nipple_size || im.nipple_shape);
+  const hasAreolaDetail = !!(im.areola_size || im.areola_shape || im.areola_color || im.areola_detail);
+  const nippleBaseline = opts.legacyNipplePhrase || (!hasNippleDetail && expand("nipples"));
+  const areolaBaseline = !hasAreolaDetail && expand("areolas");
+  const axisRule = "BREAST DETAIL RULE — keep nipple tip diameter, nipple profile, areola diameter, areola outline/contour, pigmentation, and surface texture independent";
+
+  const parts = [
+    nippleBaseline && `NIPPLE BASELINE — ${nippleBaseline}`,
+    areolaBaseline && `AREOLA BASELINE — ${areolaBaseline}`,
+    im.nipple_size && `${ANATOMY_DETAIL_LABELS.nipple_size} — ${expand("nipple_size")}`,
+    !opts.legacyNipplePhrase && im.nipple_shape && `${ANATOMY_DETAIL_LABELS.nipple_shape} — ${expand("nipple_shape")}`,
+    im.areola_size && `${ANATOMY_DETAIL_LABELS.areola_size} — ${expand("areola_size")}`,
+    im.areola_shape && `${ANATOMY_DETAIL_LABELS.areola_shape} — ${expand("areola_shape")}`,
+    im.areola_color && `${ANATOMY_DETAIL_LABELS.areola_color} — ${expand("areola_color")}`,
+    im.areola_detail && `${ANATOMY_DETAIL_LABELS.areola_detail} — ${expand("areola_detail")}`,
+  ].filter(Boolean);
+  return parts.length ? [axisRule, ...parts].join(", ") : "";
 }
