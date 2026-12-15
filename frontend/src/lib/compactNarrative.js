@@ -4,7 +4,7 @@ import { expectedSubjectCount } from './dna';
 import { catalogControl, catalogSelection, physiqueKeywords } from './promptCatalog';
 import { ageAppearancePrompt } from './ageAppearance';
 import { buildPromptPriorityPlan } from './promptPriority';
-import { expandPrompt } from './promptMap';
+import { anatomyDetailPrompt, ANATOMY_DETAIL_FIELDS, expandPrompt } from './promptMap';
 import { subjectOrientationDirective } from './cameraViewChoices';
 import { wardrobeNudity } from './wardrobeNudity';
 import { normalizePromptLanguage } from './promptLanguage';
@@ -69,10 +69,11 @@ const CONTEXT = {
 export function buildCompactNarrative(subjects, catalog = {sections:[]}, compiler = 'standard', raunch = false) {
   const tagged = ['sdxl', 'sdxl_dmd2', 'pony'].includes(compiler);
   const requirements = [];
-  const section = (dna, key, index) => {
+  const section = (dna, key, index, skipFields = new Set()) => {
     const numeric = buildPromptPriorityPlan({dna});
     const numericItems = [...numeric.mustMatch, ...numeric.important, ...numeric.detail];
     return Object.entries(dna[key] || {}).flatMap(([field, value]) => {
+      if (skipFields.has(field)) return [];
       if (isPromptMetadata(key, field)) return [];
       if (value === 'none' && ['hair.bangs', 'skin.freckles'].includes(`${key}.${field}`)) {
         const phrase = `no ${field}`;
@@ -135,7 +136,15 @@ export function buildCompactNarrative(subjects, catalog = {sections:[]}, compile
     const wardrobe = visibleStockingWardrobe(dna, index, section, tagged);
     const pose = join(section(dna, 'pose', index));
     const otherKeys = Object.keys(dna).filter(key => !key.startsWith('_') && !SHARED.has(key) && !['identity','physique','face','hair','skin','wardrobe','pose'].includes(key));
-    const other = join(otherKeys.flatMap(key => section(dna, key, index)));
+    const anatomyFields = new Set(['nipples', 'areolas', ...ANATOMY_DETAIL_FIELDS]);
+    const anatomy = anatomyDetailPrompt(dna.intimate || {}, { dna, raunch });
+    ANATOMY_DETAIL_FIELDS
+      .filter(field => present(dna.intimate?.[field]))
+      .forEach(field => requirements.push({ subject: index, section: 'intimate', field, text: anatomy }));
+    const other = join([
+      anatomy,
+      ...otherKeys.flatMap(key => section(dna, key, index, key === 'intimate' ? anatomyFields : new Set())),
+    ]);
     sceneCast.push({label:subject.label || String.fromCharCode(65 + index), identity, appearance, wardrobe, pose, details:other});
     const prefix = subjects.length > 1 ? `Subject ${subject.label || String.fromCharCode(65 + index)}: ` : '';
     return prefix + (tagged ? join([identity, appearance, wardrobe, pose, other])

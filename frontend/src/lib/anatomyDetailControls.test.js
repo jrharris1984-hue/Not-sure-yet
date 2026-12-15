@@ -54,6 +54,6 @@ test.each(['chroma', 'zimage', 'krea2', 'flux', 'sdxl', 'pony'])('%s uses precis
   const dna = { identity: { age: 47, gender: 'female' }, intimate: { areolas: 'large brown', areola_size: 'small areolas' } };
   const result = compileModelPrompts({ dna, promptStyle });
   expect(result.positive).toContain('small areola diameter');
-  expect(result.positive).toContain('warm brown pigmentation around each nipple');
+  expect(result.positive).toContain('warm brown areola pigmentation around each nipple');
   expect(result.positive).not.toContain('wide areola diameter');
 });

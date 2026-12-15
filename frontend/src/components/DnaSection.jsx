@@ -215,6 +215,10 @@ export default function DnaSection({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">{INTIMATE_GROUPS.map(group=><button type="button" key={group.name} aria-pressed={intimateGroup===group.name} onClick={()=>setIntimateGroup(group.name)} className={`min-h-11 rounded-lg border px-3 py-2 text-left text-sm ${intimateGroup===group.name?'border-amber-400 bg-amber-500/10 text-amber-100':'border-zinc-700 text-zinc-300'}`}>{group.name}</button>)}</div>
         </div>}
         {section.key === 'intimate' && presetFeedback && <p role="status" className="text-xs text-cyan-200">{presetFeedback}</p>}
+        {section.key === 'intimate' && <div className="rounded-lg border border-cyan-400/25 bg-cyan-400/5 p-3 text-xs text-cyan-100" data-testid="anatomy-visibility-guidance">
+          <strong className="font-semibold">Make these controls visible:</strong>{' '}
+          use Wardrobe → Exposure with an uncovered-chest option such as Nude, Topless, or Open/shifted outfit. An opaque bra, blouse, dress, or other covering correctly hides nipple and areola choices from the render prompt. For clearly readable differences, use Waist-up or Detail shot framing.
+        </div>}
         {section.key === 'intimate' && <AnatomySelectionReview value={value} catalog={getPromptCatalog()} fields={section.fields} locks={fieldLocks} locked={locked} onChange={onChange} />}
         {section.key === 'intimate' && <div className="space-y-2 text-xs text-zinc-400">
           <p>Choose one option per individual control. Selecting a recognized older preset fills its unlocked controls directly. Custom presets keep their authored text.</p>

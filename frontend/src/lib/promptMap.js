@@ -268,12 +268,12 @@ export const PROMPT_MAP = {
       "pierced": "nipple barbell piercings, jeweled nipple rings, both pierced",
     },
     nipple_size: {
-      "very small nipple tips": "very small nipple tip diameter relative to the surrounding areola",
-      "small nipple tips": "small nipple tip diameter relative to the surrounding areola",
-      "medium nipple tips": "medium nipple tip diameter proportionate to the surrounding areola",
-      "large nipple tips": "large nipple tip diameter visibly broad within the areola",
-      "extra large nipple tips": "extra-large nipple tip diameter distinctly broader than typical",
-      "oversized nipple tips": "oversized nipple tip diameter strongly dominant within the areola",
+      "very small nipple tips": "very small nipple tip diameter, visibly narrow relative to the surrounding areola",
+      "small nipple tips": "small nipple tip diameter, clearly narrower than the surrounding areola",
+      "medium nipple tips": "medium nipple tip diameter, proportionate and clearly defined within the surrounding areola",
+      "large nipple tips": "large nipple tip diameter, visibly broad and unmistakable within the surrounding areola",
+      "extra large nipple tips": "extra-large nipple tip diameter, distinctly broader than typical within the areola",
+      "oversized nipple tips": "oversized nipple tip diameter, strongly dominant within the surrounding areola",
     },
     nipple_shape: {
       "flat nipples": "flat nipple profile flush with the areola plane",
@@ -293,11 +293,11 @@ export const PROMPT_MAP = {
       "puffy dome": "puffy domed areola contour visibly elevated around each nipple",
     },
     areola_size: {
-      "small areolas": "small areola diameter, compact pigmented ring relative to breast width",
-      "medium areolas": "medium areola diameter, moderate pigmented ring proportionate to breast width",
-      "wide areolas": "wide areola diameter, broad pigmented ring wider than the nipple tip",
-      "very wide areolas": "very wide areola diameter, enlarged pigmented ring occupying a substantial breast area",
-      "oversized areolas": "oversized areola diameter, dominant broad pigmented ring across much of the breast",
+      "small areolas": "small areola diameter, compact pigmented ring occupying a small fraction of the visible breast",
+      "medium areolas": "medium areola diameter, clearly defined pigmented ring proportionate to the visible breast",
+      "wide areolas": "wide areola diameter, broad pigmented ring visibly wider than the nipple tip",
+      "very wide areolas": "very wide areola diameter, enlarged pigmented ring occupying a substantial visible breast area",
+      "oversized areolas": "oversized areola diameter, dominant broad pigmented ring spanning much of the visible breast",
     },
     areola_shape: {
       "round areolas": "round areola outline, circular in front view",
@@ -308,14 +308,14 @@ export const PROMPT_MAP = {
       "puffy raised areolas": "puffy domed areola contour visibly elevated around the nipple",
     },
     areola_color: {
-      "pale pink areolas": "pale pink pigmentation around each nipple with light hue",
-      "rose pink areolas": "rose-pink pigmentation around each nipple",
-      "peach areolas": "peach-toned pigmentation around each nipple",
-      "tan areolas": "tan pigmentation around each nipple",
-      "warm brown areolas": "warm brown pigmentation around each nipple with clearly differentiated color",
-      "copper brown areolas": "copper-brown pigmentation around each nipple",
-      "deep brown areolas": "deep-brown pigmentation around each nipple with strong pigment value",
-      "dark brown areolas": "dark-brown pigmentation around each nipple with distinctly deep pigment value",
+      "pale pink areolas": "pale pink areola pigmentation around each nipple, light value clearly differentiated from surrounding skin",
+      "rose pink areolas": "rose-pink areola pigmentation around each nipple, visibly distinct from surrounding skin",
+      "peach areolas": "peach-toned areola pigmentation around each nipple, visibly distinct from surrounding skin",
+      "tan areolas": "tan areola pigmentation around each nipple, visibly distinct from surrounding skin",
+      "warm brown areolas": "warm brown areola pigmentation around each nipple, clearly differentiated from surrounding skin",
+      "copper brown areolas": "copper-brown areola pigmentation around each nipple, clearly differentiated from surrounding skin",
+      "deep brown areolas": "deep-brown areola pigmentation around each nipple, strong dark pigment value against surrounding skin",
+      "dark brown areolas": "dark-brown areola pigmentation around each nipple, distinctly deep pigment value against surrounding skin",
     },
     areola_detail: {
       "smooth areola texture": "smooth areola skin texture with no visible bumps",
@@ -1309,7 +1309,8 @@ export function anatomyDetailPrompt(intimate = {}, opts = {}) {
   const hasAreolaDetail = !!(im.areola_size || im.areola_shape || im.areola_color || im.areola_detail);
   const nippleBaseline = opts.legacyNipplePhrase || (!hasNippleDetail && expand("nipples"));
   const areolaBaseline = !hasAreolaDetail && expand("areolas");
-  const axisRule = "BREAST DETAIL RULE — keep nipple tip diameter, nipple profile, areola diameter, areola outline/contour, pigmentation, and surface texture independent";
+  const axisRule = "BREAST DETAIL RULE — treat nipple tip diameter, nipple profile and projection, areola diameter, areola outline and contour, pigmentation, and surface texture as independent must-match controls";
+  const visibilityRule = "VISIBLE CHEST DETAIL — when the upper chest is exposed, render the selected anatomy at a readable scale with clear sharp detail; do not substitute breast volume, cleavage, or generic nudity for these controls";
 
   const parts = [
     nippleBaseline && `NIPPLE BASELINE — ${nippleBaseline}`,
@@ -1321,5 +1322,5 @@ export function anatomyDetailPrompt(intimate = {}, opts = {}) {
     im.areola_color && `${ANATOMY_DETAIL_LABELS.areola_color} — ${expand("areola_color")}`,
     im.areola_detail && `${ANATOMY_DETAIL_LABELS.areola_detail} — ${expand("areola_detail")}`,
   ].filter(Boolean);
-  return parts.length ? [axisRule, ...parts].join(", ") : "";
+  return parts.length ? [axisRule, visibilityRule, ...parts].join(" · ") : "";
 }

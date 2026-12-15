@@ -944,7 +944,7 @@ export function resolvePromptCompiler({ promptStyle = "", workflowKind = "", wor
   if (kind === "edit" || kind === "enhance" || style === "qwen_edit" || name.includes("qwen")) return "qwen_edit";
   if (kind === "video" || style === "wan_i2v") return "wan_i2v";
   if (kind === "text_video" || style === "wan_t2v") return "wan_t2v";
-  if (style === "moss" || /moss|final[\\s_-]*cut/i.test(name)) return "moss";
+  if (style === "moss" || style === "moss_image" || /moss|final[\\s_-]*cut/i.test(name)) return "moss";
   if (style === "pony" || kind === "pony" || name.includes("pony")) return "pony";
   if (style === "sdxl_dmd2") return "sdxl_dmd2";
   if (style === "sdxl" || name.includes("juggernaut xl")) return "sdxl";
@@ -1238,7 +1238,19 @@ export function compileModelPrompts(options = {}) {
   const supportsFullSceneRecipe = recipeCompiler === 'moss' && options.promptFormat !== 'scene' && !['edit','enhance','video','text_video'].includes(options.workflowKind || '');
   const fullSceneRecipe = supportsFullSceneRecipe && (options.subjects?.length ?? 1) <= 1 ? customCatalogRecipe(promptSourceDna, promptCatalog) : null;
   if (fullSceneRecipe) {
-    const fullPrompt = fullSceneRecipe.prompt;
+    // A replace-mode recipe owns the scene wording, but it must not silently
+    // discard independent anatomy controls. Resolve coverage first so details
+    // hidden by an opaque garment remain inactive; exposed details are appended
+    // as a high-priority, readable anatomy block.
+    const recipeDna = resolveBuilderControls(promptSourceDna || {}).dna;
+    const anatomy = anatomyDetailPrompt(recipeDna.intimate || {}, {
+      dna: recipeDna,
+      raunch: !!options.raunch,
+    });
+    const recipePrompt = anatomy
+      ? String(fullSceneRecipe.prompt || '').replace(/\{[^{}]*(?:breast|nipple)[^{}]*\}/gi, 'upper chest visibly uncovered')
+      : String(fullSceneRecipe.prompt || '');
+    const fullPrompt = [recipePrompt, anatomy].filter(Boolean).join(', ');
     return applyCatalogRules({
       positive: fullPrompt, negative: '', profile: 'full-scene-recipe',
       promptMode: 'replace', promptRecipe: fullSceneRecipe.label,

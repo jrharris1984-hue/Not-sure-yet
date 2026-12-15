@@ -30,6 +30,15 @@ const MUST_FIELDS = new Set([
   "scenario.cast_size",
   "scenario.acts",
   "scenario.explicit_level",
+  // These are independent visual controls. When the upper chest is exposed,
+  // dropping one of them makes otherwise valid size/color/shape selections
+  // appear to have no effect in the final image.
+  "intimate.nipple_size",
+  "intimate.nipple_shape",
+  "intimate.areola_size",
+  "intimate.areola_shape",
+  "intimate.areola_color",
+  "intimate.areola_detail",
 ]);
 
 const IMPORTANT_FIELDS = new Set([
