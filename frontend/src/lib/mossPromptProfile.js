@@ -1,3 +1,5 @@
+import { expandPrompt } from './promptMap';
+
 // MOSS-specific prompt priorities. Descriptions are visual cues, not promises
 // that an image model interprets numeric sliders literally.
 const selected = (scale, preset, threshold, values, maximum) =>
@@ -40,6 +42,22 @@ export function mossVisualPriority(dna = {}) {
   if (selected(ph.bust_scale, ph.bust, 80, ['hyper', 'enormous'], 2000)) features.push('dramatically enlarged bust silhouette');
   return features.length
     ? `MOSS VISUAL PRIORITY: ${features.join('; ')}; preserve the selected contours and connected anatomy in the chosen camera framing.`
+    : '';
+}
+
+function mossAnatomyPriority(dna = {}) {
+  const intimate = dna.intimate || {};
+  const axes = [
+    ['areola_size', 'AREOLA DIAMETER'],
+    ['areola_shape', 'AREOLA OUTLINE / CONTOUR'],
+    ['areola_color', 'AREOLA PIGMENTATION'],
+    ['areola_detail', 'AREOLA SURFACE DETAIL'],
+    ['nipple_size', 'NIPPLE TIP SIZE'],
+    ['nipple_shape', 'NIPPLE PROFILE / TIP SHAPE'],
+  ].map(([field, label]) => intimate[field] && `${label}: ${expandPrompt('intimate', field, intimate[field])}`)
+    .filter(Boolean);
+  return axes.length
+    ? `MOSS ANATOMY PRIORITY: ${axes.join('; ')}; areola diameter is independent of breast volume; make the selected exposed areola size visibly distinct and readable in the chosen framing.`
     : '';
 }
 
@@ -133,9 +151,11 @@ export function composeMossPrompt(basePositive, subjects = [], workflowName = ''
   const mossProfile = resolveMossProfile(workflowName);
   const priorities = subjects.map((subject, index) => {
     const priority = mossProfilePriority(subject.dna || {}, mossProfile);
-    return priority && subjects.length > 1
-      ? `Subject ${subject.label || String.fromCharCode(65 + index)}: ${priority}`
-      : priority;
+    const anatomy = mossAnatomyPriority(subject.dna || {});
+    const lead = [priority, anatomy].filter(Boolean).join(' ');
+    return lead && subjects.length > 1
+      ? `Subject ${subject.label || String.fromCharCode(65 + index)}: ${lead}`
+      : lead;
   }).filter(Boolean);
   const combined = [priorities.join(' '), String(basePositive || '').trim()].filter(Boolean).join(' ');
   const deduped = dedupeMossClauses(combined);

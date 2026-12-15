@@ -1,4 +1,4 @@
-import { anatomyDetailPrompt, expandPrompt } from './promptMap';
+import { anatomyDetailPrompt, anatomyDetailNegativePrompt, expandPrompt } from './promptMap';
 import { compileModelPrompts } from './modelPromptCompilers';
 import { buildPromptPriorityPlan } from './promptPriority';
 
@@ -70,6 +70,38 @@ test('representative control choices expand to distinct visual instructions', ()
   ];
 
   expect(new Set(choices).size).toBe(choices.length);
+});
+
+test('areola diameter stays independent from breast volume and receives a size guard', () => {
+  const small = anatomyDetailPrompt({ areola_size: 'small areolas' });
+  const large = anatomyDetailPrompt({ areola_size: 'oversized areolas' });
+
+  expect(small).toContain('small areola diameter');
+  expect(small).toContain('independently of breast volume');
+  expect(large).toContain('oversized areola diameter');
+  expect(large).toContain('spanning much of the visible breast');
+  expect(small).not.toBe(large);
+  expect(anatomyDetailNegativePrompt({ areola_size: 'small areolas' })).toContain('oversized areolas');
+  expect(anatomyDetailNegativePrompt({ areola_size: 'oversized areolas' })).toContain('small areolas');
+});
+
+test('compiled prompts carry the areola size guard into the negative prompt', () => {
+  const small = compileModelPrompts({
+    promptStyle: 'moss_image',
+    workflowKind: 'image',
+    dna: { identity: { age: 31, gender: 'female' }, wardrobe: { exposure_mode: 'nude' }, intimate: { areola_size: 'small areolas' } },
+  });
+  const large = compileModelPrompts({
+    promptStyle: 'moss_image',
+    workflowKind: 'image',
+    dna: { identity: { age: 31, gender: 'female' }, wardrobe: { exposure_mode: 'nude' }, intimate: { areola_size: 'oversized areolas' } },
+  });
+
+  expect(small.positive).toContain('small areola diameter');
+  expect(small.positive).toContain('MOSS ANATOMY PRIORITY');
+  expect(small.negative).toContain('oversized areolas');
+  expect(large.positive).toContain('oversized areola diameter');
+  expect(large.negative).toContain('small areolas');
 });
 
 test('MOSS replace-mode recipes keep exposed anatomy controls instead of discarding them', () => {

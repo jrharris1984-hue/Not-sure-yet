@@ -293,11 +293,11 @@ export const PROMPT_MAP = {
       "puffy dome": "puffy domed areola contour visibly elevated around each nipple",
     },
     areola_size: {
-      "small areolas": "small areola diameter, compact pigmented ring occupying a small fraction of the visible breast",
-      "medium areolas": "medium areola diameter, clearly defined pigmented ring proportionate to the visible breast",
-      "wide areolas": "wide areola diameter, broad pigmented ring visibly wider than the nipple tip",
-      "very wide areolas": "very wide areola diameter, enlarged pigmented ring occupying a substantial visible breast area",
-      "oversized areolas": "oversized areola diameter, dominant broad pigmented ring spanning much of the visible breast",
+      "small areolas": "small areolas — small areola diameter; compact pigmented disks, about 1.5–2× the nipple-tip diameter, clearly smaller than the surrounding breast; keep areola diameter small independently of breast volume",
+      "medium areolas": "medium areolas — medium areola diameter; clearly defined pigmented disks, about 2–3× the nipple-tip diameter, balanced within the visible breast; keep areola diameter medium independently of breast volume",
+      "wide areolas": "large/wide areolas — wide areola diameter; broad large pigmented disks, about 3–4× the nipple-tip diameter, visibly large relative to the breast; keep areola diameter broad independently of breast volume",
+      "very wide areolas": "very large/very wide areolas — very wide areola diameter; very broad pigmented disks, about 4–5× the nipple-tip diameter, covering a substantial visible breast area; keep areola diameter very large independently of breast volume",
+      "oversized areolas": "oversized areolas — oversized areola diameter; dominant extra-broad pigmented disks, about 5–6× the nipple-tip diameter, spanning much of the visible breast; keep areola diameter oversized independently of breast volume",
     },
     areola_shape: {
       "round areolas": "round areola outline, circular in front view",
@@ -1303,14 +1303,14 @@ const ANATOMY_DETAIL_LABELS = {
 export function anatomyDetailPrompt(intimate = {}, opts = {}) {
   const im = intimate || {};
   const expand = (field, value = im[field]) => value
-    ? expandPrompt("intimate", field, value, { ...opts, dna: opts.dna }).replace(/,\s*/g, "; ")
+    ? expandPrompt("intimate", field, value, { ...opts, dna: opts.dna }).replace(/[;,]\s*/g, " / ")
     : "";
   const hasNippleDetail = !!(im.nipple_size || im.nipple_shape);
   const hasAreolaDetail = !!(im.areola_size || im.areola_shape || im.areola_color || im.areola_detail);
   const nippleBaseline = opts.legacyNipplePhrase || (!hasNippleDetail && expand("nipples"));
   const areolaBaseline = !hasAreolaDetail && expand("areolas");
-  const axisRule = "BREAST DETAIL RULE — treat nipple tip diameter, nipple profile and projection, areola diameter, areola outline and contour, pigmentation, and surface texture as independent must-match controls";
-  const visibilityRule = "VISIBLE CHEST DETAIL — when the upper chest is exposed, render the selected anatomy at a readable scale with clear sharp detail; do not substitute breast volume, cleavage, or generic nudity for these controls";
+  const axisRule = "BREAST DETAIL RULE — treat nipple tip diameter plus nipple profile and projection plus areola diameter plus areola outline and contour plus pigmentation plus surface texture as independent must-match controls";
+  const visibilityRule = "VISIBLE CHEST DETAIL — when the upper chest is exposed, render the selected anatomy at a readable scale with clear sharp detail and do not substitute breast volume, cleavage, or generic nudity for these controls";
 
   const parts = [
     nippleBaseline && `NIPPLE BASELINE — ${nippleBaseline}`,
@@ -1323,4 +1323,38 @@ export function anatomyDetailPrompt(intimate = {}, opts = {}) {
     im.areola_detail && `${ANATOMY_DETAIL_LABELS.areola_detail} — ${expand("areola_detail")}`,
   ].filter(Boolean);
   return parts.length ? [axisRule, visibilityRule, ...parts].join(" · ") : "";
+}
+
+const AREOLA_SIZE_NEGATIVES = {
+  "small areolas": "large areolas, wide areola diameter, very wide areolas, oversized areolas",
+  "medium areolas": "very small areolas, compact areola diameter, oversized areolas",
+  "wide areolas": "very small areolas, compact areola diameter, medium areolas, oversized areolas",
+  "very wide areolas": "very small areolas, compact areola diameter, medium areolas",
+  "oversized areolas": "very small areolas, compact areola diameter, medium areolas",
+};
+
+const NIPPLE_SIZE_NEGATIVES = {
+  "very small nipple tips": "large nipple tips, extra-large nipple tips, oversized nipple tips",
+  "small nipple tips": "large nipple tips, extra-large nipple tips, oversized nipple tips",
+  "medium nipple tips": "very small nipple tips, oversized nipple tips",
+  "large nipple tips": "very small nipple tips, small nipple tips, oversized nipple tips",
+  "extra large nipple tips": "very small nipple tips, small nipple tips, oversized nipple tips",
+  "oversized nipple tips": "very small nipple tips, small nipple tips, medium nipple tips",
+};
+
+// Negative terms are deliberately limited to the selected size axis. They
+// prevent a large breast-volume instruction from pulling every areola toward
+// one default size while leaving color, outline, contour, and texture free to
+// vary independently.
+export function anatomyDetailNegativePrompt(intimate = {}) {
+  const negatives = [];
+  if (intimate.areola_size) {
+    const key = String(intimate.areola_size).trim().toLowerCase();
+    if (AREOLA_SIZE_NEGATIVES[key]) negatives.push(AREOLA_SIZE_NEGATIVES[key]);
+  }
+  if (intimate.nipple_size) {
+    const key = String(intimate.nipple_size).trim().toLowerCase();
+    if (NIPPLE_SIZE_NEGATIVES[key]) negatives.push(NIPPLE_SIZE_NEGATIVES[key]);
+  }
+  return [...new Set(negatives.flatMap(value => value.split(", ")))].join(", ");
 }

@@ -24,7 +24,7 @@ import { photographyPosePrompt } from "@/lib/photographyPoses";
 import { breastShapePrompt } from "@/lib/breastControls";
 import { gluteSizePrompt, gluteShapePrompt } from "@/lib/gluteControls";
 import { SECTIONS, buildPrompts, buildMultiVenicePrompts, buildChromaPrompts, buildMultiChromaPrompts, selfStreamContinuityCue, selectedSectionPrompt } from "@/lib/dna";
-import { anatomyDetailPrompt } from "@/lib/promptMap";
+import { anatomyDetailPrompt, anatomyDetailNegativePrompt } from "@/lib/promptMap";
 import { buildPonyPrompts, buildMultiPonyPrompts } from "@/lib/ponyPrompts";
 import { buildPromptPriorityPlan, emptyPromptPriorityPlan, prioritizePrompt, requirementPresent } from "@/lib/promptPriority";
 import { implantVisualPrompt } from "@/lib/implantVisualScale";
@@ -55,6 +55,11 @@ const WAN_NEGATIVE = [
 ].join(", ");
 
 const clean = (value) => String(value || "").replace(/\s+/g, " ").trim();
+
+const mergeNegativePromptText = (...values) => [...new Set(values
+  .flatMap(value => String(value || '').split(/,\s*/))
+  .map(clean)
+  .filter(Boolean))].join(', ');
 
 const basePrompts = ({ dna, subjects, isMulti, raunch }) => (
   isMulti ? buildMultiVenicePrompts(subjects || [], { raunch }) : buildPrompts(dna || {}, { raunch })
@@ -1250,9 +1255,9 @@ export function compileModelPrompts(options = {}) {
     const recipePrompt = anatomy
       ? String(fullSceneRecipe.prompt || '').replace(/\{[^{}]*(?:breast|nipple)[^{}]*\}/gi, 'upper chest visibly uncovered')
       : String(fullSceneRecipe.prompt || '');
-    const fullPrompt = [recipePrompt, anatomy].filter(Boolean).join(', ');
+    const fullPrompt = [anatomy, recipePrompt].filter(Boolean).join(', ');
     return applyCatalogRules({
-      positive: fullPrompt, negative: '', profile: 'full-scene-recipe',
+      positive: fullPrompt, negative: anatomyDetailNegativePrompt(recipeDna.intimate || {}), profile: 'full-scene-recipe',
       promptMode: 'replace', promptRecipe: fullSceneRecipe.label,
       priorityPlan: emptyPromptPriorityPlan(), droppedClauses: [], promptBudget: null,
       promptWords: clean(fullPrompt).split(/\s+/).filter(Boolean).length,
@@ -1300,6 +1305,20 @@ export function compileModelPrompts(options = {}) {
   };
   const subjects = isMulti ? applyCastAppearance(source, scenario, options.sectionLocks) : source;
   let result = compileModelPromptsRaw({ ...options, subjects, isMulti: isMulti || (!source.length && !!options.isMulti), dna: isMulti ? subjects[0].dna : options.dna });
+  if (!direct) {
+    const anatomySources = isMulti
+      ? subjects
+      : [{ dna: options.dna || source[0]?.dna || {} }];
+    const anatomyNegatives = anatomySources
+      .map(subject => anatomyDetailNegativePrompt(subject?.dna?.intimate || {}))
+      .filter(Boolean);
+    if (anatomyNegatives.length) {
+      result = {
+        ...result,
+        negative: mergeNegativePromptText(result.negative, anatomyNegatives.join(', ')),
+      };
+    }
+  }
   if (customKeywords) result = {...result,positive:`${result.positive}; ${customKeywords}`};
   const contract = isMulti ? castAppearancePrompt(subjects) : "";
   if (direct) return applyCatalogRules(result, options.workflowKind || "edit", promptCatalog);
