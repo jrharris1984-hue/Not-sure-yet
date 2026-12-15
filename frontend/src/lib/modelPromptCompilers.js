@@ -296,9 +296,13 @@ function chromaLeanSingleSubjectPrompt(dna = {}, primaryGuard = {}, sourceDna = 
     lighting.style,
     lighting.mood,
     lighting.source,
+    lighting.signature,
     cameraViewPrompt(camera.angle),
+    camera.position,
     cameraCompositionPrompt(camera.composition),
     camera.lens,
+    camera.aperture,
+    camera.aspect_ratio && `${camera.aspect_ratio} aspect ratio`,
     style.render,
     style.artistic_tone,
   ].filter(Boolean).join(", ");
@@ -823,12 +827,14 @@ function kreaSharedShotSentences(dna = {}) {
     lighting.direction && `${lighting.direction} direction`,
     lighting.color_temp && `${lighting.color_temp} color temperature`,
     lighting.style,
+    lighting.signature,
     lighting.mood,
   ]);
   const cameraSentence = kreaSentence("The camera uses ", [
     camera.lens && `${camera.lens} lens`,
     camera.aperture,
     cameraViewPrompt(camera.angle),
+    camera.position,
     cameraCompositionPrompt(camera.composition),
     camera.aspect_ratio && `${camera.aspect_ratio} aspect ratio`,
   ]);

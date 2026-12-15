@@ -17,6 +17,7 @@ import { resolveWardrobeMode } from "./wardrobeMode";
 import { bustShapePrompt, regionalPhysiquePrompt } from "./physiqueControls";
 import { PHOTOGRAPHY_POSE_GROUPS } from "@/lib/photographyPoses";
 import { GLUTE_SIZE_MAX, gluteSizePrompt } from "@/lib/gluteControls";
+import { CAMERA_POSITION_CHOICES, SCENARIO_ENVIRONMENT_CHOICES, SCENARIO_LIGHTING_SIGNATURE_CHOICES, SCENARIO_POSE_DISTANCE_CHOICES } from "@/lib/scenarioPromptCatalog";
 // DNA schema + prompt builder + randomizer
 import { expandPrompt } from "@/lib/promptMap";
 import { implantVisualPrompt } from "@/lib/implantVisualScale";
@@ -407,7 +408,7 @@ export const SECTIONS = [
         { name: "Cinematic", options: ["over shoulder look", "arched on knees", "hands on knees", "hair flip", "dancing", "reverse view"] },
       ]},
       { key: "angle", type: "chips", label: "View of subject", options: ["front", "3/4", "profile", "back", "over-shoulder", "from above", "from below", "pov", ...Object.keys(EXTRA_SUBJECT_VIEWS), ...Object.keys(SPHERICAL_SUBJECT_VIEWS)] },
-      { key: "distance", type: "chips", label: "Framing", options: ["close-up", "portrait", "waist-up", "thigh-up", "knees-up", "full body", "wide shot", "detail shot"] },
+      { key: "distance", type: "chips", label: "Framing", options: ["close-up", "portrait", "waist-up", "thigh-up", "knees-up", "full body", "wide shot", "detail shot", ...SCENARIO_POSE_DISTANCE_CHOICES.map(option => option.value)], optionLabels: Object.fromEntries(SCENARIO_POSE_DISTANCE_CHOICES.map(option => [option.value, option.label])) },
       { key: "focus", type: "chips", label: "Composition priority", options: ["face", "body", "breasts", "butt", "hips", "legs", "feet", "hands", "full frame"] },
       { key: "hands", type: "chips", label: "Hand position (choose one)", options: ["at sides", "on hips", "in hair", "touching body", "on breasts", "between legs", "gripping something", "over head", "behind back", "behind head"] },
       { key: "body_language", type: "chips", label: "Vibe", options: ["confident", "relaxed", "intimate", "playful", "powerful", "vulnerable", "sultry", "coy", "come-hither", "dominant", "submissive", "teasing"] },
@@ -424,7 +425,7 @@ export const SECTIONS = [
       { key: "cast_type", type: "chips", label: "Cast pairing", options: [
         "none", "twins", "identical twins", "triplets", "sisters", "best friends", "roommates",
         "mother and daughter", "stepmom and stepdaughter", "aunt and niece",
-        "grandma and granddaughter", "grandmother, mother and daughter", "milf granny", "mature and young",
+        "grandma and granddaughter", "grandmother and granddaughter", "grandmother, mother and daughter", "milf granny", "mature and young",
         "teacher and student", "boss and secretary", "nurse and patient", "coach and athlete",
         "dominant and submissive", "wife and mistress",
       ]},
@@ -498,7 +499,7 @@ export const SECTIONS = [
     key: "scene",
     title: "Scene",
     fields: [
-      { key: "environment", type: "chips", label: "Environment", options: ["studio", "beach", "forest", "urban street", "rooftop", "bedroom", "living room", "bathroom", "warehouse", "desert", "neon alley", "castle", "white cyclorama studio", "black seamless studio", "editorial loft studio", "sunlit penthouse", "art deco hotel suite", "luxury dressing room", "vintage diner", "retro motel", "theater backstage", "grand staircase", "botanical greenhouse", "rooftop infinity pool", "Mediterranean villa", "Parisian balcony", "Japanese garden", "rain-soaked city street", "desert canyon overlook", "snowy mountain lodge", "moonlit lakeshore", "misty woodland clearing", "lavender field", "industrial photo loft", "historic library", "palace ballroom", "futuristic glass atrium", "cyberpunk market", "fantasy crystal cavern", "old Hollywood dressing room", "vintage pin-up garage", "coastal cliff overlook", "yacht deck", "luxury spa", "concert stage", "neon photography studio"] },
+      { key: "environment", type: "chips", label: "Environment", options: ["studio", "beach", "forest", "urban street", "rooftop", "bedroom", "living room", "bathroom", "warehouse", "desert", "neon alley", "castle", "white cyclorama studio", "black seamless studio", "editorial loft studio", "sunlit penthouse", "art deco hotel suite", "luxury dressing room", "vintage diner", "retro motel", "theater backstage", "grand staircase", "botanical greenhouse", "rooftop infinity pool", "Mediterranean villa", "Parisian balcony", "Japanese garden", "rain-soaked city street", "desert canyon overlook", "snowy mountain lodge", "moonlit lakeshore", "misty woodland clearing", "lavender field", "industrial photo loft", "historic library", "palace ballroom", "futuristic glass atrium", "cyberpunk market", "fantasy crystal cavern", "old Hollywood dressing room", "vintage pin-up garage", "coastal cliff overlook", "yacht deck", "luxury spa", "concert stage", "neon photography studio", ...SCENARIO_ENVIRONMENT_CHOICES.map(option => option.value)], optionLabels: Object.fromEntries(SCENARIO_ENVIRONMENT_CHOICES.map(option => [option.value, option.label])) },
       { key: "background", type: "text", label: "Background details" },
       { key: "indoor_outdoor", type: "chips", label: "Indoor / Outdoor", options: ["indoor", "outdoor", "mixed"] },
       { key: "era", type: "chips", label: "Era / theme", options: ["contemporary", "80s", "90s", "vintage", "futuristic", "medieval", "victorian", "cyberpunk"] },
@@ -514,17 +515,19 @@ export const SECTIONS = [
       { key: "direction", type: "chips", label: "Direction", options: ["front", "side", "rim", "back", "top", "underlit"] },
       { key: "style", type: "chips", label: "Style", options: ["cinematic", "chiaroscuro", "high-key", "low-key", "golden hour", "blue hour", "hard shadows", "butterfly portrait lighting", "Rembrandt lighting", "split lighting", "clamshell beauty lighting", "three-point studio lighting", "silhouette backlighting", "soft editorial daylight", "colored gel crosslighting", "volumetric haze beams", "film noir lighting"] },
       { key: "mood", type: "chips", label: "Mood", options: ["dramatic", "soft", "moody", "playful", "sensual", "harsh"] },
+      { key: "signature", type: "chips", label: "Signature lighting recipe", help: "Use a repeatable lighting phrase when a generic source and color temperature are not specific enough.", options: SCENARIO_LIGHTING_SIGNATURE_CHOICES.map(option => option.value), optionLabels: Object.fromEntries(SCENARIO_LIGHTING_SIGNATURE_CHOICES.map(option => [option.value, option.label])), groups: [{ name: "Scenario lighting", options: SCENARIO_LIGHTING_SIGNATURE_CHOICES.map(option => option.value) }] },
     ],
   },
   {
     key: "camera",
     title: "Camera",
     fields: [
-      { key: "lens", type: "chips", label: "Lens", options: ["24mm", "35mm", "50mm", "85mm", "135mm", "macro"] },
-      { key: "aperture", type: "chips", label: "Aperture", options: ["f/1.4", "f/1.8", "f/2.8", "f/4", "f/8"] },
+      { key: "lens", type: "chips", label: "Lens", options: ["24mm", "28mm", "35mm", "50mm", "85mm", "105mm", "135mm", "macro", "tilt-shift", "anamorphic"] },
+      { key: "aperture", type: "chips", label: "Aperture", options: ["f/1.2", "f/1.4", "f/1.8", "f/2", "f/2.8", "f/4", "f/5.6", "f/8", "f/11"] },
       { key: "angle", type: "chips", label: "Camera height & tilt", help: "Choose the physical camera position and tilt. Subject view is separate, so a rear or profile subject stays intentional.", options: [...new Set(Object.keys(EXTRA_CAMERA_ANGLES))], groups: CAMERA_ANGLE_GROUPS, optionLabels: CAMERA_ANGLE_LABELS },
+      { key: "position", type: "chips", label: "Camera placement", help: "Choose where the camera is physically placed in the set. This is separate from camera height, tilt, subject view, and shot intent.", options: CAMERA_POSITION_CHOICES.map(option => option.value), optionLabels: Object.fromEntries(CAMERA_POSITION_CHOICES.map(option => [option.value, option.label])), groups: [{ name: "Scenario placements", options: CAMERA_POSITION_CHOICES.map(option => option.value) }] },
       { key: "composition", type: "chips", label: "Shot intent", help: "Tell the model what the frame must accomplish, not only where the camera sits.", options: [...Object.keys(CAMERA_COMPOSITION_LABELS)], groups: CAMERA_COMPOSITION_GROUPS, optionLabels: CAMERA_COMPOSITION_LABELS },
-      { key: "aspect_ratio", type: "chips", label: "Aspect ratio", options: ["1:1", "4:5", "3:2", "16:9", "9:16", "2.35:1"] },
+      { key: "aspect_ratio", type: "chips", label: "Aspect ratio", options: ["1:1", "4:5", "3:2", "16:9", "9:16", "2.35:1", "2:3", "3:4", "5:7", "21:9"] },
     ],
   },
   {
@@ -1008,7 +1011,7 @@ export function seedSubjectFromPairing(primaryDna = {}, subjectIndex = 1) {
     setArchetype(primaryAge >= 39 ? "girl next door" : "queen");
   } else if (pairing === "aunt and niece") {
     setAge(22);
-  } else if (pairing === "grandma and granddaughter" || pairing === "milf granny" || pairing === "mature and young") {
+  } else if (pairing === "grandma and granddaughter" || pairing === "grandmother and granddaughter" || pairing === "milf granny" || pairing === "mature and young") {
     setAge(22);
   } else if (pairing === "teacher and student" || pairing === "coach and athlete") {
     setAge(21); setArchetype("athlete");
@@ -1185,6 +1188,7 @@ function _veniceSharedBlock(dna = {}, opts = {}, subjectCount = 1) {
     lg.direction && `${lg.direction} lighting direction`,
     lg.color_temp && `${lg.color_temp} color temperature`,
     exp("lighting", "style"),
+    exp("lighting", "signature"),
     exp("lighting", "mood"),
   ]);
   const cam = dna.camera || {};
@@ -1192,6 +1196,7 @@ function _veniceSharedBlock(dna = {}, opts = {}, subjectCount = 1) {
     cam.lens && `shot on ${exp("camera", "lens")}`,
     exp("camera", "aperture"),
     cam.angle && ((cam.angle === "foot level" || EXTRA_CAMERA_ANGLES[cam.angle]) ? exp("camera", "angle") : `${cam.angle} camera angle`),
+    exp("camera", "position"),
     cam.composition && exp("camera", "composition"),
     cam.aspect_ratio && `${cam.aspect_ratio} aspect ratio`,
   ]);

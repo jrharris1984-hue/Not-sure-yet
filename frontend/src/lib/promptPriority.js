@@ -70,7 +70,9 @@ const IMPORTANT_FIELDS = new Set([
   "lighting.source",
   "lighting.style",
   "lighting.mood",
+  "lighting.signature",
   "camera.angle",
+  "camera.position",
   "camera.composition",
   "camera.lens",
   "camera.aspect_ratio",
@@ -180,6 +182,7 @@ function literalRequirement(section, field, value, locked = false) {
   if (key === "hair.length") return `${display} hair length`;
   if (key === "scene.environment") return `${display} environment`;
   if (section === "lighting") return `${display} lighting`;
+  if (key === "camera.position") return `${display} camera placement`;
   if (key === "camera.aspect_ratio") return `${display} aspect ratio`;
   return `${humanize(field)}: ${display}`;
 }

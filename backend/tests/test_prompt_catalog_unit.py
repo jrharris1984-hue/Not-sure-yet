@@ -65,7 +65,7 @@ class PromptCatalogTests(unittest.TestCase):
         field['options']=[{'value':f'custom_choice_{i}','label':f'Choice {i}','keywords':'x'*1000,'group':''} for i in range(100)]
         value['sections'][0]['fields']=[{**copy.deepcopy(field),'key':f'custom_field_{i}'} for i in range(6)]
         self.assertEqual(len(validate_prompt_catalog(value)['sections'][0]['fields']),6)
-        value['sections'][0]['fields']=[{**copy.deepcopy(field),'key':f'custom_field_{i}'} for i in range(12)]
+        value['sections'][0]['fields']=[{**copy.deepcopy(field),'key':f'custom_field_{i}'} for i in range(22)]
         with self.assertRaisesRegex(ValueError,'too large'):validate_prompt_catalog(value)
 
     def test_rules_preserve_user_wording_scope_and_disabled_state(self):

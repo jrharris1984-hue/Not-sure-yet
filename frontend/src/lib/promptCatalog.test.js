@@ -1,5 +1,5 @@
 import {SECTIONS, DEFAULT_DNA} from './dna';
-import {catalogSections, catalogDna, customCatalogPrompt, setPromptCatalog, editableSection, editableLibrarySection, exportPromptLibrary, applyCatalogRules, validateCatalogDraft, promptLibrarySections, sharedPoseGroups} from './promptCatalog';
+import {catalogSections, catalogDna, customCatalogPrompt, getPromptCatalog, setPromptCatalog, editableSection, editableLibrarySection, exportPromptLibrary, applyCatalogRules, validateCatalogDraft, promptLibrarySections, sharedPoseGroups} from './promptCatalog';
 import {compileModelPrompts} from './modelPromptCompilers';
 const custom={key:'custom_atmosphere',title:'Atmosphere',fields:[{key:'custom_weather',label:'Weather details',type:'chips_multi',options:[{value:'custom_mist',label:'Morning mist',keywords:'a thin layer of morning mist over the ground',group:'Outdoors'}]}]};
 afterEach(() => setPromptCatalog({sections:[]}));
@@ -113,6 +113,40 @@ test('Prompt Library ordering starts with Scenario then Identity and adds Shared
   expect(sections.findIndex(section=>section.key==='shared_poses')).toBe(sections.findIndex(section=>section.key==='pose')+1);
 });
 
+test('scenario source review adds reusable locations, lighting recipes and camera placement', () => {
+  const scene = SECTIONS.find(section => section.key === 'scene');
+  const lighting = SECTIONS.find(section => section.key === 'lighting');
+  const camera = SECTIONS.find(section => section.key === 'camera');
+  const pose = SECTIONS.find(section => section.key === 'pose');
+  expect(scene.fields.find(field => field.key === 'environment').options).toContain('Tokyo apartment');
+  expect(lighting.fields.find(field => field.key === 'signature').options).toContain('warm dusk light');
+  expect(camera.fields.find(field => field.key === 'position').options).toContain('through a doorway');
+  expect(camera.fields.find(field => field.key === 'lens').options).toContain('105mm');
+  expect(pose.fields.find(field => field.key === 'distance').options).toContain('head to knee');
+
+  const saved = {sections: [
+    {key:'camera',title:'Camera',fields:[{key:'position',label:'Placement',type:'chips',options:[]}]},
+    {key:'scene',title:'Scene',fields:[{key:'environment',label:'Environment',type:'chips',options:[]}]},
+  ]};
+  const merged = catalogSections(SECTIONS, saved);
+  expect(merged.find(section => section.key === 'camera').fields.find(field => field.key === 'position').options).toContain('through a doorway');
+  expect(merged.find(section => section.key === 'scene').fields.find(field => field.key === 'environment').options).toContain('Tokyo apartment');
+  expect(getPromptCatalog().sections.find(section => section.key === 'custom_scene_frame').fields.find(field => field.key === 'custom_setting').options.map(option => option.value)).toContain('Prague apartment bathroom');
+
+  const dna = {
+    ...DEFAULT_DNA,
+    scene: {...DEFAULT_DNA.scene, environment:'Tokyo apartment'},
+    lighting: {...DEFAULT_DNA.lighting, signature:'warm dusk light'},
+    camera: {...DEFAULT_DNA.camera, position:'through a doorway'},
+    pose: {...DEFAULT_DNA.pose, distance:'head to knee'},
+  };
+  const prompt = compileModelPrompts({dna,promptStyle:'qwen_image',promptCatalog:{sections:[]}}).positive;
+  expect(prompt).toContain('small Tokyo apartment');
+  expect(prompt).toContain('warm dusk light');
+  expect(prompt).toContain('camera positioned outside the doorway');
+  expect(prompt).toContain('head-to-knee framing');
+});
+
 test('shared pose metadata is editable without becoming a character DNA section', () => {
   const config={sections:[{key:'shared_poses',title:'Shared Poses',exact_fields:true,fields:[{key:'two_people',label:'2 people',type:'pose_chips',options:[
     {value:'side by side',label:'Editorial Pair',keywords:'close editorial pairing',group:'Custom'},
@@ -140,7 +174,7 @@ test('older prompt libraries gain shipped coverage choices while preserving edit
   legacy.options.push({value:'custom_coverage_mine',label:'My custom look',keywords:'custom styling',group:'My looks',coverage_mode:'use selected outfit'});
   const saved={sections:[{key:'wardrobe',title:'My wardrobe',fields:[legacy]}]};
   const merged=catalogSections([base],saved)[0].fields.find(item=>item.key==='exposure_mode');
-  expect(merged.options).toHaveLength(41);
+  expect(merged.options).toHaveLength(42);
   expect(merged.optionLabels['custom_coverage_high_neckline']).toBe('high neckline');
   expect(merged.optionLabels.custom_coverage_mine).toBe('My custom look');
   expect(merged.groups.map(group=>group.name)).toContain('Necklines & coverage');

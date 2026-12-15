@@ -3,6 +3,7 @@ import characterVibeOptions from './characterVibeOptions.json';
 import { EXPOSURE_PROMPTS } from "./wardrobeNudity";
 import { HERITAGE_PROFILES, heritagePrompt } from "./heritageProfiles";
 import { POSE_ACTION_PROMPTS } from "@/lib/photographyPoses";
+import { CAMERA_POSITION_PROMPTS, SCENARIO_ENVIRONMENT_PROMPTS, SCENARIO_LIGHTING_SIGNATURE_PROMPTS, SCENARIO_POSE_ACTION_PROMPTS, SCENARIO_POSE_DISTANCE_PROMPTS } from "@/lib/scenarioPromptCatalog";
 // Prompt expansion map: turns each DNA chip / option into a rich prompt phrase
 // suitable for SDXL / Flux / Chroma / Qwen / IPAdapter workflows.
 // Structure: PROMPT_MAP[sectionKey][fieldKey][optionValue] = "detailed phrase"
@@ -883,7 +884,10 @@ export const PROMPT_MAP = {
   },
 
   pose: {
-    action: POSE_ACTION_PROMPTS,
+    action: {
+      ...POSE_ACTION_PROMPTS,
+      ...SCENARIO_POSE_ACTION_PROMPTS,
+    },
     angle: {
       ...EXTRA_SUBJECT_VIEWS,
       ...SPHERICAL_SUBJECT_VIEWS,
@@ -903,6 +907,7 @@ export const PROMPT_MAP = {
       "full body": "full body shot, head to feet visible",
       "wide shot": "wide environmental shot, full scene",
       "detail shot": "extreme detail macro shot",
+      ...SCENARIO_POSE_DISTANCE_PROMPTS,
     },
     focus: {
       "face": "camera focused on face, sharp facial focus",
@@ -958,6 +963,7 @@ export const PROMPT_MAP = {
       "stepmom and stepdaughter": "stepmom and adult stepdaughter roleplay, mature and young",
       "aunt and niece": "hot aunt and adult niece roleplay, mature and young",
       "grandma and granddaughter": "sexy granny and adult granddaughter roleplay, mature GILF and young",
+      "grandmother and granddaughter": "adult grandmother and adult granddaughter pairing with a clear generational age contrast and family resemblance",
       "milf granny": "sexy MILF granny, mature older woman",
       "mature and young": "mature older woman and young adult, age contrast",
       "teacher and student": "teacher and adult student roleplay",
@@ -1115,6 +1121,7 @@ export const PROMPT_MAP = {
       "desert": "vast desert landscape, sand dunes, dramatic sky",
       "neon alley": "neon-lit alley, cyberpunk atmosphere, wet reflective ground",
       "castle": "medieval stone castle interior, torch-lit",
+      ...SCENARIO_ENVIRONMENT_PROMPTS,
     },
     era: {
       "80s": "1980s retro aesthetic, big hair, neon",
@@ -1154,6 +1161,9 @@ export const PROMPT_MAP = {
       "sensual": "deeply sensual erotic atmosphere",
       "harsh": "harsh unforgiving lighting",
     },
+    signature: {
+      ...SCENARIO_LIGHTING_SIGNATURE_PROMPTS,
+    },
   },
 
   camera: {
@@ -1163,18 +1173,31 @@ export const PROMPT_MAP = {
     composition: {
       ...CAMERA_COMPOSITION_PROMPTS,
     },
+    position: {
+      ...CAMERA_POSITION_PROMPTS,
+    },
     lens: {
       "24mm": "24mm wide angle lens",
+      "28mm": "28mm wide-angle lens with a natural environmental perspective",
       "35mm": "35mm lens, natural perspective",
       "50mm": "50mm nifty-fifty lens, natural perspective",
       "85mm": "85mm portrait lens, beautiful bokeh",
+      "105mm": "105mm short telephoto portrait lens, flattering compression with readable context",
       "135mm": "135mm telephoto portrait lens, compressed perspective",
       "macro": "macro lens, extreme detail",
+      "tilt-shift": "tilt-shift lens with controlled perspective and selectively precise focus plane",
+      "anamorphic": "anamorphic lens with cinematic horizontal perspective and restrained oval bokeh",
     },
     aperture: {
+      "f/1.2": "shot at f/1.2, extremely shallow depth of field with a precise focal plane",
       "f/1.4": "shot at f/1.4, extremely shallow depth of field, creamy bokeh",
       "f/1.8": "shot at f/1.8, shallow depth of field",
+      "f/2": "shot at f/2, shallow depth of field with slightly more subject detail",
       "f/2.8": "shot at f/2.8, moderate depth of field",
+      "f/4": "shot at f/4, balanced subject separation and environmental detail",
+      "f/5.6": "shot at f/5.6, broad readable depth of field with controlled background separation",
+      "f/8": "shot at f/8, deep readable focus across the subject and nearby environment",
+      "f/11": "shot at f/11, deep focus with the setting and subject planes clearly readable",
     },
   },
 

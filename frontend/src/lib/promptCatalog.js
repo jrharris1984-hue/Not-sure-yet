@@ -5,6 +5,7 @@ import {setCoverageCatalog} from './coverageCatalog';
 import {SIMPLE_COVERAGE_OPTIONS} from './simpleCoverage';
 import {EXTRA_SUBJECT_VIEWS,SPHERICAL_SUBJECT_VIEWS} from './cameraViewChoices';
 import SCENE_FRAME_SECTION from './sceneFrameCatalog.json';
+import { SCENARIO_FRAME_OPTIONS } from './scenarioPromptCatalog';
 
 // Camera orbit selections are core framing controls, independent of an imported library's exact prompt vocabulary.
 const BUILTIN_SUBJECT_VIEWS = new Set([
@@ -13,7 +14,19 @@ const BUILTIN_SUBJECT_VIEWS = new Set([
   ...Object.keys(SPHERICAL_SUBJECT_VIEWS),
 ]);
 
+// Scene Frame is JSON so it remains easy to inspect and export.  Scenario
+// mining adds a second, curated layer of reusable setting/action/framing
+// choices without copying character-specific source prose into the library.
+const BUILTIN_SCENE_FRAME_SECTION = {
+  ...SCENE_FRAME_SECTION,
+  fields: SCENE_FRAME_SECTION.fields.map(field => ({
+    ...field,
+    options: [...(field.options || []), ...(SCENARIO_FRAME_OPTIONS[field.key] || [])],
+  })),
+};
+
 export const PROMPT_LIBRARY_FILE_LIMIT = 2000000;
+export const PROMPT_LIBRARY_MAX_OPTIONS = 400;
 export function parsePromptLibraryBackup(text, bytes) {
   if (bytes > PROMPT_LIBRARY_FILE_LIMIT) throw new Error('Backup is too large (maximum 2 MB).');
   return validateCatalogDraft(JSON.parse(text));
@@ -164,8 +177,8 @@ export function sharedPoseGroups(count = 2, config = catalog) {
 // existing installations that have never opened the prompt library editor.
 export function withBuiltinPromptCatalog(value) {
   const source = value && Array.isArray(value.sections) ? value : {sections:[]};
-  const existing = source.sections.find(section => section.key === SCENE_FRAME_SECTION.key);
-  if (!existing) return {...source, sections:[...source.sections, SCENE_FRAME_SECTION]};
+  const existing = source.sections.find(section => section.key === BUILTIN_SCENE_FRAME_SECTION.key);
+  if (!existing) return {...source, sections:[...source.sections, BUILTIN_SCENE_FRAME_SECTION]};
   return {...source, sections:source.sections.map(section => section.key === SCENE_FRAME_SECTION.key
     ? mergeSceneFrameSection(section)
     : section)};
@@ -175,10 +188,10 @@ export function withBuiltinPromptCatalog(value) {
 // catalog may contain custom wording, so only missing shipped values are
 // appended and all existing authored entries remain untouched.
 function mergeSceneFrameSection(saved) {
-  const baseFields = SCENE_FRAME_SECTION.fields;
+  const baseFields = BUILTIN_SCENE_FRAME_SECTION.fields;
   const fields = baseFields.map(baseField => {
     const savedField = saved.fields?.find(field => field.key === baseField.key);
-    if (!savedField || baseField.key !== 'custom_contact') return savedField || baseField;
+    if (!savedField) return baseField;
     const existing = new Map((savedField.options || []).map(option => [option.value,option]));
     const shipped = new Set(baseField.options.map(option => option.value));
     return {...savedField, options:[
@@ -211,22 +224,29 @@ export function editableSection(section) {
 export function editableLibrarySection(base, saved) {
   if (!saved) return base ? editableSection(base) : undefined;
   if (!base) return saved;
-  if (saved.exact_fields) return {...saved, fields:saved.fields.map(field => mergeCameraAngleOptions(base.fields.find(item => item.key === field.key),field))};
+  if (saved.exact_fields) return {...saved, fields:saved.fields.map(field => mergeShippedOptions(base.key,base.fields.find(item => item.key === field.key),field))};
   const defaults = editableSection(base);
-  return {...saved, fields:[...defaults.fields.map(field => mergeCameraAngleOptions(field,saved.fields.find(item => item.key === field.key)) || field),
+  return {...saved, fields:[...defaults.fields.map(field => mergeShippedOptions(base.key,field,saved.fields.find(item => item.key === field.key)) || field),
     ...saved.fields.filter(field => !defaults.fields.some(item => item.key === field.key))]};
 }
 
-// Camera angle language is additive. Existing authored labels/keywords and
-// custom choices remain intact, while a saved older catalog receives newly
-// shipped precise camera positions instead of silently hiding them.
-function isCameraAngleField(field) {
-  return field?.key === 'angle' && (field.options || []).some(option => (typeof option === 'string' ? option : option?.value) === 'eye-level');
+// Shipped prompt controls are additive. Existing authored labels/keywords and
+// custom choices remain intact, while an older saved catalog receives the new
+// scenario-derived controls instead of silently hiding them. Exact custom
+// fields keep their existing behavior for these fields, matching the earlier
+// camera-angle migration.
+const ADDITIVE_SHIPPED_FIELDS = new Set([
+  'camera.angle', 'camera.position', 'camera.composition', 'camera.lens', 'camera.aperture', 'camera.aspect_ratio',
+  'lighting.signature', 'scene.environment', 'pose.action', 'pose.distance', 'scenario.cast_type',
+]);
+function isAdditiveField(sectionKey, field) {
+  return ADDITIVE_SHIPPED_FIELDS.has(`${sectionKey}.${field?.key}`);
 }
-function mergeCameraAngleOptions(base, saved) {
-  if (!base || !saved || !isCameraAngleField(base)) return saved;
+function mergeShippedOptions(sectionKey, base, saved) {
+  if (!base || !saved || !isAdditiveField(sectionKey,base)) return saved;
+  const groupByValue = new Map((base.groups || []).flatMap(group => (group.options || []).map(value => [value,group.name])));
   const defaults = (base.options || []).map(option => typeof option === 'string'
-    ? {value:option,label:base.optionLabels?.[option] || option,keywords:'',group:''}
+    ? {value:option,label:base.optionLabels?.[option] || option,keywords:'',group:groupByValue.get(option) || ''}
     : option);
   const existing = new Map((saved.options || []).map(option => [option.value,option]));
   const shipped = new Set(defaults.map(option => option.value));
@@ -247,14 +267,14 @@ export function catalogSections(base, config = catalog) {
   const result = base.map(section => {
     const saved = config.sections.find(item => item.key === section.key);
     if (!saved) return section;
-    if (saved.exact_fields) return {...section,title:saved.title,fields:saved.fields.map(field => buildField(section.fields.find(item => item.key === field.key),field,true))};
-    return {...section,title:saved.title,fields:section.fields.map(field => buildField(field,saved.fields.find(item => item.key === field.key),false)).concat(saved.fields.filter(field => !section.fields.some(item => item.key === field.key)).map(field => buildField(null,field,false)))};
+    if (saved.exact_fields) return {...section,title:saved.title,fields:saved.fields.map(field => buildField(section.fields.find(item => item.key === field.key),field,true,section.key))};
+    return {...section,title:saved.title,fields:section.fields.map(field => buildField(field,saved.fields.find(item => item.key === field.key),false,section.key)).concat(saved.fields.filter(field => !section.fields.some(item => item.key === field.key)).map(field => buildField(null,field,false,section.key)))};
   });
-  return result.concat(config.sections.filter(section => section.key !== SHARED_POSE_SECTION.key && !base.some(item => item.key === section.key)).map(section => ({...section,fields:section.fields.map(field => buildField(null,field))}))).filter(section=>section.key!=="kink").map(section => section.key === "scenario"
+  return result.concat(config.sections.filter(section => section.key !== SHARED_POSE_SECTION.key && !base.some(item => item.key === section.key)).map(section => ({...section,fields:section.fields.map(field => buildField(null,field,false,section.key))}))).filter(section=>section.key!=="kink").map(section => section.key === "scenario"
     ? {...section, fields:section.fields.filter(field => field.key !== "kink_level")}
     : section);
 }
-function buildField(base, saved, exactFields = false) {
+function buildField(base, saved, exactFields = false, sectionKey = '') {
   if (!saved) return base;
   if (base && !['chips','chips_multi','pose_chips'].includes(base.type)) return {...base,label:saved.label};
   if (base?.key === 'ethnicity' && base.groups) {
@@ -279,8 +299,8 @@ function buildField(base, saved, exactFields = false) {
     const shipped = new Set(defaults.map(option => option.value));
     options = [...defaults, ...options.filter(option => !shipped.has(option.value))];
   }
-  if (isCameraAngleField(base)) {
-    options = mergeCameraAngleOptions(base,{...saved,options})?.options || options;
+  if (isAdditiveField(sectionKey,base)) {
+    options = mergeShippedOptions(sectionKey,base,{...saved,options})?.options || options;
   }
   const groupNames = [...new Set(options.map(option => option.group || 'Choices'))];
   return {...base,key:saved.key,label:saved.label,type:base?.type || saved.type || 'chips',
@@ -412,13 +432,13 @@ export function validateCatalogDraft(value) {
   const validText=(text,empty=false,max=200) => typeof text==='string' && text.length<=max && (empty || !!text.trim());
   const validKey=key => validText(key,false,64) && /^[a-z][a-z0-9_]*$/.test(key) && !['constructor','prototype','__proto__'].includes(key);
   const unique=values => new Set(values).size===values.length;
-  if(!value || !Array.isArray(value.sections) || value.sections.length>60 || JSON.stringify(value).length>1000000)throw new Error('Choose a valid prompt library (maximum 60 categories).');
+  if(!value || !Array.isArray(value.sections) || value.sections.length>60 || JSON.stringify(value).length>PROMPT_LIBRARY_FILE_LIMIT)throw new Error('Choose a valid prompt library (maximum 2 MB and 60 categories).');
   if(!unique(value.sections.map(section => section?.key)))throw new Error('Category identifiers must be unique.');
   for(const section of value.sections) {
     if (section?.exact_fields !== undefined && typeof section.exact_fields !== 'boolean') throw new Error('Exact category fields must be true or false.');
     if(!validKey(section?.key) || !validText(section.title) || !Array.isArray(section.fields) || section.fields.length>150 || !unique(section.fields.map(field => field?.key)))throw new Error('Enter valid category and subcategory names.');
     for(const field of section.fields) {
-      if(!validKey(field?.key) || !validText(field.label) || !['chips','chips_multi','pose_chips','slider','text'].includes(field.type) || !Array.isArray(field.options) || field.options.length>300 || !unique(field.options.map(option => option?.value)))throw new Error('Invalid subcategory or duplicate choices.');
+      if(!validKey(field?.key) || !validText(field.label) || !['chips','chips_multi','pose_chips','slider','text'].includes(field.type) || !Array.isArray(field.options) || field.options.length>PROMPT_LIBRARY_MAX_OPTIONS || !unique(field.options.map(option => option?.value)))throw new Error('Invalid subcategory or duplicate choices.');
       if(field.options.some(option => !validText(option?.value) || !validText(option.label) || !validText(option.keywords,true,12000) || !validText(option.group || '',true) || !validText(option.reference_url === undefined ? '' : option.reference_url,true,1000) || (option.reference_url && !/^https:\/\/\S+$/.test(option.reference_url)) || !validText(option.reference_media_id === undefined ? '' : option.reference_media_id,true,200) || (option.reference_media_id && !/^[A-Za-z0-9_-]+$/.test(option.reference_media_id)) || !validText(option.notes === undefined ? '' : option.notes,true,1000) || !validText(option.short === undefined ? '' : option.short,true,500) || !validText(option.short_tags === undefined ? '' : option.short_tags,true,500) || (option.prompt_mode !== undefined && !['append','replace'].includes(option.prompt_mode)) || (option.coverage_mode !== undefined && (section.key!=='wardrobe' || field.key!=='exposure_mode' || !COVERAGE_BEHAVIORS.includes(option.coverage_mode)))))throw new Error('Enter valid choice names, groups and keywords; compact wording allows 500 characters.');
     }
   }

@@ -2,11 +2,14 @@
 import json
 import re
 
+PROMPT_LIBRARY_MAX_BYTES = 2_000_000
+PROMPT_LIBRARY_MAX_OPTIONS = 400
+
 def validate_prompt_catalog(value):
     if not isinstance(value, dict) or not isinstance(value.get('sections'), list):
         raise ValueError('Prompt library must contain a list of categories.')
-    if len(json.dumps(value)) > 1_000_000 or len(value['sections']) > 60:
-        raise ValueError('Prompt library is too large.')
+    if len(json.dumps(value)) > PROMPT_LIBRARY_MAX_BYTES or len(value['sections']) > 60:
+        raise ValueError('Prompt library is too large (maximum 2 MB).')
     def text(item, key, maximum, empty=False):
         v = item.get(key, '')
         if not isinstance(v, str) or len(v) > maximum or (not empty and not v.strip()):
@@ -34,7 +37,7 @@ def validate_prompt_catalog(value):
             kind=field.get('type','chips')
             if kind not in {'chips','chips_multi','pose_chips','slider','text'}: raise ValueError('Invalid control type.')
             options=field.get('options',[])
-            if not isinstance(options,list) or len(options)>300: raise ValueError('Too many choices in a subcategory.')
+            if not isinstance(options,list) or len(options)>PROMPT_LIBRARY_MAX_OPTIONS: raise ValueError('Too many choices in a subcategory.')
             clean_options=[]; option_keys=set()
             for option in options:
                 if not isinstance(option,dict): raise ValueError('Invalid choice.')
