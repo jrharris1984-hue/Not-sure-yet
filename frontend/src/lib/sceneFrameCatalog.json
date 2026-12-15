@@ -589,6 +589,54 @@
           "group": "Angle"
         },
         {
+          "value": "eye-level neutral",
+          "label": "Eye level · neutral",
+          "keywords": "camera at the subject’s eye level, optical axis level and parallel to the ground, horizon level, neutral perspective",
+          "group": "Angle"
+        },
+        {
+          "value": "knee-height upward",
+          "label": "Knee height · upward",
+          "keywords": "camera at knee height, angled gently upward, natural verticals, complete intended frame",
+          "group": "Angle"
+        },
+        {
+          "value": "high-angle 30 degrees",
+          "label": "High angle · 30°",
+          "keywords": "camera approximately 30 degrees above the subject, tilted downward, natural facial proportions and readable body outline",
+          "group": "Angle"
+        },
+        {
+          "value": "overhead 45 degrees",
+          "label": "Overhead · 45°",
+          "keywords": "camera approximately 45 degrees above the subject, looking downward, show face and shoulders without becoming a flat lay",
+          "group": "Angle"
+        },
+        {
+          "value": "top-down 90 degrees",
+          "label": "Top-down · 90°",
+          "keywords": "camera directly overhead at a 90-degree angle to the ground, deliberate top-down composition with clear subject placement",
+          "group": "Angle"
+        },
+        {
+          "value": "dutch 10 degrees",
+          "label": "Dutch · 10° roll",
+          "keywords": "camera rolled approximately 10 degrees around the lens axis, intentionally slanted horizon, subject remains readable",
+          "group": "Angle"
+        },
+        {
+          "value": "side-on eye-level",
+          "label": "Side-on · eye level",
+          "keywords": "camera directly beside the subject at eye level, true side-on viewpoint, level horizon",
+          "group": "Angle"
+        },
+        {
+          "value": "rear eye-level",
+          "label": "Rear · eye level",
+          "keywords": "camera directly behind the subject at eye level, preserve the rear-facing orientation and level horizon",
+          "group": "Angle"
+        },
+        {
           "value": "over the shoulder",
           "label": "Over the shoulder",
           "keywords": "from behind her shoulder, over it",
@@ -599,6 +647,78 @@
           "label": "In the mirror",
           "keywords": "shot into a mirror, her reflection doing the work",
           "group": "Angle"
+        },
+        {
+          "value": "editorial full-length",
+          "label": "Editorial full-length",
+          "keywords": "full-length editorial composition, head and both feet inside frame, modest headroom, clean side margins, no accidental crop",
+          "group": "Intent"
+        },
+        {
+          "value": "environmental wide",
+          "label": "Environmental wide",
+          "keywords": "environmental wide shot, subject fully readable with enough surrounding context to establish the location, balanced negative space",
+          "group": "Intent"
+        },
+        {
+          "value": "portrait expression",
+          "label": "Portrait · expression",
+          "keywords": "portrait framing prioritizing the face and expression, natural headroom, eyes and chin fully visible",
+          "group": "Intent"
+        },
+        {
+          "value": "interaction clarity",
+          "label": "Interaction · clear",
+          "keywords": "multi-person composition with every adult visible, distinct, and at readable depth, faces and hands unobstructed",
+          "group": "People"
+        },
+        {
+          "value": "group clarity",
+          "label": "Group · clear",
+          "keywords": "group composition with clear spacing and staggered depth, every face and full silhouette readable",
+          "group": "People"
+        },
+        {
+          "value": "hands detail",
+          "label": "Detail · hands",
+          "keywords": "tight hand-detail framing, selected hands and the object or action clearly visible, no accidental crop",
+          "group": "Detail"
+        },
+        {
+          "value": "face detail",
+          "label": "Detail · face",
+          "keywords": "tight facial-detail framing, both eyes and the expression sharp, natural headroom",
+          "group": "Detail"
+        },
+        {
+          "value": "feet detail",
+          "label": "Detail · feet",
+          "keywords": "low detail framing, intended feet and ankles plus the supporting surface clearly visible",
+          "group": "Detail"
+        },
+        {
+          "value": "symmetrical centered",
+          "label": "Symmetrical · centered",
+          "keywords": "symmetrical centered composition, subject on the optical axis, level horizon, balanced margins",
+          "group": "Graphic balance"
+        },
+        {
+          "value": "negative space left",
+          "label": "Negative space · left",
+          "keywords": "editorial composition with intentional negative space on the left side for visual balance",
+          "group": "Graphic balance"
+        },
+        {
+          "value": "negative space right",
+          "label": "Negative space · right",
+          "keywords": "editorial composition with intentional negative space on the right side for visual balance",
+          "group": "Graphic balance"
+        },
+        {
+          "value": "documentary candid",
+          "label": "Documentary · candid",
+          "keywords": "observational documentary composition, camera feels present but not staged, subject and action remain clearly readable",
+          "group": "Intent"
         }
       ]
     },

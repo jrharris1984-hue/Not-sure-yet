@@ -1,4 +1,4 @@
-import {EXTRA_CAMERA_ANGLES,EXTRA_SUBJECT_VIEWS,SPHERICAL_SUBJECT_VIEWS,subjectOrientationDirective,rearSubjectView} from './cameraViewChoices';
+import {CAMERA_COMPOSITION_PROMPTS,EXTRA_CAMERA_ANGLES,EXTRA_SUBJECT_VIEWS,SPHERICAL_SUBJECT_VIEWS,subjectOrientationDirective,rearSubjectView} from './cameraViewChoices';
 import {DEFAULT_DNA,SECTIONS} from './dna';
 import {expandPrompt} from './promptMap';
 import {resolveBuilderControls} from './builderControlResolution';
@@ -21,6 +21,16 @@ test.each(['chroma','krea2','zimage','sdxl','pony','flux2_klein'])('%s retains t
   const {positive}=compileModelPrompts({promptStyle,dna});
   expect(positive).toMatch(/chest (?:height|level)/i);
   expect(positive).toMatch(/(?:front.*three.quarter|three.quarter.*left)/i);
+});
+test('precise camera height and shot intent survive model compilation',()=>{
+  const dna=JSON.parse(JSON.stringify(DEFAULT_DNA));
+  dna.camera.angle='knee-height upward';
+  dna.camera.composition='interaction clarity';
+  expect(CAMERA_COMPOSITION_PROMPTS['interaction clarity']).toMatch(/every adult visible/i);
+  expect(SECTIONS.find(section=>section.key==='camera').fields.find(field=>field.key==='composition').options).toContain('interaction clarity');
+  const {positive}=compileModelPrompts({promptStyle:'krea2',dna});
+  expect(positive).toMatch(/camera at knee height.*angled gently upward/i);
+  expect(positive).toMatch(/multi-person composition.*every adult visible/i);
 });
 test('spherical camera choices include all eight subject directions at five elevations',()=>{
   expect(Object.keys(SPHERICAL_SUBJECT_VIEWS)).toHaveLength(40);

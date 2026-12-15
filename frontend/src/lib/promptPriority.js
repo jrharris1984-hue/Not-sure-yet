@@ -70,6 +70,8 @@ const IMPORTANT_FIELDS = new Set([
   "lighting.source",
   "lighting.style",
   "lighting.mood",
+  "camera.angle",
+  "camera.composition",
   "camera.lens",
   "camera.aspect_ratio",
   "scenario.roleplay",

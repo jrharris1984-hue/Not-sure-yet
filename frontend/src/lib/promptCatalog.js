@@ -164,9 +164,29 @@ export function sharedPoseGroups(count = 2, config = catalog) {
 // existing installations that have never opened the prompt library editor.
 export function withBuiltinPromptCatalog(value) {
   const source = value && Array.isArray(value.sections) ? value : {sections:[]};
-  return source.sections.some(section => section.key === SCENE_FRAME_SECTION.key)
-    ? source
-    : {...source, sections:[...source.sections, SCENE_FRAME_SECTION]};
+  const existing = source.sections.find(section => section.key === SCENE_FRAME_SECTION.key);
+  if (!existing) return {...source, sections:[...source.sections, SCENE_FRAME_SECTION]};
+  return {...source, sections:source.sections.map(section => section.key === SCENE_FRAME_SECTION.key
+    ? mergeSceneFrameSection(section)
+    : section)};
+}
+
+// Additive migration for the sentence-led camera/framing library. A saved
+// catalog may contain custom wording, so only missing shipped values are
+// appended and all existing authored entries remain untouched.
+function mergeSceneFrameSection(saved) {
+  const baseFields = SCENE_FRAME_SECTION.fields;
+  const fields = baseFields.map(baseField => {
+    const savedField = saved.fields?.find(field => field.key === baseField.key);
+    if (!savedField || baseField.key !== 'custom_contact') return savedField || baseField;
+    const existing = new Map((savedField.options || []).map(option => [option.value,option]));
+    const shipped = new Set(baseField.options.map(option => option.value));
+    return {...savedField, options:[
+      ...baseField.options.map(option => ({...option,...existing.get(option.value)})),
+      ...(savedField.options || []).filter(option => !shipped.has(option.value)),
+    ]};
+  });
+  return {...saved, fields:[...fields,...(saved.fields || []).filter(field => !baseFields.some(baseField => baseField.key === field.key))]};
 }
 
 let catalog = withBuiltinPromptCatalog({sections:[]});
@@ -190,10 +210,30 @@ export function editableSection(section) {
 // Include newly shipped controls without replacing edits or removed choices.
 export function editableLibrarySection(base, saved) {
   if (!saved) return base ? editableSection(base) : undefined;
-  if (!base || saved.exact_fields) return saved;
+  if (!base) return saved;
+  if (saved.exact_fields) return {...saved, fields:saved.fields.map(field => mergeCameraAngleOptions(base.fields.find(item => item.key === field.key),field))};
   const defaults = editableSection(base);
-  return {...saved, fields:[...defaults.fields.map(field => saved.fields.find(item => item.key === field.key) || field),
+  return {...saved, fields:[...defaults.fields.map(field => mergeCameraAngleOptions(field,saved.fields.find(item => item.key === field.key)) || field),
     ...saved.fields.filter(field => !defaults.fields.some(item => item.key === field.key))]};
+}
+
+// Camera angle language is additive. Existing authored labels/keywords and
+// custom choices remain intact, while a saved older catalog receives newly
+// shipped precise camera positions instead of silently hiding them.
+function isCameraAngleField(field) {
+  return field?.key === 'angle' && (field.options || []).some(option => (typeof option === 'string' ? option : option?.value) === 'eye-level');
+}
+function mergeCameraAngleOptions(base, saved) {
+  if (!base || !saved || !isCameraAngleField(base)) return saved;
+  const defaults = (base.options || []).map(option => typeof option === 'string'
+    ? {value:option,label:base.optionLabels?.[option] || option,keywords:'',group:''}
+    : option);
+  const existing = new Map((saved.options || []).map(option => [option.value,option]));
+  const shipped = new Set(defaults.map(option => option.value));
+  return {...saved, options:[
+    ...defaults.map(option => ({...option,...existing.get(option.value)})),
+    ...(saved.options || []).filter(option => !shipped.has(option.value)),
+  ]};
 }
 export function exportPromptLibrary(base, config) {
   return {...config, sections:catalogSections(base, config).map(section => {
@@ -238,6 +278,9 @@ function buildField(base, saved, exactFields = false) {
     });
     const shipped = new Set(defaults.map(option => option.value));
     options = [...defaults, ...options.filter(option => !shipped.has(option.value))];
+  }
+  if (isCameraAngleField(base)) {
+    options = mergeCameraAngleOptions(base,{...saved,options})?.options || options;
   }
   const groupNames = [...new Set(options.map(option => option.group || 'Choices'))];
   return {...base,key:saved.key,label:saved.label,type:base?.type || saved.type || 'chips',

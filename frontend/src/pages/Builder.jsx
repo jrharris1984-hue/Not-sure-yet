@@ -184,6 +184,7 @@ const SCENE_DIRECTOR_FIELDS = {
   "pose.angle": ["pose", "angle", "View"],
   "pose.distance": ["pose", "distance", "Framing"],
   "camera.angle": ["camera", "angle", "Camera angle"],
+  "camera.composition": ["camera", "composition", "Shot intent"],
   "lighting.source": ["lighting", "source", "Lighting"],
   "lighting.style": ["lighting", "style", "Light quality"],
 };

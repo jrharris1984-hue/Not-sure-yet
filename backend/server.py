@@ -829,6 +829,16 @@ async def update_settings(body: Dict[str, Any] = Body(...)):
         cleaned = []
         seen = set()
         allowed_framings = {"close-up", "portrait", "waist-up", "thigh-up", "knees-up", "full body", "wide shot", "detail shot", ""}
+        allowed_camera_angles = {
+            "", "eye-level", "centered eye-level", "low", "high", "foot level", "dutch", "birds-eye",
+            "ground-level upward", "ankle-level upward", "knee-height upward", "waist-height level",
+            "shoulder-height downward", "overhead 45 degrees", "top-down flat lay", "rear low upward",
+            "rear high downward", "side profile low upward", "side profile high downward", "diagonal dutch low",
+            "floor-level wide angle", "slightly high", "slightly low", "chest level", "chest-height level",
+            "waist level", "waist-height upward", "knee level", "overhead diagonal", "high-angle 30 degrees",
+            "overhead 60 degrees", "top-down 90 degrees", "dutch 10 degrees", "dutch 20 degrees",
+            "side-on eye-level", "rear eye-level",
+        }
         allowed_expressions = {"neutral", "smirk", "smile", "serious", "sultry", "laughing", "smoldering", "playful", ""}
         for preset in presets:
             if not isinstance(preset, dict):
@@ -869,7 +879,7 @@ async def update_settings(body: Dict[str, Any] = Body(...)):
                 if "camera_pose_angle" in shot:
                     pose_angle = str(shot.get("camera_pose_angle") or "").strip()
                     camera_angle = str(shot.get("camera_angle") or "").strip()
-                    if pose_angle not in {"", "front", "3/4", "profile", "over-shoulder"} or camera_angle not in {"", "eye-level", "low", "high", "foot level"}:
+                    if pose_angle not in {"", "front", "3/4", "profile", "over-shoulder"} or camera_angle not in allowed_camera_angles:
                         raise HTTPException(400, "Saved photoshoot camera is not supported.")
                     if bool(pose_angle) != bool(camera_angle):
                         raise HTTPException(400, "Saved photoshoot camera needs both angles.")

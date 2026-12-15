@@ -1,7 +1,7 @@
 import { INTIMATE_EXTRA_FIELDS, intimateAppearancePrompt } from './intimateAppearance';
 import { physiqueDetailPrompt, PHYSIQUE_DETAIL_KEYS } from './physiqueDetails';
 import { physiqueScalePrompt } from './physiqueScalePrompts';
-import {EXTRA_CAMERA_ANGLES,EXTRA_SUBJECT_VIEWS,SPHERICAL_SUBJECT_VIEWS,subjectOrientationDirective} from './cameraViewChoices';
+import {CAMERA_ANGLE_GROUPS,CAMERA_ANGLE_LABELS,CAMERA_COMPOSITION_GROUPS,CAMERA_COMPOSITION_LABELS,EXTRA_CAMERA_ANGLES,EXTRA_SUBJECT_VIEWS,SPHERICAL_SUBJECT_VIEWS,subjectOrientationDirective} from './cameraViewChoices';
 import {layerVisible} from './wardrobeLayerOverrides';
 import characterVibeOptions from './characterVibeOptions.json';
 import { expandEverydayWardrobe } from './everydayWardrobe';
@@ -522,7 +522,8 @@ export const SECTIONS = [
     fields: [
       { key: "lens", type: "chips", label: "Lens", options: ["24mm", "35mm", "50mm", "85mm", "135mm", "macro"] },
       { key: "aperture", type: "chips", label: "Aperture", options: ["f/1.4", "f/1.8", "f/2.8", "f/4", "f/8"] },
-      { key: "angle", type: "chips", label: "Camera height & tilt", options: ["eye-level", "low", "high", "foot level", "dutch", "birds-eye", "ground-level upward", "ankle-level upward", "knee-height upward", "waist-height level", "shoulder-height downward", "overhead 45 degrees", "top-down flat lay", "rear low upward", "rear high downward", "side profile low upward", "side profile high downward", "diagonal dutch low", "floor-level wide angle", ...Object.keys(EXTRA_CAMERA_ANGLES)] },
+      { key: "angle", type: "chips", label: "Camera height & tilt", help: "Choose the physical camera position and tilt. Subject view is separate, so a rear or profile subject stays intentional.", options: [...new Set(Object.keys(EXTRA_CAMERA_ANGLES))], groups: CAMERA_ANGLE_GROUPS, optionLabels: CAMERA_ANGLE_LABELS },
+      { key: "composition", type: "chips", label: "Shot intent", help: "Tell the model what the frame must accomplish, not only where the camera sits.", options: [...Object.keys(CAMERA_COMPOSITION_LABELS)], groups: CAMERA_COMPOSITION_GROUPS, optionLabels: CAMERA_COMPOSITION_LABELS },
       { key: "aspect_ratio", type: "chips", label: "Aspect ratio", options: ["1:1", "4:5", "3:2", "16:9", "9:16", "2.35:1"] },
     ],
   },
@@ -1191,6 +1192,7 @@ function _veniceSharedBlock(dna = {}, opts = {}, subjectCount = 1) {
     cam.lens && `shot on ${exp("camera", "lens")}`,
     exp("camera", "aperture"),
     cam.angle && ((cam.angle === "foot level" || EXTRA_CAMERA_ANGLES[cam.angle]) ? exp("camera", "angle") : `${cam.angle} camera angle`),
+    cam.composition && exp("camera", "composition"),
     cam.aspect_ratio && `${cam.aspect_ratio} aspect ratio`,
   ]);
   const styleStr = join([

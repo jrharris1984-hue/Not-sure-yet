@@ -1,4 +1,4 @@
-import {cameraViewPrompt,subjectViewPrompt,subjectOrientationDirective,rearSubjectView} from './cameraViewChoices';
+import {cameraCompositionPrompt,cameraViewPrompt,subjectViewPrompt,subjectOrientationDirective,rearSubjectView} from './cameraViewChoices';
 import { normalizePromptStyle } from "./promptModelAliases";
 import { composeMossPrompt } from "./mossPromptProfile";
 import { protectModelPromptOrder } from "./modelPromptOrder";
@@ -297,6 +297,7 @@ function chromaLeanSingleSubjectPrompt(dna = {}, primaryGuard = {}, sourceDna = 
     lighting.mood,
     lighting.source,
     cameraViewPrompt(camera.angle),
+    cameraCompositionPrompt(camera.composition),
     camera.lens,
     style.render,
     style.artistic_tone,
@@ -828,6 +829,7 @@ function kreaSharedShotSentences(dna = {}) {
     camera.lens && `${camera.lens} lens`,
     camera.aperture,
     cameraViewPrompt(camera.angle),
+    cameraCompositionPrompt(camera.composition),
     camera.aspect_ratio && `${camera.aspect_ratio} aspect ratio`,
   ]);
   const styleSentence = kreaSentence("The overall finish is ", [

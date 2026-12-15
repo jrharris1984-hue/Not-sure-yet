@@ -1,4 +1,4 @@
-import {EXTRA_CAMERA_ANGLES,EXTRA_SUBJECT_VIEWS,SPHERICAL_SUBJECT_VIEWS} from './cameraViewChoices';
+import {CAMERA_COMPOSITION_PROMPTS,EXTRA_CAMERA_ANGLES,EXTRA_SUBJECT_VIEWS,SPHERICAL_SUBJECT_VIEWS} from './cameraViewChoices';
 import characterVibeOptions from './characterVibeOptions.json';
 import { EXPOSURE_PROMPTS } from "./wardrobeNudity";
 import { HERITAGE_PROFILES, heritagePrompt } from "./heritageProfiles";
@@ -1159,7 +1159,9 @@ export const PROMPT_MAP = {
   camera: {
     angle: {
       ...EXTRA_CAMERA_ANGLES,
-      "foot level": "camera positioned at foot level near the ground, looking upward",
+    },
+    composition: {
+      ...CAMERA_COMPOSITION_PROMPTS,
     },
     lens: {
       "24mm": "24mm wide angle lens",
