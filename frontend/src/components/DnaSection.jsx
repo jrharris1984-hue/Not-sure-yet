@@ -217,7 +217,7 @@ export default function DnaSection({
         {section.key === 'intimate' && presetFeedback && <p role="status" className="text-xs text-cyan-200">{presetFeedback}</p>}
         {section.key === 'intimate' && <div className="rounded-lg border border-cyan-400/25 bg-cyan-400/5 p-3 text-xs text-cyan-100" data-testid="anatomy-visibility-guidance">
           <strong className="font-semibold">Make these controls visible:</strong>{' '}
-          use Wardrobe → Exposure with an uncovered-chest option such as Nude, Topless, or Open/shifted outfit. An opaque bra, blouse, dress, or other covering correctly hides nipple and areola choices from the render prompt. For clearly readable differences, use Waist-up or Detail shot framing.
+          use Wardrobe → Exposure with Nude or Topless, or an open/shifted outfit whose upper chest is actually bare. Lingerie-only, bras, blouses, dresses, and other coverings correctly hide nipple and areola choices from the render prompt. For clearly readable differences, use Waist-up or Detail shot framing.
         </div>}
         {section.key === 'intimate' && <AnatomySelectionReview value={value} catalog={getPromptCatalog()} fields={section.fields} locks={fieldLocks} locked={locked} onChange={onChange} />}
         {section.key === 'intimate' && <div className="space-y-2 text-xs text-zinc-400">
