@@ -2,8 +2,8 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import GenerationWorkflowPicker from "./GenerationWorkflowPicker";
 let container, root;
-beforeEach(() => { global.IS_REACT_ACT_ENVIRONMENT = true; container = document.createElement("div"); document.body.appendChild(container); root = createRoot(container); });
-afterEach(() => { act(() => root.unmount()); container.remove(); });
+beforeEach(() => { global.IS_REACT_ACT_ENVIRONMENT = true; window.localStorage.clear(); container = document.createElement("div"); document.body.appendChild(container); root = createRoot(container); });
+afterEach(() => { act(() => root.unmount()); container.remove(); window.localStorage.clear(); });
 const workflows = [{ id: "a", name: "Model A", kind: "image", notes: "Quick preview" }, { id: "b", name: "Model B", kind: "video", notes: "Animate a photograph" }];
 const render = (props) => act(() => root.render(<GenerationWorkflowPicker workflows={workflows} value="a" {...props} />));
 const open = () => act(() => container.querySelector('[aria-label="Choose generation model"]').click());
@@ -49,4 +49,28 @@ test("selected state follows external model changes and busy blocks options", ()
   expect(container.querySelector('[aria-pressed="true"]').textContent).toContain("Model B");
   expect([...container.querySelectorAll("button")].every((button) => button.disabled)).toBe(true);
   expect(container.querySelector("input").disabled).toBe(true);
+});
+
+test("favorites persist and filter the workflow list", () => {
+  render({});
+  act(() => container.querySelector('[aria-label="Save selected workflow as favorite"]').click());
+  expect(container.textContent).toContain("★ Saved");
+  open();
+  act(() => container.querySelector('[aria-label="Filter workflows by saved"]').click());
+  expect(container.querySelector('[role="status"]').textContent).toContain("1 available workflow");
+  expect(container.querySelectorAll('[aria-label="Available generation models"] button')).toHaveLength(1);
+  expect(JSON.parse(window.localStorage.getItem("ultra-studio-workflow-favorites-v1"))).toEqual(["a"]);
+});
+
+test("search includes saved graph recipe filenames", () => {
+  const recipe = { id: "moss", name: "Stardust workload", kind: "image", json_str: JSON.stringify({
+    "1": { class_type: "UNETLoader", inputs: { unet_name: "stardust.safetensors" } },
+    "10": { class_type: "LoraLoader", inputs: { lora_name: "MOSS\\megaracks.safetensors", strength_model: 0.7 } },
+  }) };
+  act(() => root.render(<GenerationWorkflowPicker workflows={[...workflows, recipe]} value="a" />));
+  open();
+  search("megaracks");
+  const options = container.querySelectorAll('[aria-label="Available generation models"] button');
+  expect(options).toHaveLength(1);
+  expect(options[0].textContent).toContain("Stardust workload");
 });
