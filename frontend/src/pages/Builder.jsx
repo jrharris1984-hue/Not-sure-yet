@@ -10,7 +10,7 @@ import {useComfyWs} from '@/hooks/useComfyWs';
 import RelatedFootControls from '@/components/RelatedFootControls';
 import {footAppearanceSection,footDestination,scopedFootEdit} from '@/lib/footControlPlacement';
 import CreationSectionHeader from '@/components/CreationSectionHeader';
-import { workflowPromptPolicy, builderLoraFields, generationPromptFields } from '@/lib/workflowPromptPolicy';
+import { workflowPromptPolicy, builderLoraFields, generationPromptFields, promptLanguageLead } from '@/lib/workflowPromptPolicy';
 import { mossWorkflowSettings } from "@/lib/mossWorkflowSettings";
 import RandomizerSuites from '@/components/RandomizerSuites';
 import GuidedCharacterPreview from '@/components/GuidedCharacterPreview';
@@ -87,6 +87,7 @@ import {
   HERITAGE_CASTS,
 } from "@/lib/dna";
 import { compileModelPrompts, resolvePromptCompiler } from "@/lib/modelPromptCompilers";
+import { mossWorkflowPromptTriggers } from "@/lib/mossPromptProfile";
 import { batchSeed } from "@/lib/batchSeeds";
 import { batchPoseVariation } from "@/lib/batchPoseVariation";
 import { batchCameraVariation } from "@/lib/batchCameraVariation";
@@ -564,6 +565,7 @@ export default function Builder({ studio = "standard", imageToolId = "" }) {
 
 
   const activeWorkflow = workflows.find((w) => w.id === workflowId);
+  const activeWorkflowPromptTriggers = useMemo(() => mossWorkflowPromptTriggers(activeWorkflow), [activeWorkflow]);
   const poseAssistFoundationWorkflow = workflows.find((w) => w.kind === "pose");
   const poseAssistPolishWorkflow = workflows.find((w) => w.kind === "refine");
   const poseAssistAvailable = !!poseAssistFoundationWorkflow && !!poseAssistPolishWorkflow;
@@ -1164,6 +1166,7 @@ export default function Builder({ studio = "standard", imageToolId = "" }) {
         raunch,
         fieldLocks: activeFieldLocks,
         sectionLocks: locks,
+        workflowPromptTriggers: activeWorkflowPromptTriggers,
         editInstruction: isEnhanceWorkflow
           ? (repairInstruction || `Repair only these areas: ${repairTargets.join(", ")}`)
           : effectiveEditInstruction,
@@ -1178,6 +1181,7 @@ export default function Builder({ studio = "standard", imageToolId = "" }) {
       subjects, isMulti, activeDna, activeSubject?.likeness?.enabled, isAnyVideoWorkflow,
       activeFieldLocks, locks,
       promptStyle, activeWorkflow?.kind, activeWorkflow?.name, raunch,
+      activeWorkflowPromptTriggers,
       effectiveEditInstruction, repairInstruction, repairTargets, videoInstruction, plainLanguage, preserveUnmentioned,
       isEnhanceWorkflow, promptCatalog, promptFormat,
     ]
@@ -1205,15 +1209,11 @@ export default function Builder({ studio = "standard", imageToolId = "" }) {
   );
   const likenessPrompt = useMemo(() => likenessTriggerText(subjects), [subjects]);
   const acceptsLikenessPrompt = !isAnyVideoWorkflow && !["qwen_edit", "wan_i2v"].includes(activeCompiler);
-  const languageLead = acceptsLikenessPrompt
-    ? activeCompiler === "krea2"
-      ? ""
-      : promptLanguage === "direct"
-        ? "clear literal adult scene description, direct unambiguous vocabulary"
-        : promptLanguage === "explicit"
-          ? "explicit adult scene, graphic unambiguous vocabulary"
-          : "editorial adult photography, tasteful descriptive vocabulary"
-    : "";
+  const languageLead = promptLanguageLead({
+    compiler: activeCompiler,
+    promptLanguage,
+    accepts: acceptsLikenessPrompt,
+  });
   const hasAuthoritativeChromaBodyScale = activeCompiler === "chroma" && [
     activeDna?.physique?.bust_scale,
     activeDna?.physique?.butt_scale,
@@ -1549,6 +1549,7 @@ export default function Builder({ studio = "standard", imageToolId = "" }) {
       raunch,
       fieldLocks: batchActiveSubject?.field_locks || {},
       sectionLocks: locks,
+      workflowPromptTriggers: activeWorkflowPromptTriggers,
       editInstruction: effectiveEditInstruction,
       videoInstruction,
       preserveUnmentioned,

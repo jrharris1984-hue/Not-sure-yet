@@ -1,4 +1,4 @@
-import {workflowPromptPolicy,builderLoraFields,generationPromptFields} from './workflowPromptPolicy';
+import {workflowPromptPolicy,builderLoraFields,generationPromptFields,promptLanguageLead} from './workflowPromptPolicy';
 import {assembleFinalPrompts} from './finalPromptAssembly';
 import {compileModelPrompts} from './modelPromptCompilers';
 import {PHOTO_DETAIL,LIMB_DETAIL} from './photographicGuidance';
@@ -34,6 +34,10 @@ test('switching back to an image restores its saved adapter selection without ad
   const final=assembleFinalPrompts({positive:'Studio portrait.',workflowKind:'image',photographic:true,loraTriggers:['image_style']});
   expect(final.positive).toContain(PHOTO_DETAIL);expect(final.positive).toContain('image_style');
   expect(generationPromptFields(policy,final)).not.toHaveProperty('video_instruction');
+});
+test('MOSS does not receive the redundant editorial language lead',()=>{
+  expect(promptLanguageLead({compiler:'moss',promptLanguage:'explicit',accepts:true})).toBe('');
+  expect(promptLanguageLead({compiler:'standard',promptLanguage:'explicit',accepts:true})).toContain('explicit adult scene');
 });
 test.each(['qwen_edit','flux2_klein_edit','qwen_reference'])('direct %s editing excludes photo boilerplate',promptStyle=>{
   const positive='Change the jacket to blue. Preserve everything else.';

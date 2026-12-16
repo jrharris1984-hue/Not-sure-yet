@@ -1,4 +1,4 @@
-import { composeMossPrompt, inspectMossPhysique, mossVisualPriority, mossBodyGeometry, dedupeMossClauses, detectMossPromptConflicts, resolveMossProfile } from './mossPromptProfile';
+import { composeMossPrompt, inspectMossPhysique, mossVisualPriority, mossBodyGeometry, dedupeMossClauses, detectMossPromptConflicts, resolveMossProfile, mossWorkflowPromptTriggers } from './mossPromptProfile';
 
 test('explicit extreme selections get a concise silhouette priority', () => {
   const dna = { physique: { hips: 'extreme', thighs: 'massive', butt: 'hyper' } };
@@ -109,4 +109,16 @@ test('workflow-specific wording keeps the same selected geometry', () => {
   expect(finalcut.positive).not.toBe(hypermoss.positive);
   expect(finalcut.positive).toContain('studio portrait');
   expect(hypermoss.positive).toContain('studio portrait');
+});
+
+test('preserves the known built-in MOSS LoRA trigger from a seed workflow', () => {
+  expect(mossWorkflowPromptTriggers({
+    prompt_style: 'moss_image',
+    json_str: '{"text":"moss_xvstyle, Photograph of an adult"}',
+  })).toEqual(['moss_xvstyle']);
+  expect(mossWorkflowPromptTriggers({
+    prompt_style: 'moss_image',
+    json_str: '{"text":"Photograph of an adult"}',
+  })).toEqual([]);
+  expect(mossWorkflowPromptTriggers({ prompt_style: 'chroma', notes: 'moss_xvstyle' })).toEqual([]);
 });

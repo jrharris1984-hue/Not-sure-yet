@@ -1,5 +1,27 @@
 import { expandPrompt } from './promptMap';
 
+// MOSS is a long-context, natural-language image model. Keep its budget large
+// enough for a detailed character/camera caption, but leave headroom below the
+// model's documented context limit. Its negative branch should stay short:
+// generic SD/SDXL exclusion lists can fight the MOSS checkpoint or a MOSS LoRA.
+export const MOSS_PROMPT_BUDGET_WORDS = 900;
+export const MOSS_NEGATIVE_PROMPT = [
+  'worst quality, low quality, blurry',
+  'bad anatomy, malformed hands, extra fingers, extra limbs, missing limbs, duplicate body parts',
+  'watermark, text, logo, jpeg artifacts',
+  'underage, child, minor',
+].join(', ');
+
+// Seed graphs may contain a required LoRA trigger in their example prompt.
+// The Studio replaces that example text before dispatch, so surface the known
+// trigger in the compiled prompt whenever the selected graph still contains it.
+export function mossWorkflowPromptTriggers(workflow = {}) {
+  const style = String(workflow.prompt_style || '').trim().toLowerCase();
+  if (!['moss', 'moss_image'].includes(style)) return [];
+  const source = `${workflow.json_str || ''}\n${workflow.notes || ''}`;
+  return /\bmoss_xvstyle\b/i.test(source) ? ['moss_xvstyle'] : [];
+}
+
 // MOSS-specific prompt priorities. Descriptions are visual cues, not promises
 // that an image model interprets numeric sliders literally.
 const selected = (scale, preset, threshold, values, maximum) =>

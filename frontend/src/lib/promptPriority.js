@@ -2,6 +2,7 @@ import { isPromptMetadata } from "./promptMetadata";
 import { bustShapePrompt } from "./physiqueControls";
 import { gluteSizePrompt } from "@/lib/gluteControls";
 import { expandPrompt } from "@/lib/promptMap";
+import { MOSS_PROMPT_BUDGET_WORDS } from "./mossPromptProfile";
 import { implantVisualPrompt } from "@/lib/implantVisualScale";
 import { wardrobeNudity } from "@/lib/wardrobeNudity";
 import { PHOTO_DETAIL, LIMB_DETAIL } from "./photographicGuidance";
@@ -13,6 +14,10 @@ export const PROMPT_BUDGET_WORDS = {
   krea2: 300,
   pony: 160,
   standard: 320,
+  // MOSS supports long natural-language captions. Keep selected camera,
+  // wardrobe, anatomy, and scenario clauses intact instead of applying the
+  // smaller SD-family budget.
+  moss: MOSS_PROMPT_BUDGET_WORDS,
   wan_t2v: 340,
 };
 

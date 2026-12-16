@@ -14,6 +14,14 @@ export function workflowPromptPolicy({workflowKind = '', promptStyle = '', compi
     photographic:!video && !edit && style !== 'moss_image', imageLoras:!video && !reference};
 }
 
+export function promptLanguageLead({compiler = '', promptLanguage = 'editorial', accepts = true} = {}) {
+  if (!accepts || String(compiler).toLowerCase() === 'moss') return '';
+  if (String(compiler).toLowerCase() === 'krea2') return '';
+  if (promptLanguage === 'direct') return 'clear literal adult scene description, direct unambiguous vocabulary';
+  if (promptLanguage === 'explicit') return 'explicit adult scene, graphic unambiguous vocabulary';
+  return 'editorial adult photography, tasteful descriptive vocabulary';
+}
+
 export function builderLoraFields(policy, {primary = {}, secondary = null, overrides = {}} = {}) {
   if (!policy.imageLoras) return {lora_overrides:{}, selected_lora_name:'', selected_lora_strength:0.8,
     selected_lora_triggers:[], selected_loras:[]};

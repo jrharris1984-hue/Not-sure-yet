@@ -1,6 +1,6 @@
 import {cameraCompositionPrompt,cameraViewPrompt,subjectViewPrompt,subjectOrientationDirective,rearSubjectView} from './cameraViewChoices';
 import { normalizePromptStyle } from "./promptModelAliases";
-import { composeMossPrompt } from "./mossPromptProfile";
+import { composeMossPrompt, MOSS_NEGATIVE_PROMPT } from "./mossPromptProfile";
 import { protectModelPromptOrder } from "./modelPromptOrder";
 import { buildSceneReview } from './sceneReview';
 import { buildSceneNarrative } from "./sceneNarrative";
@@ -1078,6 +1078,7 @@ function compileModelPromptsRaw({
   preserveUnmentioned = true,
   fieldLocks = {},
   sectionLocks = {},
+  workflowPromptTriggers = [],
 } = {}) {
   const compiler = resolvePromptCompiler({ promptStyle, workflowKind, workflowName });
   const resolveComposition = compiler === "chroma" ? resolveChromaComposition : resolveZImageComposition;
@@ -1113,11 +1114,14 @@ function compileModelPromptsRaw({
   });
 
   const withPriorityGuard = (prompts, family) => {
+    const modelExtraLead = compiler === "moss"
+      ? (Array.isArray(workflowPromptTriggers) ? workflowPromptTriggers : [workflowPromptTriggers])
+      : [];
     const prioritized = prioritizePrompt(
       prompts.positive,
       priorityPlan,
       family,
-      { extraLead: [primaryGuard.composition], preserveOrder: isMulti }
+      { extraLead: [primaryGuard.composition, ...modelExtraLead], preserveOrder: isMulti }
     );
     return {
       ...prompts,
@@ -1132,11 +1136,20 @@ function compileModelPromptsRaw({
     // MOSS receives the complete selected physique description through the
     // standard DNA compiler, rather than Chroma/Krea/Z-Image size rewrites.
     // Preserve regional shape and volume wording independently.
-    const prompts = basePrompts({ dna: primaryGuard.dna, subjects: guardedSubjects, isMulti, raunch });
-    const prioritized = withPriorityGuard(prompts, "standard");
+    const prompts = {
+      ...basePrompts({ dna: primaryGuard.dna, subjects: guardedSubjects, isMulti, raunch }),
+      negative: MOSS_NEGATIVE_PROMPT,
+    };
+    const prioritized = withPriorityGuard(prompts, "moss");
+    const triggerLead = [...new Set((Array.isArray(workflowPromptTriggers) ? workflowPromptTriggers : [workflowPromptTriggers])
+      .map(clean).filter(Boolean))].join(', ');
     const moss = composeMossPrompt(prioritized.positive, isMulti
       ? guardedSubjects
       : [{ dna: primaryGuard.dna }], workflowName);
+    if (triggerLead && !moss.positive.toLowerCase().includes(triggerLead.toLowerCase())) {
+      moss.positive = `${triggerLead}, ${moss.positive}`;
+      moss.promptWords = moss.positive.split(/\s+/).filter(Boolean).length;
+    }
     return { ...prioritized, ...moss };
 
   }
@@ -1255,9 +1268,14 @@ export function compileModelPrompts(options = {}) {
     const recipePrompt = anatomy
       ? String(fullSceneRecipe.prompt || '').replace(/\{[^{}]*(?:breast|nipple)[^{}]*\}/gi, 'upper chest visibly uncovered')
       : String(fullSceneRecipe.prompt || '');
-    const fullPrompt = [anatomy, recipePrompt].filter(Boolean).join(', ');
+    const workflowTriggers = [...new Set((Array.isArray(options.workflowPromptTriggers)
+      ? options.workflowPromptTriggers
+      : [options.workflowPromptTriggers]).map(clean).filter(Boolean))];
+    const fullPrompt = [...workflowTriggers, anatomy, recipePrompt].filter(Boolean).join(', ');
     return applyCatalogRules({
-      positive: fullPrompt, negative: anatomyDetailNegativePrompt(recipeDna.intimate || {}), profile: 'full-scene-recipe',
+      positive: fullPrompt,
+      negative: mergeNegativePromptText(MOSS_NEGATIVE_PROMPT, anatomyDetailNegativePrompt(recipeDna.intimate || {})),
+      profile: 'full-scene-recipe',
       promptMode: 'replace', promptRecipe: fullSceneRecipe.label,
       priorityPlan: emptyPromptPriorityPlan(), droppedClauses: [], promptBudget: null,
       promptWords: clean(fullPrompt).split(/\s+/).filter(Boolean).length,
@@ -1294,6 +1312,10 @@ export function compileModelPrompts(options = {}) {
   const compiler = resolvePromptCompiler(options);
   const direct = ["qwen_edit", "wan_i2v"].includes(compiler);
   const photographic = !direct && compiler !== "wan_t2v";
+  // MOSS already has its own concise negative and descriptive photographic
+  // language. Do not re-add the generic SD-family exclusion list later in the
+  // fidelity pass; keep the shared wardrobe/body normalization, though.
+  const addGenericPhotographicGuidance = photographic && compiler !== "moss";
   const photoDna = dna => ({ ...dna, style: { ...dna?.style, render: !dna?.style?.render || dna.style.render === 'octane' ? 'photorealistic' : dna.style.render } });
   if (photographic) options = { ...options, dna: photoDna(options.dna || {}), subjects: (options.subjects || []).map(subject => ({ ...subject, dna: photoDna(subject.dna || {}) })) };
   const source = Array.isArray(options.subjects) ? options.subjects : [];
@@ -1335,7 +1357,7 @@ export function compileModelPrompts(options = {}) {
     ...protectedResult,
     positive: photographic ? photographicPrompt(detailed ? normalizeSelectedProportionLanguage(protectedResult.positive, resolvedSubjects.find(subject => hasDetailedBodyScale(subject.dna)).dna) : protectedResult.positive) : protectedResult.positive,
   };
-  if (photographic) {
+  if (addGenericPhotographicGuidance) {
     protectedResult = { ...protectedResult, ...applyPhotographicGuidance(protectedResult) };
   }
   // Fidelity and photographic guidance are appended after the compiler pass.
@@ -1343,6 +1365,9 @@ export function compileModelPrompts(options = {}) {
   if (Number(result.promptBudget) > 0 && result.priorityPlan) {
     const budgeted = prioritizePrompt(protectedResult.positive, result.priorityPlan, "standard", {
       budgetWords: result.promptBudget,
+      extraLead: compiler === "moss"
+        ? (Array.isArray(options.workflowPromptTriggers) ? options.workflowPromptTriggers : [options.workflowPromptTriggers])
+        : [],
       preserveOrder: isMulti,
     });
     protectedResult = {
@@ -1381,10 +1406,15 @@ export function compileModelPrompts(options = {}) {
   const finalize = prompts => {
     // Compact output is opt-in for still images. Edit and motion instructions
     // retain their dedicated compilers and existing model conditioning.
-    if (options.promptFormat === 'compact' && photographic) {
+    // MOSS already uses a long natural-language caption with its own priority
+    // pass. Replacing it with the generic compact SD-family narrative would
+    // discard model-specific triggers and the detailed camera/anatomy wording.
+    if (options.promptFormat === 'compact' && photographic && compiler !== 'moss') {
       const compact = buildCompactNarrative(resolvedSubjects, promptCatalog, compiler, options.raunch);
       const positive = [contract, compact.positive].filter(Boolean).join(' ');
-      const guided = applyPhotographicGuidance({ ...prompts, positive });
+      const guided = addGenericPhotographicGuidance
+        ? applyPhotographicGuidance({ ...prompts, positive })
+        : { ...prompts, positive };
       prompts = {...prompts, ...guided, profile:compact.profile, compactRequirements:compact.requirements,
         detailedPromptWords:clean(prompts.positive).split(/\s+/).filter(Boolean).length,
         promptWords:clean(guided.positive).split(/\s+/).filter(Boolean).length,

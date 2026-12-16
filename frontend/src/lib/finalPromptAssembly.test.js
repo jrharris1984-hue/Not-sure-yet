@@ -45,6 +45,20 @@ test("direct instructions and empty prompts are not filled with photographic boi
   expect(assembleFinalPrompts({positive:"",photographic:true,loraTriggers:["style"]}).positive).toBe("");
 });
 
+test("MOSS assembly keeps its short negative instead of the generic SD photo list", () => {
+  const assembled = assembleFinalPrompts({
+    positive: "moss_xvstyle, a natural-language adult portrait",
+    negative: "bad anatomy, watermark",
+    compiler: "moss",
+    promptStyle: "moss_image",
+    photographic: true,
+    loraTriggers: ["moss_xvstyle"],
+  });
+  expect(assembled.positive).toMatch(/^moss_xvstyle,/);
+  expect(assembled.negative).toBe("bad anatomy, watermark");
+  expect(assembled.negative).not.toContain("cartoon, anime");
+});
+
 test("zeroed conditioning and Kroma model profile remain consistent", () => {
   const assembled=assembleFinalPrompts({positive:"A clothed studio portrait",negative:"original",compiler:"krea2",negativeStrategy:"zeroed",photographic:true});
   expect(assembled.negative).toBe("original");

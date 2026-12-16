@@ -20,6 +20,24 @@ describe("model-specific prompt compilers", () => {
     expect(result.profile).toBe('full-scene-recipe');
     expect(result.positive).not.toContain('30-year-old adult');
   });
+  it('gives MOSS a long caption budget and a short model-specific negative', () => {
+    const result = compileModelPrompts({ promptStyle: 'moss_image', dna: JSON.parse(JSON.stringify(DEFAULT_DNA)) });
+    expect(result.promptBudget).toBe(900);
+    expect(result.negative).toContain('bad anatomy');
+    expect(result.negative).toContain('jpeg artifacts');
+    expect(result.negative).not.toContain('cartoon, anime');
+    expect(result.negative).not.toContain('plastic skin');
+    const compact = compileModelPrompts({ promptStyle: 'moss_image', promptFormat: 'compact', dna: JSON.parse(JSON.stringify(DEFAULT_DNA)) });
+    expect(compact.negative).not.toContain('cartoon, anime');
+  });
+  it('keeps a built-in MOSS LoRA trigger when replacing the workflow sample prompt', () => {
+    const result = compileModelPrompts({
+      promptStyle: 'moss_image',
+      workflowPromptTriggers: ['moss_xvstyle'],
+      dna: JSON.parse(JSON.stringify(DEFAULT_DNA)),
+    });
+    expect(result.positive).toContain('moss_xvstyle');
+  });
   it.each(['chroma','zimage','krea2','sdxl','pony'])('includes expanded identity and physique details for %s', promptStyle => {
     const dna = JSON.parse(JSON.stringify(DEFAULT_DNA));
     dna.identity = {...dna.identity, gender:'non-binary', presentation:'androgynous-presenting', archetype:'quietly confident', identity_details:'signature silver glasses'};

@@ -1,6 +1,7 @@
 import { compileModelPrompts, resolvePromptCompiler } from './modelPromptCompilers';
 import { getRenderRecipe, renderRecipeStyle } from './renderRecipes';
 import { applyPhotographicGuidance } from './photographicGuidance';
+import { mossWorkflowPromptTriggers } from './mossPromptProfile';
 
 export const CHARACTER_PREVIEW_SEED = 184729;
 export const CHARACTER_PREVIEW_DRAFT_KEY = 'ultra-studio-character-preview-lab-v1';
@@ -49,11 +50,18 @@ export function previewWorkflows(workflows = []) {
 
 export function characterPreviewPayload({ dna, workflow, promptCatalog, lora = {}, locks = {}, fieldLocks = {}, seed = CHARACTER_PREVIEW_SEED, capture = false, qualityTier = 'quality' }) {
   if (!workflow || !previewWorkflows([workflow]).length) throw new Error('Choose a still-image workflow for the preview.');
+  const promptCompiler = resolvePromptCompiler({ promptStyle: workflow.prompt_style, workflowKind: workflow.kind, workflowName: workflow.name });
   const compiled = compileModelPrompts({ dna, promptCatalog, promptStyle: workflow.prompt_style,
-    workflowKind: workflow.kind, workflowName: workflow.name, promptFormat: 'compact', sectionLocks: locks, fieldLocks });
-  const prompts = applyPhotographicGuidance({ ...compiled, enabled: workflow.prompt_style !== 'pony' });
+    workflowKind: workflow.kind, workflowName: workflow.name, promptFormat: 'compact', sectionLocks: locks, fieldLocks,
+    workflowPromptTriggers: mossWorkflowPromptTriggers(workflow) });
+  // The main compiler already supplies MOSS's concise negative and natural
+  // caption style. Do not re-append the generic SD-family photo list in the
+  // preview path after compilation.
+  const prompts = promptCompiler === 'moss'
+    ? compiled
+    : applyPhotographicGuidance({ ...compiled, enabled: workflow.prompt_style !== 'pony' });
   if (!validPreviewSeed(seed)) throw new Error('Seed must be a whole number from 0 to 2147483646.');
-  const recipeStyle = renderRecipeStyle(workflow.prompt_style, resolvePromptCompiler({ promptStyle: workflow.prompt_style, workflowKind: workflow.kind, workflowName: workflow.name }));
+  const recipeStyle = renderRecipeStyle(workflow.prompt_style, promptCompiler);
   const tier = capture ? (qualityTier === 'balanced' ? 'balanced' : 'quality') : 'draft';
   const recipe = getRenderRecipe(recipeStyle, tier);
   const scale = capture ? 1 : Math.min(1, 640 / Math.max(recipe.width, recipe.height));

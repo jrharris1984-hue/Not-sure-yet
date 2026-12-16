@@ -307,6 +307,25 @@ def _detect_prompt_nodes(wf: Dict[str, Any]) -> Dict[str, str]:
     return {"positive_node_id": pos, "positive_input_key": positive_input_key, "negative_node_id": neg}
 
 
+def _workflow_prompt_triggers(wf_template: Optional["WorkflowTemplate"], workflow: Dict[str, Any], positive_node_id: str) -> List[str]:
+    """Keep known triggers from a bundled MOSS graph when its sample text is replaced.
+
+    The seed graph is the source of truth here: a MOSS LoRA trigger can be
+    required even when the LoRA is already wired into the graph and therefore
+    is not represented as an optional Studio LoRA selection.
+    """
+    if not wf_template or wf_template.prompt_style != "moss_image":
+        return []
+    node = workflow.get(str(positive_node_id), {}) if positive_node_id else {}
+    inputs = node.get("inputs", {}) if isinstance(node, dict) else {}
+    source = "\n".join(
+        str(inputs.get(key, ""))
+        for key in ("text", "prompt", "wildcard_text")
+        if not isinstance(inputs.get(key), list)
+    )
+    return ["moss_xvstyle"] if re.search(r"\bmoss_xvstyle\b", source, re.IGNORECASE) else []
+
+
 SEED_WORKFLOWS = [
     {"file":"moss_lora_femboy_trans_brazilian_experimental.json","name":"MOSS Image · Femboy Trans Brazilian LoRA (Experimental)","kind":"image","prompt_style":"moss_image","notes":"Standalone experiment based on MOSS FinalCut Universal FP8, loading the locally listed Femboy Trans Brazilian LoRA at model strength 0.7, CLIP 0. Filename is from the user's screenshot; compatibility with FinalCut and recommended strength are not verified. Existing workflows unchanged. Test with a non-sensitive adult portrait first."},
     {"file":"moss_lora_fit_babe_experimental.json","name":"MOSS Image · Fit Babe LoRA (Experimental)","kind":"image","prompt_style":"moss_image","notes":"Standalone experiment based on MOSS FinalCut Universal FP8, loading the locally listed Fit Babe LoRA at model strength 0.7, CLIP 0. Filename is from the user's screenshot; compatibility with FinalCut and recommended strength are not verified. Existing workflows unchanged. Test with a non-sensitive adult portrait first."},
@@ -3064,6 +3083,13 @@ async def _perform_dispatch(body: "DispatchBody", queue_id: Optional[str] = None
         unique_suffix = r.id.replace("-", "")[:12]
         if unique_suffix not in prefix:
             inputs["filename_prefix"] = f"{prefix}_{unique_suffix}"
+
+    # Preserve known triggers from bundled MOSS graphs before applying optional
+    # LoRAs. The Studio replaces the seed sample prompt, but the built-in NSFW
+    # MOSS LoRA still needs its trigger word.
+    for trigger in _workflow_prompt_triggers(wf_template, workflow, pos_id):
+        if trigger.lower() not in positive_text.lower():
+            positive_text = f"{trigger}, {positive_text}"
 
     # Apply optional LoRAs in order after model-specific graph patches.
     selected_loras = body.selected_loras if body.selected_loras else ([{

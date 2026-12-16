@@ -21,10 +21,10 @@ beforeEach(() => {
 });
 afterEach(() => act(() => root.unmount()));
 
-test('home entry links to its separate preview lab', () => {
+test('home entry opens the unified character builder', () => {
   act(() => root.render(<CharacterPreviewEntry />));
-  expect(container.querySelector('a').getAttribute('href')).toBe('/create/character-preview');
-  expect(container.textContent).toContain('Character Preview Lab');
+  expect(container.querySelector('a').getAttribute('href')).toBe('/create?start=build');
+  expect(container.textContent).toContain('Build or refine a character');
 });
 
 test('lab drafts stay separate, preview requests are manual, and edits flag an older image', async () => {

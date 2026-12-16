@@ -56,6 +56,18 @@ test('preview requests retain model-specific sampling and selected LoRA', () => 
   expect(payload.selected_loras).toEqual([{ name: 'outfit.safetensors', strength: 0.65, triggers: ['custom outfit'] }]);
 });
 
+test('MOSS character previews keep the graph trigger without the generic SD negative list', () => {
+  const seedGraph = require('../../../backend/seed_workflows/moss_stardust_nsfw_lora_experimental.json');
+  const selected = {
+    id: 'moss-stardust-nsfw', kind: 'image', prompt_style: 'moss_image',
+    name: 'MOSS Image · Lox Stardust + NSFW LoRA', json_str: JSON.stringify(seedGraph),
+  };
+  const payload = characterPreviewPayload({ dna, workflow: selected, promptCatalog: { sections: [] } });
+  expect(payload.prompt_positive).toContain('moss_xvstyle');
+  expect(payload.prompt_negative).not.toContain('cartoon, anime');
+  expect(payload.prompt_negative).toContain('bad anatomy');
+});
+
 test('edit and video workflows are unavailable for character previews', () => {
   expect(previewWorkflows([workflow, { id: 'video', kind: 'video' }, { id: 'face', kind: 'face' }])).toEqual([workflow]);
   expect(() => characterPreviewPayload({ dna, workflow: { kind: 'edit' } })).toThrow('still-image');
